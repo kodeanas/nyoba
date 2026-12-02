@@ -14,6 +14,11 @@ use Illuminate\Database\Seeder;
  */
 class StoreCatalogSeeder extends Seeder
 {
+    /**
+     * true = hanya membuat kategori/produk yang belum ada; yang sudah ada (mungkin sudah diedit admin) tidak diubah.
+     */
+    public bool $onlyMissing = false;
+
     public function run(): void
     {
         $server = Server::query()->where('slug', 'evertalemc')->firstOrFail();
@@ -26,7 +31,7 @@ class StoreCatalogSeeder extends Seeder
         ];
 
         foreach ($categories as $sortOrder => $category) {
-            ProductCategory::query()->updateOrCreate(
+            ProductCategory::query()->{$this->onlyMissing ? 'firstOrCreate' : 'updateOrCreate'}(
                 ['server_id' => $server->id, 'slug' => $category['slug']],
                 [...$category, 'sort_order' => $sortOrder + 1, 'is_active' => true],
             );
@@ -209,7 +214,7 @@ class StoreCatalogSeeder extends Seeder
     {
         $category = $server->productCategories()->where('slug', $categorySlug)->firstOrFail();
 
-        $category->products()->updateOrCreate(
+        $category->products()->{$this->onlyMissing ? 'firstOrCreate' : 'updateOrCreate'}(
             ['slug' => $productSlug],
             ['is_active' => true, 'duration_days' => null, 'discount_type' => null, 'discount_value' => null, ...$attributes],
         );

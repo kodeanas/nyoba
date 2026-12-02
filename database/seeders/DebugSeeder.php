@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\CommentStatus;
 use App\CustomFieldType;
+use App\DiscountType;
 use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
 use App\Models\Like;
@@ -13,11 +14,13 @@ use App\Models\NewsPost;
 use App\Models\Order;
 use App\Models\Player;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\Server;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VoteSite;
 use App\Models\WebBridgeSnapshot;
+use App\ProductDisplayType;
 use App\TopUpStatus;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -29,7 +32,7 @@ use Illuminate\Support\Str;
  *
  * Jalankan: php artisan db:seed --class=DebugSeeder
  *
- * Aman dijalankan ulang: katalog hanya diisi bila server belum punya kategori (tidak menimpa editan admin),
+ * Aman dijalankan ulang: katalog yang belum ada dibuat, yang sudah ada tidak diubah (editan admin aman),
  * data pemain/pesanan dilewati bila pemain debug sudah ada. Snapshot plugin selalu diperbarui ke "sekarang".
  */
 class DebugSeeder extends Seeder
@@ -80,23 +83,92 @@ class DebugSeeder extends Seeder
     }
 
     /**
-     * Katalog store hanya diisi bila server belum punya kategori, supaya editan admin tidak tertimpa.
+     * Katalog store selalu lengkap: kategori/produk yang belum ada dibuat, yang sudah ada (editan admin) tidak diubah.
      */
     private function seedContent(): void
     {
         $this->call(ServerSeeder::class);
 
-        $evertale = $this->evertale();
+        $catalog = $this->container->make(StoreCatalogSeeder::class);
+        $catalog->onlyMissing = true;
+        $catalog->setContainer($this->container);
 
-        if (! $evertale->productCategories()->exists()) {
-            $this->call(StoreCatalogSeeder::class);
+        if ($this->command) {
+            $catalog->setCommand($this->command);
         }
 
+        $catalog->__invoke();
+
+        $this->seedEdgeCaseProducts();
+
         $this->call([
-            CustomProductSeeder::class,
             PromoBannerSeeder::class,
             NewsPostSeeder::class,
             CoinPackageSeeder::class,
+        ]);
+    }
+
+    /**
+     * Produk & kategori untuk menguji tampilan dan aturan khusus: diskon fixed/persen, rank berdurasi,
+     * nama & benefit panjang, produk nonaktif, dan kategori nonaktif. Hanya dibuat bila slug-nya belum ada.
+     */
+    private function seedEdgeCaseProducts(): void
+    {
+        $evertale = $this->evertale();
+        $category = fn (string $slug): ?ProductCategory => $evertale->productCategories()->where('slug', $slug)->first();
+
+        $products = [
+            'rank' => [
+                'slug' => 'vip-30-hari', 'name' => 'VIP 30 Hari', 'price_coins' => 60, 'duration_days' => 30,
+                'discount_type' => DiscountType::Fixed, 'discount_value' => 15, 'badge' => 'Terbatas', 'sort_order' => 50,
+                'short_description' => 'Rank sementara — berakhir otomatis setelah 30 hari.',
+                'benefits' => ['Prefix [VIP] selama 30 hari', '/fly di lobby', '3 /sethome'],
+                'type_attributes' => ['tier' => 1, 'color' => '#4cbcf5', 'icon_path' => null, 'prefix_path' => null],
+                'delivery_commands' => ['lp user {player} parent addtemp vip 30d'],
+            ],
+            'balance' => [
+                'slug' => 'karung-promo', 'name' => 'Karung Promo', 'price_coins' => 40, 'badge' => 'Promo', 'sort_order' => 50,
+                'discount_type' => DiscountType::Percent, 'discount_value' => 50,
+                'short_description' => 'Paket promo setengah harga, hanya minggu ini.',
+                'benefits' => ['Saldo $120.000 masuk ke /balance', 'Diskon 50%'],
+                'type_attributes' => ['amount' => 120000],
+                'delivery_commands' => ['eco give {player} 120000'],
+            ],
+            'fishing-rod' => [
+                'slug' => 'joran-sang-penjaga-samudra-abadi', 'name' => 'Joran Sang Penjaga Samudra Abadi dari Kedalaman Utara',
+                'price_coins' => 9999, 'sort_order' => 50,
+                'short_description' => 'Produk dengan nama, harga, dan daftar benefit yang sangat panjang untuk menguji tata letak kartu dan halaman detail di berbagai ukuran layar.',
+                'benefits' => ['Lure III', 'Luck of the Sea III', 'Mending', 'Unbreaking III', 'Peluang treasure +50%', 'Partikel ombak', 'Suara ombak saat menarik ikan', 'Tidak hilang saat mati', 'Bisa diwariskan ke teman satu clan'],
+                'type_attributes' => ['rarity' => 'Common', 'enchantments' => ['Lure III', 'Luck of the Sea III', 'Mending', 'Unbreaking III'], 'image_path' => null],
+                'delivery_commands' => ['customrod give {player} penjaga-samudra'],
+            ],
+            'tags' => [
+                'slug' => 'tag-nonaktif', 'name' => 'Tag Nonaktif', 'price_coins' => 5, 'sort_order' => 50, 'is_active' => false,
+                'short_description' => 'Produk nonaktif — hanya terlihat di panel admin.',
+                'benefits' => ['Tag [Old]'],
+                'type_attributes' => ['tag_text' => '[Old]', 'color' => '#8a8f98'],
+                'delivery_commands' => [],
+            ],
+        ];
+
+        foreach ($products as $categorySlug => $product) {
+            $category($categorySlug)?->products()->firstOrCreate(['slug' => $product['slug']], ['is_active' => true, ...$product]);
+        }
+
+        $hiddenCategory = ProductCategory::query()->firstOrCreate(
+            ['server_id' => $evertale->id, 'slug' => 'efek-partikel'],
+            [
+                'name' => 'Efek Partikel', 'icon' => 'zap', 'display_type' => ProductDisplayType::Cosmetic, 'sort_order' => 99, 'is_active' => false,
+                'description' => 'Kategori nonaktif — hanya terlihat di panel admin.',
+            ],
+        );
+
+        $hiddenCategory->products()->firstOrCreate(['slug' => 'jejak-api'], [
+            'name' => 'Jejak Api', 'price_coins' => 30, 'is_active' => true,
+            'short_description' => 'Partikel api mengikuti langkahmu.',
+            'benefits' => ['Partikel api saat berjalan'],
+            'type_attributes' => ['tag_text' => '[Api]', 'color' => '#ff6b3d'],
+            'delivery_commands' => ['lp user {player} permission set particles.flame true'],
         ]);
     }
 

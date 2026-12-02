@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\WebBridgeSnapshot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -73,9 +74,34 @@ class WebBridgeTest extends TestCase
         $this->sendRaw('status', $body, $timestamp)->assertStatus(409);
     }
 
-    public function test_unknown_version_is_rejected(): void
+    public function test_unknown_version_is_rejected_and_logged(): void
     {
-        $this->sendSigned('status', [...$this->statusPayload(), 'version' => 2])->assertUnprocessable();
+        Log::spy();
+
+        $this->sendSigned('status', [...$this->statusPayload(), 'version' => 2])
+            ->assertUnprocessable()
+            ->assertJson(['message' => 'unsupported version']);
+
+        Log::shouldHaveReceived('warning')->once()->with('Kiriman webbridge ditolak', ['type' => 'status', 'reason' => 'unsupported version']);
+    }
+
+    public function test_status_with_loosely_formatted_optional_fields_is_still_accepted(): void
+    {
+        $payload = $this->statusPayload();
+        $payload['performance'] = ['tps' => '19.5', 'mspt' => null, 'uptimeSeconds' => 86400.0];
+        $payload['voteparty'] = ['current' => 12.0, 'required' => null];
+        $payload['players'][0]['rank'] = ['group' => 'owner', 'weight' => 100.5, 'prefixRaw' => str_repeat('<gradient:#ff0000:#00ff00>', 40).'OWNER'];
+        $payload['players'][0]['bedrock'] = 'false';
+        $payload['players'][1]['skin'] = ['bukan' => 'string'];
+
+        $this->sendSigned('status', $payload)->assertOk()->assertJson(['stored' => true]);
+        $this->app->forgetScopedInstances();
+
+        $this->getJson('/api/server/status')
+            ->assertJsonPath('data.online', true)
+            ->assertJsonPath('data.players.online', 2)
+            ->assertJsonPath('data.players.list.0.bedrock', false)
+            ->assertJsonPath('data.voteParty', null);
     }
 
     public function test_payload_type_must_match_the_endpoint(): void

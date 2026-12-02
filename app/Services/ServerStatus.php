@@ -61,9 +61,7 @@ class ServerStatus
 
     public function maxPlayers(): ?int
     {
-        $maxPlayers = $this->statusValue('maxPlayers');
-
-        return is_int($maxPlayers) ? $maxPlayers : null;
+        return self::intOrNull($this->statusValue('maxPlayers'));
     }
 
     /**
@@ -79,14 +77,19 @@ class ServerStatus
 
         $players = $this->statusValue('players', []);
 
-        return array_values(array_map(fn (array $player): array => [
-            'name' => (string) $player['name'],
-            'isBedrock' => (bool) ($player['bedrock'] ?? false),
-            'rankGroup' => $player['rank']['group'] ?? null,
-            'rankImageUrl' => $this->rankImageUrl($player['rank']['group'] ?? null),
-            'prefixHtml' => MinecraftText::toHtml($player['rank']['prefixRaw'] ?? null),
-            'avatarUrl' => $this->avatarUrl($player['skin'] ?? null),
-        ], array_filter(is_array($players) ? $players : [], 'is_array')));
+        return array_values(array_map(function (array $player): array {
+            $rank = is_array($player['rank'] ?? null) ? $player['rank'] : [];
+            $rankGroup = self::stringOrNull($rank['group'] ?? null);
+
+            return [
+                'name' => (string) $player['name'],
+                'isBedrock' => filter_var($player['bedrock'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'rankGroup' => $rankGroup,
+                'rankImageUrl' => $this->rankImageUrl($rankGroup),
+                'prefixHtml' => MinecraftText::toHtml(self::stringOrNull($rank['prefixRaw'] ?? null)),
+                'avatarUrl' => $this->avatarUrl(self::stringOrNull($player['skin'] ?? null)),
+            ];
+        }, array_filter(is_array($players) ? $players : [], fn (mixed $player): bool => is_array($player) && isset($player['name']))));
     }
 
     /**
@@ -105,7 +108,7 @@ class ServerStatus
         return [
             'tps' => is_numeric($performance['tps'] ?? null) ? (float) $performance['tps'] : null,
             'mspt' => is_numeric($performance['mspt'] ?? null) ? (float) $performance['mspt'] : null,
-            'uptimeSeconds' => is_int($performance['uptimeSeconds'] ?? null) ? $performance['uptimeSeconds'] : null,
+            'uptimeSeconds' => self::intOrNull($performance['uptimeSeconds'] ?? null),
         ];
     }
 
@@ -117,10 +120,10 @@ class ServerStatus
     public function voteParty(): ?array
     {
         $voteParty = $this->statusValue('voteparty');
-        $current = $voteParty['current'] ?? null;
-        $required = $voteParty['required'] ?? null;
+        $current = self::intOrNull(is_array($voteParty) ? ($voteParty['current'] ?? null) : null);
+        $required = self::intOrNull(is_array($voteParty) ? ($voteParty['required'] ?? null) : null);
 
-        if (! is_int($current) || ! is_int($required) || $required <= 0) {
+        if ($current === null || $required === null || $required <= 0) {
             return null;
         }
 
@@ -139,7 +142,7 @@ class ServerStatus
         }
 
         $economy = $snapshot->payload['economy'] ?? [];
-        $meta = $snapshot->payload['meta'] ?? [];
+        $meta = is_array($snapshot->payload['meta'] ?? null) ? $snapshot->payload['meta'] : [];
         $top = array_values(array_filter($economy['top'] ?? [], 'is_array'));
         $knownSkins = $this->knownSkinsByName();
 
@@ -149,14 +152,14 @@ class ServerStatus
                 'position' => $index + 1,
                 'name' => (string) $entry['name'],
                 'balance' => is_numeric($entry['balance'] ?? null) ? (float) $entry['balance'] : null,
-                'rankGroup' => $entry['rankGroup'] ?? null,
-                'rankImageUrl' => $this->rankImageUrl($entry['rankGroup'] ?? null),
+                'rankGroup' => self::stringOrNull($entry['rankGroup'] ?? null),
+                'rankImageUrl' => $this->rankImageUrl(self::stringOrNull($entry['rankGroup'] ?? null)),
                 'avatarUrl' => $this->avatarUrl($knownSkins[mb_strtolower((string) $entry['name'])] ?? null),
             ], $top, array_keys($top)),
             'receivedAt' => $snapshot->received_at,
             'isStale' => $snapshot->received_at->lt(now()->subSeconds(self::ECONOMY_STALE_AFTER_SECONDS)),
-            'lastResyncAt' => is_int($meta['lastResyncAt'] ?? null) ? Carbon::createFromTimestamp($meta['lastResyncAt']) : null,
-            'cacheEntries' => is_int($meta['cacheEntries'] ?? null) ? $meta['cacheEntries'] : null,
+            'lastResyncAt' => ($lastResyncAt = self::intOrNull($meta['lastResyncAt'] ?? null)) !== null ? Carbon::createFromTimestamp($lastResyncAt) : null,
+            'cacheEntries' => self::intOrNull($meta['cacheEntries'] ?? null),
         ];
     }
 
@@ -232,6 +235,16 @@ class ServerStatus
             ->filter(fn (mixed $player): bool => is_array($player) && isset($player['name']) && is_string($player['skin'] ?? null))
             ->mapWithKeys(fn (array $player): array => [mb_strtolower((string) $player['name']) => $player['skin']])
             ->all();
+    }
+
+    private static function intOrNull(mixed $value): ?int
+    {
+        return is_numeric($value) ? (int) $value : null;
+    }
+
+    private static function stringOrNull(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     private function statusValue(string $key, mixed $default = null): mixed

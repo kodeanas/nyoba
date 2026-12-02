@@ -35,7 +35,9 @@ COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-evertale.conf
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/supervisord.conf /etc/supervisord.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
-RUN sed -i 's/\r$//' /usr/local/bin/entrypoint && chmod +x /usr/local/bin/entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint && chmod +x /usr/local/bin/entrypoint \
+    && mkdir -p /tmp/nginx/client_body /tmp/nginx/fastcgi \
+    && chown -R www-data:www-data /tmp/nginx
 
 COPY --from=vendor /var/www/html/vendor ./vendor
 COPY . .

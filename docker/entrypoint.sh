@@ -17,6 +17,7 @@ fi
 
 php artisan optimize
 
-chown -R www-data:www-data storage bootstrap/cache
+mkdir -p /tmp/nginx/client_body /tmp/nginx/fastcgi
+chown -R www-data:www-data storage bootstrap/cache /tmp/nginx
 
 exec "$@"

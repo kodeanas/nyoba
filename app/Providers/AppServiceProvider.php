@@ -6,6 +6,7 @@ use App\Models\CoinTopUp;
 use App\Models\NewsComment;
 use App\Models\NewsPost;
 use App\Models\Order;
+use App\Services\ServerStatus;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Route;
@@ -18,7 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        /** Snapshot plugin dibaca sekali per request walau dipakai di banyak tempat (navbar, home, store, dst.). */
+        $this->app->scoped(ServerStatus::class);
     }
 
     /**

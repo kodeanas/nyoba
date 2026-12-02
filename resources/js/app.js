@@ -1,3 +1,5 @@
+import { confirmDialog, promptDialog, showCopyDialog } from './dialog';
+
 /**
  * Carousel sederhana berbasis scroll-snap.
  * Markup: [data-carousel] > [data-carousel-track] (slide = anak langsung),
@@ -131,16 +133,57 @@ if (adminSidebar) {
 
 /**
  * Form admin: [data-auto-submit] mengirim form saat nilainya berubah (mis. pemilih server),
- * [data-confirm="pesan"] meminta konfirmasi sebelum form dikirim (mis. hapus data).
+ * [data-confirm="pesan"] meminta konfirmasi lewat pop up sendiri (resources/js/dialog.js) sebelum form dikirim.
  */
 document.querySelectorAll('[data-auto-submit]').forEach((field) => {
     field.addEventListener('change', () => field.form?.requestSubmit());
 });
 
+/**
+ * Rincian di pop up konfirmasi: [data-confirm-details] berisi JSON baris tetap (lihat dialog.js),
+ * ditambah isian form bertanda [data-confirm-field="Label"] yang dibaca saat tombol ditekan (mis. isian produk custom).
+ */
+const confirmDetailsFor = (form) => {
+    let details = [];
+    try {
+        details = JSON.parse(form.dataset.confirmDetails ?? '[]');
+    } catch {
+        details = [];
+    }
+
+    const filledFields = Array.from(form.querySelectorAll('[data-confirm-field]')).map((field, index) => ({
+        label: field.dataset.confirmField,
+        value: field.value.trim() || '—',
+        divider: index === 0,
+    }));
+
+    const insertAt = Number(form.dataset.confirmFieldsAfter ?? details.length);
+
+    return [...details.slice(0, insertAt), ...filledFields, ...details.slice(insertAt)];
+};
+
 document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-        if (!window.confirm(form.dataset.confirm)) {
-            event.preventDefault();
+    form.addEventListener('submit', async (event) => {
+        if (form.dataset.confirmed === 'true') {
+            delete form.dataset.confirmed;
+            return;
+        }
+
+        event.preventDefault();
+
+        /** Form hapus (method DELETE) otomatis memakai tombol merah "Hapus". Bisa ditimpa lewat data-confirm-label / data-confirm-tone. */
+        const isDelete = form.querySelector('input[name="_method"]')?.value.toUpperCase() === 'DELETE';
+        const confirmed = await confirmDialog(form.dataset.confirm, {
+            title: form.dataset.confirmTitle,
+            details: confirmDetailsFor(form),
+            note: form.dataset.confirmNote,
+            confirmLabel: form.dataset.confirmLabel ?? (isDelete ? 'Hapus' : 'Ya, lanjutkan'),
+            tone: form.dataset.confirmTone ?? (isDelete ? 'danger' : 'primary'),
+        });
+
+        if (confirmed) {
+            form.dataset.confirmed = 'true';
+            form.requestSubmit(event.submitter?.form === form ? event.submitter : undefined);
         }
     });
 });
@@ -179,7 +222,7 @@ document.querySelectorAll('[data-copy]').forEach((button) => {
                 }, 1500);
             }
         } catch {
-            window.prompt('Salin kode ini:', button.dataset.copy);
+            showCopyDialog('Salin teks ini secara manual:', button.dataset.copy);
         }
     });
 });
@@ -552,8 +595,8 @@ document.querySelectorAll('[data-markdown-editor]').forEach((editor) => {
         list: () => prefixLines(() => '- '),
         ordered: () => prefixLines((index) => `${index + 1}. `),
         quote: () => prefixLines(() => '> '),
-        link: () => {
-            const url = window.prompt('Alamat link (https://…):', 'https://');
+        link: async () => {
+            const url = await promptDialog('Alamat link', { value: 'https://', placeholder: 'https://…', confirmLabel: 'Sisipkan' });
             if (url && url !== 'https://') {
                 insert('[', `](${url})`, 'teks link');
             }

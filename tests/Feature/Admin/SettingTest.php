@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Server;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -15,6 +16,8 @@ class SettingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(User::factory()->create());
 
         Server::factory()->create(['slug' => 'evertalemc']);
     }

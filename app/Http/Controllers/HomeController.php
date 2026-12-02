@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
 use App\ProductDisplayType;
+use App\Services\ServerStatus;
 use App\Services\VoteParty;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\View\View;
@@ -25,8 +26,9 @@ class HomeController extends Controller
     /** Tombol situs vote di kotak Vote Party; sisanya di halaman Vote. */
     private const VOTE_SITE_LIMIT = 2;
 
-    public function __invoke(VoteParty $voteParty): View
+    public function __invoke(VoteParty $voteParty, ServerStatus $serverStatus): View
     {
+        $economy = $serverStatus->economy();
         $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
 
         $balanceCategory = $this->firstActiveCategoryOfType($server, ProductDisplayType::Currency);
@@ -41,6 +43,9 @@ class HomeController extends Controller
             'rankCategory' => $rankCategory,
             'featuredRanks' => $rankCategory ? $this->featuredRanksOf($rankCategory) : new Collection,
             'voteParty' => $voteParty->status(),
+            'serverStatus' => $serverStatus,
+            'topBalances' => $economy['top'] ?? [],
+            'topBalancesUpdatedAt' => $economy['receivedAt'] ?? null,
             'voteSites' => $server->voteSites()->active()->ordered()->limit(self::VOTE_SITE_LIMIT)->get(),
         ]);
     }

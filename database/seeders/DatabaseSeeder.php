@@ -15,10 +15,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->firstOrCreate(
-            ['email' => 'test@example.com'],
-            ['name' => 'Test User', 'password' => 'password'],
-        );
+        /** Admin contoh hanya untuk lokal. Di production buat admin lewat `php artisan admin:buat`. */
+        if (app()->isLocal()) {
+            User::query()->firstOrCreate(
+                ['email' => 'test@example.com'],
+                ['name' => 'Test User', 'password' => 'password'],
+            );
+        }
 
         $this->call([
             ServerSeeder::class,

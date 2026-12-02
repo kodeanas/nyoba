@@ -40,6 +40,14 @@ return [
         'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
     ],
 
+    /*
+    | EvertaleWebStatistic (plugin di server EvertaleMC) mengirim status & ekonomi server ke /api/webbridge/*.
+    | Secret harus sama persis dengan `secret` di config.yml plugin.
+    */
+    'webbridge' => [
+        'secret' => env('WEBBRIDGE_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

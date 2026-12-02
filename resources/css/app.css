@@ -68,6 +68,67 @@
     body {
         @apply bg-ink-950 font-sans text-iron-200 antialiased;
     }
+
+    /* Scrollbar tipis bertema gelap (halaman, sidebar admin, dan semua area yang bisa di-scroll). */
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+    }
+
+    *:hover {
+        scrollbar-color: rgb(255 255 255 / 0.26) transparent;
+    }
+
+    /* Fallback Safari lama yang belum mendukung scrollbar-color. */
+    @supports not (scrollbar-color: auto) {
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            border: 2px solid transparent;
+            border-radius: 9999px;
+            background: rgb(255 255 255 / 0.14) padding-box;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgb(255 255 255 / 0.26) padding-box;
+        }
+    }
+}
+
+/* Pop up buatan sendiri (resources/js/dialog.js). */
+.app-dialog[open] {
+    animation: app-dialog-in 160ms ease-out;
+}
+
+.app-dialog[open]::backdrop {
+    animation: app-dialog-backdrop-in 160ms ease-out;
+}
+
+@keyframes app-dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+    }
+}
+
+@keyframes app-dialog-backdrop-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-dialog[open],
+    .app-dialog[open]::backdrop {
+        animation: none;
+    }
 }
 
 @layer components {

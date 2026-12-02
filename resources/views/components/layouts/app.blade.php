@@ -34,6 +34,7 @@
                     ['key' => 'store', 'icon' => 'basket', 'label' => 'Store', 'url' => route('evertalemc.store')],
                     ['key' => 'berita', 'icon' => 'newspaper', 'label' => 'Berita', 'url' => route('evertalemc.news.index')],
                     ['key' => 'vote', 'icon' => 'vote', 'label' => 'Vote', 'url' => route('evertalemc.vote')],
+                    ['key' => 'status', 'icon' => 'users', 'label' => 'Status', 'url' => route('evertalemc.status')],
                     ['key' => 'rules', 'icon' => 'gavel', 'label' => 'Rules', 'url' => route('evertalemc.rules')],
                     ['key' => 'panduan', 'icon' => 'book', 'label' => 'Panduan', 'url' => '#'],
                     ['key' => 'maps', 'icon' => 'map', 'label' => 'Maps', 'url' => '#'],
@@ -50,15 +51,15 @@
                     <nav class="hidden min-w-0 flex-1 items-center justify-center gap-1 text-sm font-semibold text-iron-300 lg:flex" aria-label="Menu utama">
                         @foreach ($navItems as $item)
                             <a href="{{ $item['url'] }}" @class([
-                                'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 transition hover:bg-white/5 hover:text-white',
+                                'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 transition hover:bg-white/5 hover:text-white xl:px-3',
                                 'bg-white/5 text-gold-300' => $item['key'] === $active,
                             ]) @if ($item['key'] === $active) aria-current="page" @endif>
-                                <x-icon :name="$item['icon']" />
+                                <x-icon :name="$item['icon']" class="hidden xl:block" />
                                 {{ $item['label'] }}
                             </a>
                         @endforeach
-                        <a href="#" class="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 transition hover:bg-white/5 hover:text-white">
-                            <x-icon name="grid" />
+                        <a href="#" class="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 transition hover:bg-white/5 hover:text-white xl:px-3">
+                            <x-icon name="grid" class="hidden xl:block" />
                             Lainnya
                             <x-icon name="chevron-down" class="size-3.5" />
                         </a>

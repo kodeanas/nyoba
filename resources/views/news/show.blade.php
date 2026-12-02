@@ -126,7 +126,7 @@
                                 <div class="mt-2 -ml-2 flex items-center gap-1">
                                     <x-like-button :action="route('evertalemc.comments.like', $comment)" :liked="$comment->liked_by_player" :count="$comment->likes_count" />
                                     @if ($comment->player_id !== $player?->id)
-                                        <form method="POST" action="{{ route('evertalemc.comments.report', $comment) }}" data-confirm="Laporkan komentar {{ $comment->author_name }} ke admin?">
+                                        <form method="POST" action="{{ route('evertalemc.comments.report', $comment) }}" data-confirm-label="Laporkan" data-confirm-tone="danger" data-confirm="Laporkan komentar {{ $comment->author_name }} ke admin?">
                                             @csrf
                                             <button type="submit" class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-iron-500 hover:bg-white/5 hover:text-red-300" title="Laporkan">
                                                 <x-icon name="flag" class="size-3.5" /> <span class="max-sm:sr-only">Laporkan</span>

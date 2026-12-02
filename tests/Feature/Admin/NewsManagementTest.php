@@ -9,6 +9,7 @@ use App\Models\NewsComment;
 use App\Models\NewsPost;
 use App\Models\Server;
 use App\Models\Setting;
+use App\Models\User;
 use App\NewsTag;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -22,6 +23,8 @@ class NewsManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(User::factory()->create());
 
         Storage::fake('public');
         Server::factory()->create(['slug' => 'evertalemc']);

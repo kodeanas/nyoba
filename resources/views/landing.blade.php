@@ -16,8 +16,8 @@
         'frost' => ['card' => 'from-frost-900/90 hover:border-frost-400 hover:shadow-[0_0_50px_rgb(76_188_245/0.25)]', 'bar' => 'bg-frost-400', 'glow' => 'bg-frost-400/20', 'address' => 'text-frost-300', 'button' => 'bg-frost-400 text-ink-950'],
     ];
 
-    /** Data contoh — nanti dari API server. */
-    $playersOnline = ['evertalemc' => 128];
+    /** Jumlah pemain online asli hanya untuk EvertaleMC (dikirim plugin EvertaleWebStatistic). */
+    $serverStatus = app(\App\Services\ServerStatus::class);
 
     $discordUrl = Setting::get(Setting::SOCIAL_DISCORD_URL);
 @endphp
@@ -97,11 +97,17 @@
                                         <span class="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 font-black uppercase tracking-wide text-white">
                                             <x-icon name="clock" class="size-3.5" /> Coming Soon
                                         </span>
-                                    @else
-                                        <span class="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-400">
-                                            <span class="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_var(--color-emerald-400)]"></span>
-                                            {{ $playersOnline[$server->slug] ?? 0 }} pemain online
-                                        </span>
+                                    @elseif ($server->slug === \App\Http\Controllers\StoreController::SERVER_SLUG)
+                                        @if ($serverStatus->isOnline())
+                                            <span class="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-400">
+                                                <span class="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_var(--color-emerald-400)]"></span>
+                                                {{ number_format($serverStatus->onlineCount(), 0, ',', '.') }} pemain online
+                                            </span>
+                                        @else
+                                            <span class="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-bold text-iron-300">
+                                                <span class="size-2 rounded-full bg-iron-500"></span> Offline
+                                            </span>
+                                        @endif
                                     @endif
                                     <span class="rounded-full bg-white/5 px-2.5 py-1 font-semibold text-iron-300">{{ $server->modes }}</span>
                                     <span class="rounded-full bg-black/25 px-2.5 py-1 font-mono font-bold {{ $style['address'] }}">{{ $server->address }}</span>

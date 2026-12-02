@@ -1,0 +1,128 @@
+{{--
+    Status koneksi plugin EvertaleWebStatistic + performa server EvertaleMC (khusus admin).
+    @var \App\Services\ServerStatus $serverStatus
+    @var array{tps: ?float, mspt: ?float, uptimeSeconds: ?int}|null $performance
+    @var array{total: ?float, receivedAt: \Illuminate\Support\Carbon, isStale: bool, lastResyncAt: ?\Illuminate\Support\Carbon, cacheEntries: ?int}|null $economy
+    @var array{status: array{lastReceivedAt: ?int, stale: bool}, economy: array{lastReceivedAt: ?int, stale: bool}} $health
+    @var bool $isSecretConfigured
+    @var string $pluginEndpoint
+--}}
+@php
+    use Illuminate\Support\Carbon;
+
+    $formatUptime = function (?int $seconds): string {
+        if ($seconds === null) {
+            return '—';
+        }
+        $days = intdiv($seconds, 86400);
+        $hours = intdiv($seconds % 86400, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        return trim(($days ? $days.' hari ' : '').($hours ? $hours.' jam ' : '').$minutes.' menit');
+    };
+
+    $tps = $performance['tps'] ?? null;
+    $tpsClass = match (true) {
+        $tps === null => 'text-iron-400',
+        $tps >= 19 => 'text-emerald-400',
+        $tps >= 15 => 'text-gold-300',
+        default => 'text-red-300',
+    };
+
+    $connections = [
+        ['label' => 'Data status', 'interval' => 'tiap 60 detik', 'health' => $health['status']],
+        ['label' => 'Data ekonomi', 'interval' => 'tiap 5 menit', 'health' => $health['economy']],
+    ];
+@endphp
+
+<x-layouts.admin title="Status Server" active="server-status" description="Data server EvertaleMC dari plugin EvertaleWebStatistic. TPS dan uptime hanya terlihat di sini.">
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="card p-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-iron-500">Server</p>
+            @if ($serverStatus->isOnline())
+                <p class="mt-1 text-2xl font-bold text-emerald-400">Online</p>
+                <p class="text-sm text-iron-400">{{ $serverStatus->onlineCount() }}{{ $serverStatus->maxPlayers() ? ' / '.$serverStatus->maxPlayers() : '' }} pemain</p>
+            @else
+                <p class="mt-1 text-2xl font-bold text-iron-300">Offline</p>
+                <p class="text-sm text-iron-400">{{ $serverStatus->lastStatusAt() ? 'Terakhir '.$serverStatus->lastStatusAt()->diffForHumans() : 'Belum pernah kirim data' }}</p>
+            @endif
+        </div>
+        <div class="card p-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-iron-500">TPS</p>
+            <p class="mt-1 text-2xl font-bold {{ $tpsClass }}">{{ $tps !== null ? number_format($tps, 2) : '—' }}</p>
+            <p class="text-sm text-iron-400">Ideal 20</p>
+        </div>
+        <div class="card p-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-iron-500">MSPT</p>
+            <p class="mt-1 text-2xl font-bold text-white">{{ isset($performance['mspt']) ? number_format($performance['mspt'], 1).' ms' : '—' }}</p>
+            <p class="text-sm text-iron-400">Di bawah 50 ms = aman</p>
+        </div>
+        <div class="card p-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-iron-500">Uptime</p>
+            <p class="mt-1 text-2xl font-bold text-white">{{ $formatUptime($performance['uptimeSeconds'] ?? null) }}</p>
+            <p class="text-sm text-iron-400">Restart harian 05:00</p>
+        </div>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <section class="card p-5 sm:p-6" aria-labelledby="koneksi-plugin">
+            <h2 id="koneksi-plugin" class="font-display text-xl text-white">Koneksi plugin</h2>
+            <ul class="mt-4 divide-y divide-white/5">
+                @foreach ($connections as $connection)
+                    @php($receivedAt = $connection['health']['lastReceivedAt'] ? Carbon::createFromTimestamp($connection['health']['lastReceivedAt']) : null)
+                    <li class="flex items-center justify-between gap-3 py-3">
+                        <div>
+                            <p class="font-semibold text-white">{{ $connection['label'] }}</p>
+                            <p class="text-xs text-iron-400">Dikirim plugin {{ $connection['interval'] }}</p>
+                        </div>
+                        <div class="text-right">
+                            @if ($receivedAt === null)
+                                <span class="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold text-iron-300">Belum pernah</span>
+                            @elseif ($connection['health']['stale'])
+                                <span class="rounded-full bg-red-500/15 px-2.5 py-0.5 text-xs font-bold text-red-300">Terputus</span>
+                            @else
+                                <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-400">Lancar</span>
+                            @endif
+                            @if ($receivedAt)
+                                <p class="mt-1 text-xs text-iron-400" title="{{ $receivedAt->format('d M Y H:i:s') }}">{{ $receivedAt->diffForHumans() }}</p>
+                            @endif
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+
+            @if ($economy)
+                <dl class="mt-2 space-y-1.5 border-t border-white/5 pt-4 text-sm">
+                    <div class="flex justify-between gap-3">
+                        <dt class="text-iron-400">Resync ekonomi terakhir</dt>
+                        <dd class="text-iron-200">{{ $economy['lastResyncAt']?->format('d M Y H:i') ?? 'Belum pernah' }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-3">
+                        <dt class="text-iron-400">Pemain tercatat di cache plugin</dt>
+                        <dd class="text-iron-200">{{ $economy['cacheEntries'] ?? '—' }}</dd>
+                    </div>
+                </dl>
+            @endif
+        </section>
+
+        <section class="card p-5 sm:p-6" aria-labelledby="pengaturan-plugin">
+            <h2 id="pengaturan-plugin" class="font-display text-xl text-white">Pengaturan plugin</h2>
+            <p class="mt-1 text-sm text-iron-400">Isi di <code class="font-mono text-iron-200">config.yml</code> EvertaleWebStatistic, lalu jalankan <code class="font-mono text-iron-200">/webbridge reload</code>.</p>
+
+            <p class="admin-label mt-5">endpoint</p>
+            <div class="flex items-center gap-2">
+                <code class="min-w-0 flex-1 truncate rounded bg-ink-950 px-3 py-2 font-mono text-sm text-gold-300">{{ $pluginEndpoint }}</code>
+                <button type="button" data-copy="{{ $pluginEndpoint }}" class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/5 px-2.5 py-2 text-xs font-semibold text-iron-200 hover:bg-white/10">
+                    <x-icon name="copy" class="size-3.5" /> <span data-copy-label>Salin</span>
+                </button>
+            </div>
+
+            <p class="admin-label mt-5">secret</p>
+            @if ($isSecretConfigured)
+                <p class="text-sm text-iron-200">Sudah diisi di server (<code class="font-mono">WEBBRIDGE_SECRET</code>). Isi plugin dengan nilai yang sama persis.</p>
+            @else
+                <p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300"><code class="font-mono">WEBBRIDGE_SECRET</code> belum diisi di environment, jadi semua kiriman plugin ditolak.</p>
+            @endif
+        </section>
+    </div>
+</x-layouts.admin>

@@ -2,13 +2,14 @@
 
 {{--
     Layout panel admin (/dapur-belakang). URL ini sengaja tidak ditautkan dari halaman publik mana pun.
-    Belum ada autentikasi — nanti tambahkan middleware login admin di grup route-nya.
+    Semua halaman di sini butuh login admin (middleware auth).
 --}}
 @php
     /** @var array<int, array{label: string, items: array<int, array{key: string, icon: string, label: string, route: string}>}> $menuGroups */
     $menuGroups = [
         ['label' => 'Utama', 'items' => [
             ['key' => 'dashboard', 'icon' => 'layout-dashboard', 'label' => 'Dashboard', 'route' => 'admin.dashboard'],
+            ['key' => 'server-status', 'icon' => 'zap', 'label' => 'Status Server', 'route' => 'admin.server-status'],
         ]],
         ['label' => 'Store', 'items' => [
             ['key' => 'product-categories', 'icon' => 'folder', 'label' => 'Kategori Produk', 'route' => 'admin.product-categories.index'],
@@ -146,17 +147,18 @@
                         </ol>
                     </nav>
 
-                    {{-- Admin yang login (dummy) --}}
+                    {{-- Admin yang sedang login --}}
                     <div class="flex items-center gap-3">
                         <div class="hidden text-right sm:block">
-                            <p class="text-sm font-semibold text-white">EverAdmin</p>
-                            <p class="text-xs text-iron-400">Owner</p>
+                            <p class="text-sm font-semibold text-white">{{ auth()->user()?->name }}</p>
+                            <p class="text-xs text-iron-400">{{ auth()->user()?->email }}</p>
                         </div>
-                        <img src="https://mc-heads.net/avatar/EverAdmin/64" alt="" width="36" height="36"
-                            class="size-9 rounded-md border border-gold-400/50 bg-ink-700 [image-rendering:pixelated]">
-                        <button type="button" class="grid size-9 place-items-center rounded-lg bg-white/5 text-iron-300 hover:bg-white/10 hover:text-white" aria-label="Keluar" title="Keluar">
-                            <x-icon name="logout" />
-                        </button>
+                        <form method="POST" action="{{ route('admin.logout') }}">
+                            @csrf
+                            <button type="submit" class="grid size-9 place-items-center rounded-lg bg-white/5 text-iron-300 hover:bg-white/10 hover:text-white" aria-label="Keluar" title="Keluar">
+                                <x-icon name="logout" />
+                            </button>
+                        </form>
                     </div>
                 </div>
             </header>

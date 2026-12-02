@@ -2,9 +2,14 @@
 
 {{--
     Progress Vote Party + Bansos Misterius. Dipakai di beranda dan halaman Vote.
-    @var array{current: int, target: int, isReached: bool, percent: int, remaining: int} $voteParty  (lihat App\Services\VoteParty)
+    @var array{isAvailable: bool, current: int, target: int, isReached: bool, percent: int, remaining: int} $voteParty  (lihat App\Services\VoteParty)
 --}}
 <div {{ $attributes }}>
+    @unless ($voteParty['isAvailable'])
+        <p class="rounded-xl bg-ink-950/60 px-4 py-6 text-center text-sm text-iron-400 ring-1 ring-white/5">
+            Data Vote Party belum tersedia. Angkanya muncul otomatis setelah server mengirim data.
+        </p>
+    @else
     {{-- Progress --}}
     <div class="flex items-end justify-between">
         <p>
@@ -56,4 +61,5 @@
             <span class="hidden shrink-0 rounded-md bg-ink-950/70 px-2 py-1 font-mono text-sm font-bold tracking-widest text-gold-300 sm:block">???</span>
         @endunless
     </div>
+    @endunless
 </div>

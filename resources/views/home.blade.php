@@ -6,6 +6,9 @@
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $featuredRanks
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\NewsPost> $latestNews
     @var \App\Models\Server $server  profil server (logo, tagline, alamat) dari Global Setting
+    @var \App\Services\ServerStatus $serverStatus  data asli dari plugin EvertaleWebStatistic (online, Top Balance)
+    @var list<array{position: int, name: string, balance: ?float, rankImageUrl: ?string, avatarUrl: string}> $topBalances
+    @var \Illuminate\Support\Carbon|null $topBalancesUpdatedAt
 --}}
 @php
     /**
@@ -23,18 +26,8 @@
     $topCustomer = 'NalaBlu';
     $latestBuyers = ['Steve', 'Alex', 'NalaBlu', 'RizkyPvP', 'BudiCraft', 'Kael_ID', 'DewiBuilds', 'FajarMC', 'AyuChan', 'RafiGG'];
 
-    /** Leaderboard saldo Balance (dari plugin economy). */
-    $leaderboardUpdatedAt = '5 menit lalu';
-    $topBalances = [
-        ['name' => 'NalaBlu', 'balance' => '$12.480.000'],
-        ['name' => 'RizkyPvP', 'balance' => '$9.215.500'],
-        ['name' => 'DewiBuilds', 'balance' => '$7.902.000'],
-        ['name' => 'BudiCraft', 'balance' => '$5.330.750'],
-        ['name' => 'Kael_ID', 'balance' => '$4.118.000'],
-        ['name' => 'FajarMC', 'balance' => '$3.760.200'],
-        ['name' => 'AyuChan', 'balance' => '$2.994.000'],
-        ['name' => 'RafiGG', 'balance' => '$2.501.300'],
-    ];
+    /** Uang in-game EssentialsX ($), tanpa desimal. */
+    $formatMoney = fn (?float $amount): string => $amount === null ? '—' : '$'.number_format($amount, 0, ',', '.');
 @endphp
 
 <x-layouts.app title="Beranda — EvertaleMC">
@@ -91,15 +84,30 @@
 
             {{-- Status: pemain online & Discord (HP: 2 kolom sama lebar) --}}
             <div class="mt-5 grid w-full grid-cols-2 gap-2.5 sm:mt-7 sm:max-w-xl sm:gap-4 lg:flex lg:w-auto lg:max-w-none lg:flex-wrap lg:items-center lg:justify-center short:mt-4 [text-shadow:none]">
-                <span class="flex min-w-0 items-center gap-2 rounded-full border-2 border-emerald-500/30 bg-ink-950/80 py-1.5 pr-2.5 pl-1 backdrop-blur-md sm:gap-3 sm:py-2.5 sm:pr-8 sm:pl-2.5 short:sm:py-2 short:sm:pr-6">
-                    <span class="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-ink-950 shadow-[0_0_24px_rgb(69_179_86/0.5)] sm:size-14 short:sm:size-11">
+                @php
+                    $isServerOnline = $serverStatus->isOnline();
+                @endphp
+                <a href="{{ route('evertalemc.status') }}" @class([
+                    'flex min-w-0 items-center gap-2 rounded-full border-2 bg-ink-950/80 py-1.5 pr-2.5 pl-1 backdrop-blur-md transition sm:gap-3 sm:py-2.5 sm:pr-8 sm:pl-2.5 short:sm:py-2 short:sm:pr-6',
+                    'border-emerald-500/30 hover:border-emerald-500/60' => $isServerOnline,
+                    'border-white/10 hover:border-white/25' => ! $isServerOnline,
+                ])>
+                    <span @class([
+                        'grid size-9 shrink-0 place-items-center rounded-full sm:size-14 short:sm:size-11',
+                        'bg-emerald-500 text-ink-950 shadow-[0_0_24px_rgb(69_179_86/0.5)]' => $isServerOnline,
+                        'bg-ink-700 text-iron-400' => ! $isServerOnline,
+                    ])>
                         <x-icon name="play" class="size-5 fill-current sm:size-7 short:sm:size-5" />
                     </span>
                     <span class="min-w-0 text-left">
-                        <span class="block truncate text-[13px] font-bold uppercase text-emerald-400 sm:text-lg sm:tracking-wide short:sm:text-base">128 <span class="hidden lg:inline">Pemain</span> Online</span>
+                        @if ($isServerOnline)
+                            <span class="block truncate text-[13px] font-bold uppercase text-emerald-400 sm:text-lg sm:tracking-wide short:sm:text-base">{{ number_format($serverStatus->onlineCount(), 0, ',', '.') }} <span class="hidden lg:inline">Pemain</span> Online</span>
+                        @else
+                            <span class="block truncate text-[13px] font-bold uppercase text-iron-300 sm:text-lg sm:tracking-wide short:sm:text-base">Server Offline</span>
+                        @endif
                         <span class="block truncate text-[11px] text-iron-300 sm:text-sm">{{ $server->modes }}</span>
                     </span>
-                </span>
+                </a>
                 @if ($discordUrl = \App\Models\Setting::get(\App\Models\Setting::SOCIAL_DISCORD_URL))
                 <a href="{{ $discordUrl }}" target="_blank" rel="noopener" class="flex min-w-0 items-center gap-2 rounded-full border-2 border-slate-400/30 bg-ink-950/80 py-1.5 pr-2.5 pl-1 backdrop-blur-md hover:border-slate-400/60 sm:gap-3 sm:py-2.5 sm:pr-8 sm:pl-2.5 short:sm:py-2 short:sm:pr-6">
                     <span class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-500 text-white shadow-[0_0_24px_rgb(108_108_146/0.5)] sm:size-14 short:sm:size-11">
@@ -240,8 +248,14 @@
         <div class="card overflow-hidden">
             <div class="flex items-center justify-between gap-3 border-b border-white/8 px-5 py-4">
                 <h2 class="flex items-center gap-2 font-display text-2xl text-white"><x-icon name="trophy" class="size-6 text-gold-400" /> Top Balance</h2>
-                <span class="text-xs text-iron-400">Diperbarui {{ $leaderboardUpdatedAt }}</span>
+                @if ($topBalancesUpdatedAt)
+                    <time class="text-xs text-iron-400" datetime="{{ $topBalancesUpdatedAt->toIso8601String() }}">Diperbarui {{ $topBalancesUpdatedAt->diffForHumans() }}</time>
+                @endif
             </div>
+
+            @if ($topBalances === [])
+                <p class="px-5 py-12 text-center text-sm text-iron-400">Data Top Balance belum tersedia. Muncul otomatis setelah server mengirim data.</p>
+            @else
 
             {{-- Podium 3 besar (urutan tampil: 2 · 1 · 3) --}}
             @php
@@ -258,10 +272,10 @@
                         @if ($index === 0)
                             <x-icon name="crown" class="mb-1 size-6 fill-gold-400 text-gold-600" />
                         @endif
-                        <img src="https://mc-heads.net/avatar/{{ $player['name'] }}/64" alt="Skin {{ $player['name'] }}" width="64" height="64"
+                        <img src="{{ $player['avatarUrl'] }}" alt="Skin {{ $player['name'] }}" width="64" height="64"
                             class="{{ $style['head'] }} rounded-md border-2 {{ $style['ring'] }} bg-ink-700 [image-rendering:pixelated]" loading="lazy">
                         <p class="mt-2 w-full truncate text-sm font-semibold text-white">{{ $player['name'] }}</p>
-                        <p class="font-display text-lg text-gold-300">{{ $player['balance'] }}</p>
+                        <p class="font-display text-lg text-gold-300">{{ $formatMoney($player['balance']) }}</p>
                         <div class="mt-2 grid w-full place-items-center rounded-t-lg font-display text-2xl {{ $style['height'] }} {{ $style['bar'] }}">{{ $index + 1 }}</div>
                     </div>
                 @endforeach
@@ -272,13 +286,14 @@
                 @foreach (array_slice($topBalances, 3) as $index => $player)
                     <li class="flex items-center gap-3 px-5 py-2.5 transition hover:bg-white/3">
                         <span class="w-6 text-center font-mono text-sm font-bold text-iron-400">{{ $index + 4 }}</span>
-                        <img src="https://mc-heads.net/avatar/{{ $player['name'] }}/32" alt="" width="32" height="32"
+                        <img src="{{ $player['avatarUrl'] }}" alt="" width="32" height="32"
                             class="size-8 rounded bg-ink-700 [image-rendering:pixelated]" loading="lazy">
                         <span class="min-w-0 flex-1 truncate text-sm font-semibold text-iron-100">{{ $player['name'] }}</span>
-                        <span class="font-mono text-sm font-bold text-gold-300">{{ $player['balance'] }}</span>
+                        <span class="font-mono text-sm font-bold text-gold-300">{{ $formatMoney($player['balance']) }}</span>
                     </li>
                 @endforeach
             </ol>
+            @endif
         </div>
 
         {{-- Vote Party --}}
@@ -292,7 +307,7 @@
                     <span class="flex items-center gap-1.5 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-black uppercase text-ink-950">
                         <x-icon name="check" class="size-3.5" /> Tercapai
                     </span>
-                @else
+                @elseif ($voteParty['isAvailable'])
                     <span class="flex items-center gap-1.5 rounded-full bg-gold-500/15 px-2.5 py-1 text-xs font-bold uppercase text-gold-300">
                         <span class="size-2 animate-pulse rounded-full bg-gold-400"></span> Berjalan
                     </span>

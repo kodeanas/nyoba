@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Server;
 use App\Models\Setting;
+use App\Models\User;
 use Database\Seeders\ServerSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -20,6 +21,8 @@ class BrandingSettingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(User::factory()->create());
 
         Storage::fake('public');
         $this->seed(ServerSeeder::class);

@@ -30,6 +30,26 @@
     $missingCoins = max($product->final_price_coins - $coinBalance, 0);
     $customFields = $product->isCustom() ? $product->customFieldDefinitions() : [];
     $formatNumber = fn (int $number): string => number_format($number, 0, ',', '.');
+
+    /** Rincian di pop up konfirmasi beli (resources/js/dialog.js). Isian produk custom disisipkan JS setelah baris "Server". */
+    $purchaseDetails = [
+        ['label' => 'Produk', 'value' => $product->name.' ('.$category->name.')', 'style' => 'strong'],
+        ['label' => 'Masa berlaku', 'value' => $product->duration_days ? $product->duration_days.' hari' : 'Permanen'],
+        ['label' => 'Dikirim ke', 'value' => $player['name'].' · '.($editionLabels[$player['edition']] ?? $player['edition'])],
+        ['label' => 'Server', 'value' => $server->name],
+        ...($product->hasDiscount() ? [
+            ['label' => 'Harga normal', 'value' => $formatNumber($product->price_coins).' Coin', 'style' => 'strike', 'divider' => true],
+            ['label' => 'Diskon '.$product->discount_label, 'value' => '−'.$formatNumber($product->discount_coins).' Coin', 'style' => 'positive'],
+            ['label' => 'Harga', 'value' => $formatNumber($product->final_price_coins).' Coin', 'style' => 'strong'],
+        ] : [
+            ['label' => 'Harga', 'value' => $formatNumber($product->final_price_coins).' Coin', 'style' => 'strong', 'divider' => true],
+        ]),
+        ['label' => 'Saldo sekarang', 'value' => $formatNumber($coinBalance).' Coin'],
+        ['label' => 'Saldo setelah beli', 'value' => $formatNumber($coinBalance - $product->final_price_coins).' Coin', 'style' => 'strong'],
+    ];
+    $purchaseNote = $product->isCustom()
+        ? 'Setelah bayar kamu dapat kode pesanan. Kirim kode itu ke WhatsApp admin supaya pesananmu diproses. Pembelian tidak bisa dibatalkan.'
+        : 'Item dikirim otomatis ke akunmu, biasanya kurang dari 1 menit. Pastikan nickname di atas benar, karena pembelian tidak bisa dibatalkan.';
 @endphp
 
 <x-layouts.app :title="$product->name.' — Store '.$server->name" active="store">
@@ -179,7 +199,11 @@
                             </a>
                         @else
                             <form method="POST" action="{{ route('evertalemc.store.purchase', [$category->slug, $product->slug]) }}" class="mt-4" novalidate data-purchase-form
-                                data-confirm="Beli {{ $product->name }} seharga {{ $formatNumber($product->final_price_coins) }} Coin? Saldo langsung terpotong.">
+                                data-confirm-title="Konfirmasi pembelian"
+                                data-confirm="Periksa lagi rincian di bawah. Saldo Coin langsung terpotong setelah kamu bayar."
+                                data-confirm-details="{{ json_encode($purchaseDetails) }}" data-confirm-fields-after="4"
+                                data-confirm-note="{{ $purchaseNote }}"
+                                data-confirm-label="Bayar {{ $formatNumber($product->final_price_coins) }} Coin">
                                 @csrf
 
                                 @if ($product->isCustom())
@@ -199,19 +223,19 @@
                                                 @switch($field['type'])
                                                     @case(CustomFieldType::Textarea)
                                                         <textarea id="{{ $fieldId }}" name="custom[{{ $field['key'] }}]" rows="3" maxlength="500" class="admin-input"
-                                                            placeholder="{{ $field['placeholder'] }}" @required($field['required']) @error($errorKey) aria-invalid="true" @enderror>{{ $oldValue }}</textarea>
+                                                            placeholder="{{ $field['placeholder'] }}" @required($field['required']) @error($errorKey) aria-invalid="true" @enderror data-confirm-field="{{ $field['label'] }}">{{ $oldValue }}</textarea>
                                                         @break
                                                     @case(CustomFieldType::Color)
                                                         <div class="mt-2 flex items-center gap-2" data-color-field>
                                                             <input type="color" value="{{ preg_match('/^#[0-9a-fA-F]{6}$/', (string) $oldValue) ? $oldValue : '#f2c14e' }}" aria-label="Pilih {{ $field['label'] }}"
                                                                 class="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-white/10 bg-ink-950 p-1" data-color-picker>
                                                             <input id="{{ $fieldId }}" name="custom[{{ $field['key'] }}]" type="text" maxlength="7" value="{{ $oldValue ?? '#f2c14e' }}"
-                                                                class="admin-input mt-0 font-mono" placeholder="#f2c14e" @required($field['required']) @error($errorKey) aria-invalid="true" @enderror data-color-text>
+                                                                class="admin-input mt-0 font-mono" placeholder="#f2c14e" @required($field['required']) @error($errorKey) aria-invalid="true" @enderror data-color-text data-confirm-field="{{ $field['label'] }}">
                                                         </div>
                                                         @break
                                                     @default
                                                         <input id="{{ $fieldId }}" name="custom[{{ $field['key'] }}]" type="text" maxlength="60" value="{{ $oldValue }}" class="admin-input"
-                                                            placeholder="{{ $field['placeholder'] }}" @required($field['required']) @error($errorKey) aria-invalid="true" @enderror>
+                                                            placeholder="{{ $field['placeholder'] }}" @required($field['required']) @error($errorKey) aria-invalid="true" @enderror data-confirm-field="{{ $field['label'] }}">
                                                 @endswitch
                                                 @error($errorKey) <p class="admin-error">{{ $message }}</p> @enderror
                                             </div>

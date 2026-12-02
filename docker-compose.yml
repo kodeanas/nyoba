@@ -1,6 +1,7 @@
 # Deploy di Dokploy (tipe: Docker Compose).
 # Isi variabel di tab "Environment" Dokploy (contoh lengkap: .env.dokploy.example),
 # lalu di tab "Domains" arahkan domain ke service "app" port 80.
+# Akun admin dibuat sekali lewat terminal container app: cd /var/www/html && php artisan admin:buat
 
 x-app-environment: &app-environment
   APP_ENV: production

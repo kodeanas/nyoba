@@ -63,7 +63,7 @@
                             <p class="font-semibold text-white">{{ $block->label }}</p>
                             <p class="text-xs text-iron-400">{{ $block->reason ?: 'Tanpa alasan' }} · {{ $block->created_at->format('d M Y H:i') }}</p>
                         </div>
-                        <form method="POST" action="{{ route('admin.comments.unblock', $block) }}" data-confirm="Buka blokir {{ $block->label }}?">
+                        <form method="POST" action="{{ route('admin.comments.unblock', $block) }}" data-confirm-label="Buka blokir" data-confirm-tone="primary" data-confirm="Buka blokir {{ $block->label }}?">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-iron-100 hover:bg-white/10">

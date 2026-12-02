@@ -56,13 +56,21 @@
 
                 {{-- Panel status --}}
                 <div class="mt-4 inline-flex max-w-full flex-wrap items-stretch justify-center divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-ink-950/75 text-left backdrop-blur-md max-sm:w-full max-sm:flex-col max-sm:divide-y sm:divide-x">
-                    <div class="flex items-center gap-2.5 px-4 py-2.5">
-                        <span class="relative flex size-2.5 shrink-0">
-                            <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden"></span>
-                            <span class="relative inline-flex size-2.5 rounded-full bg-emerald-400"></span>
-                        </span>
-                        <span class="text-sm"><span class="font-bold text-white">128</span> <span class="text-iron-300">pemain online</span></span>
-                    </div>
+                    @php
+                        $serverStatus = app(\App\Services\ServerStatus::class);
+                    @endphp
+                    <a href="{{ route('evertalemc.status') }}" class="flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-white/5">
+                        @if ($serverStatus->isOnline())
+                            <span class="relative flex size-2.5 shrink-0">
+                                <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden"></span>
+                                <span class="relative inline-flex size-2.5 rounded-full bg-emerald-400"></span>
+                            </span>
+                            <span class="text-sm"><span class="font-bold text-white">{{ number_format($serverStatus->onlineCount(), 0, ',', '.') }}</span> <span class="text-iron-300">pemain online</span></span>
+                        @else
+                            <span class="size-2.5 shrink-0 rounded-full bg-iron-500"></span>
+                            <span class="text-sm text-iron-300">Server offline</span>
+                        @endif
+                    </a>
 
                     <button type="button" data-copy="{{ $server->address }}" title="Salin alamat server"
                         class="group flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-white/5">

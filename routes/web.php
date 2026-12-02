@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminServerController;
+use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\CoinPackageController;
 use App\Http\Controllers\Admin\CommentController as AdminCommentController;
 use App\Http\Controllers\Admin\NewsController as AdminNewsController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductCategoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\PromoBannerController;
+use App\Http\Controllers\Admin\ServerStatusController as AdminServerStatusController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TopUpController as AdminTopUpController;
 use App\Http\Controllers\Admin\VoteSiteController;
@@ -17,11 +19,12 @@ use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\NewsCommentController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PlayerHeadController;
+use App\Http\Controllers\ServerStatusController;
 use App\Http\Controllers\StoreAccessController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\TopUpController;
 use App\Http\Controllers\VoteController;
-use App\Http\Middleware\ProtectAdminPanel;
 use App\Http\Middleware\ResolveAdminServer;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +38,13 @@ Route::get('/evertalemc/store/{categorySlug}/{productSlug}', [StoreController::c
 Route::post('/evertalemc/store/{categorySlug}/{productSlug}/beli', [OrderController::class, 'store'])->name('evertalemc.store.purchase');
 Route::get('/evertalemc/vote', VoteController::class)->name('evertalemc.vote');
 Route::view('/evertalemc/rules', 'rules')->name('evertalemc.rules');
+Route::get('/evertalemc/status', [ServerStatusController::class, 'show'])->name('evertalemc.status');
+
+/** Kepala pemain dari tekstur skin (dipotong & di-cache sekali, lalu dilayani sebagai file statis). */
+Route::get('/kepala-pemain/{textureId}', PlayerHeadController::class)
+    ->where('textureId', '[0-9a-f]{32,128}')
+    ->middleware('throttle:120,1')
+    ->name('player-heads.show');
 Route::get('/evertalemc/pesanan', [OrderController::class, 'index'])->name('evertalemc.orders.index');
 Route::get('/evertalemc/pesanan/{order}', [OrderController::class, 'show'])->name('evertalemc.orders.show');
 
@@ -55,10 +65,20 @@ Route::post('/evertalemc/komentar/{newsComment}/laporkan', [NewsCommentControlle
 
 /*
 | Panel admin — sengaja tidak ditautkan dari halaman publik, akses dengan mengetik URL-nya langsung.
-| Dilindungi Basic Auth sementara (ADMIN_USERNAME / ADMIN_PASSWORD) sampai login admin dibuat. Menu yang belum dikerjakan memakai halaman placeholder.
+| Wajib login (akun dibuat lewat `php artisan admin:buat`). Menu yang belum dikerjakan memakai halaman placeholder.
 */
-Route::prefix('dapur-belakang')->name('admin.')->middleware([ProtectAdminPanel::class, ResolveAdminServer::class])->group(function (): void {
+Route::prefix('dapur-belakang')->name('admin.')->group(function (): void {
+    Route::middleware('guest')->group(function (): void {
+        Route::get('/login', [AdminAuthController::class, 'create'])->name('login');
+        Route::post('/login', [AdminAuthController::class, 'store'])->middleware('throttle:20,1')->name('login.store');
+    });
+
+    Route::post('/logout', [AdminAuthController::class, 'destroy'])->middleware('auth')->name('logout');
+});
+
+Route::prefix('dapur-belakang')->name('admin.')->middleware(['auth', ResolveAdminServer::class])->group(function (): void {
     Route::put('/server', [AdminServerController::class, 'update'])->name('server.update');
+    Route::get('/status-server', AdminServerStatusController::class)->name('server-status');
 
     Route::resource('kategori-produk', ProductCategoryController::class)
         ->except('show')

@@ -100,6 +100,7 @@
         <aside class="space-y-4">
             @if ($order->isPending())
                 <form method="POST" action="{{ route('admin.orders.complete', $order) }}" class="card p-5"
+                    data-confirm-label="Tandai selesai" data-confirm-tone="success"
                     data-confirm="Tandai pesanan {{ $order->code }} selesai? Kode akan dianggap terpakai.">
                     @csrf
                     <h2 class="font-display text-lg text-white">Sudah diproses?</h2>
@@ -110,6 +111,7 @@
                 </form>
 
                 <form method="POST" action="{{ route('admin.orders.reject', $order) }}" class="card p-5"
+                    data-confirm-label="Tolak pesanan" data-confirm-tone="danger"
                     data-confirm="Tolak pesanan {{ $order->code }}? {{ $order->price_coins }} Coin akan dikembalikan ke {{ $order->player->name }}.">
                     @csrf
                     <h2 class="font-display text-lg text-white">Tolak pesanan</h2>

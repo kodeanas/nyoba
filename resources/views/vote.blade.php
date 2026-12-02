@@ -2,7 +2,7 @@
     Halaman Vote: Vote Party (dummy) di atas, daftar situs vote (diatur admin), dan cara vote.
     @var \App\Models\Server $server
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\VoteSite> $voteSites
-    @var array{current: int, target: int, isReached: bool, percent: int, remaining: int, voterRewards: list<string>, recentVoters: list<string>} $voteParty
+    @var array{isAvailable: bool, current: int, target: int, isReached: bool, percent: int, remaining: int, voterRewards: list<string>, recentVoters: list<string>} $voteParty
 --}}
 @php
     use App\Models\VoteSite;
@@ -24,7 +24,7 @@
                     <h2 id="vote-party-heading" class="flex items-center gap-2 font-display text-2xl text-white"><x-icon name="target" class="size-6 text-emerald-400" /> Target Vote Party</h2>
                     @if ($voteParty['isReached'])
                         <span class="flex items-center gap-1.5 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-black uppercase text-ink-950"><x-icon name="check" class="size-3.5" /> Tercapai</span>
-                    @else
+                    @elseif ($voteParty['isAvailable'])
                         <span class="flex items-center gap-1.5 rounded-full bg-gold-500/15 px-2.5 py-1 text-xs font-bold uppercase text-gold-300"><span class="size-2 animate-pulse rounded-full bg-gold-400"></span> Berjalan</span>
                     @endif
                 </div>

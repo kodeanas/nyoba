@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
 use App\Models\Player;
+use App\Models\User;
 use App\TopUpStatus;
 use Database\Seeders\CoinPackageSeeder;
 use Database\Seeders\ServerSeeder;
@@ -19,6 +20,8 @@ class CoinTopUpManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(User::factory()->create());
 
         config([
             'services.midtrans.server_key' => 'SB-Mid-server-TEST',

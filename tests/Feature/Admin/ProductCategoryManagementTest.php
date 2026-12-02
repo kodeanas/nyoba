@@ -6,6 +6,7 @@ use App\Http\Middleware\ResolveAdminServer;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
+use App\Models\User;
 use App\ProductDisplayType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,6 +22,8 @@ class ProductCategoryManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->actingAs(User::factory()->create());
 
         $this->evertale = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc', 'sort_order' => 1]);
         $this->jackals = Server::factory()->comingSoon()->create(['name' => 'JackalsID', 'slug' => 'jackalsid', 'sort_order' => 2]);

@@ -1,0 +1,665 @@
+/**
+ * Carousel sederhana berbasis scroll-snap.
+ * Markup: [data-carousel] > [data-carousel-track] (slide = anak langsung),
+ * opsional [data-carousel-prev], [data-carousel-next], [data-carousel-dot].
+ * Tambahkan data-carousel-autoplay="false" untuk mematikan autoplay.
+ */
+const AUTOPLAY_DELAY = 5000;
+
+document.querySelectorAll('[data-carousel]').forEach((carousel) => {
+    const track = carousel.querySelector('[data-carousel-track]');
+    const slides = Array.from(track.children);
+    const dots = Array.from(carousel.querySelectorAll('[data-carousel-dot]'));
+    const isAutoplayEnabled = carousel.dataset.carouselAutoplay !== 'false';
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let activeIndex = 0;
+    let autoplayTimer = null;
+
+    const goToSlide = (index) => {
+        activeIndex = (index + slides.length) % slides.length;
+        track.scrollTo({ left: slides[activeIndex].offsetLeft - slides[0].offsetLeft, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    };
+
+    const markActive = (index) => {
+        activeIndex = index;
+        dots.forEach((dot, dotIndex) => dot.setAttribute('aria-current', String(dotIndex === index)));
+    };
+
+    const stopAutoplay = () => clearInterval(autoplayTimer);
+    const startAutoplay = () => {
+        if (!isAutoplayEnabled || prefersReducedMotion) {
+            return;
+        }
+        stopAutoplay();
+        autoplayTimer = setInterval(() => goToSlide(activeIndex + 1), AUTOPLAY_DELAY);
+    };
+
+    carousel.querySelector('[data-carousel-prev]')?.addEventListener('click', () => goToSlide(activeIndex - 1));
+    carousel.querySelector('[data-carousel-next]')?.addEventListener('click', () => goToSlide(activeIndex + 1));
+    dots.forEach((dot, index) => dot.addEventListener('click', () => goToSlide(index)));
+
+    // Sinkronkan dot saat slide digeser manual (swipe / scroll).
+    const observer = new IntersectionObserver(
+        (entries) => entries.forEach((entry) => entry.isIntersecting && markActive(slides.indexOf(entry.target))),
+        { root: track, threshold: 0.6 },
+    );
+    slides.forEach((slide) => observer.observe(slide));
+
+    carousel.addEventListener('mouseenter', stopAutoplay);
+    carousel.addEventListener('mouseleave', startAutoplay);
+    carousel.addEventListener('focusin', stopAutoplay);
+    carousel.addEventListener('focusout', startAutoplay);
+    startAutoplay();
+});
+
+/**
+ * Navbar HP/tablet: [data-nav] > [data-nav-toggle] membuka/menutup [data-nav-menu].
+ * Tertutup otomatis saat klik di luar, tekan Escape, atau layar dilebarkan ke desktop.
+ */
+document.querySelectorAll('[data-nav]').forEach((nav) => {
+    const toggle = nav.querySelector('[data-nav-toggle]');
+    const menu = nav.querySelector('[data-nav-menu]');
+    const desktopQuery = window.matchMedia('(min-width: 64rem)');
+
+    const setOpen = (isOpen) => {
+        menu.hidden = !isOpen;
+        toggle.setAttribute('aria-expanded', String(isOpen));
+        toggle.setAttribute('aria-label', isOpen ? 'Tutup menu' : 'Buka menu');
+    };
+
+    toggle.addEventListener('click', () => setOpen(menu.hidden));
+    menu.addEventListener('click', (event) => event.target.closest('a') && setOpen(false));
+
+    document.addEventListener('click', (event) => {
+        if (!menu.hidden && !nav.contains(event.target)) {
+            setOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !menu.hidden) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+
+    desktopQuery.addEventListener('change', (event) => event.matches && setOpen(false));
+});
+
+/**
+ * Form nickname store: preview kepala skin Minecraft mengikuti nickname yang diketik.
+ */
+document.querySelectorAll('[data-nickname-input]').forEach((input) => {
+    const preview = input.form?.querySelector('[data-nickname-preview]');
+    if (!preview) {
+        return;
+    }
+
+    let debounceTimer = null;
+    input.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            const nickname = input.value.trim();
+            const skinName = nickname.length >= 3 ? encodeURIComponent(nickname) : 'MHF_Question';
+            preview.src = `https://mc-heads.net/avatar/${skinName}/64`;
+        }, 400);
+    });
+});
+
+/**
+ * Sidebar panel admin di HP/tablet: [data-admin-sidebar-open] membuka laci, overlay / tombol X / Escape menutup.
+ */
+const adminSidebar = document.querySelector('[data-admin-sidebar]');
+if (adminSidebar) {
+    const openButton = document.querySelector('[data-admin-sidebar-open]');
+    const overlay = document.querySelector('[data-admin-sidebar-overlay]');
+
+    const setSidebarOpen = (isOpen) => {
+        adminSidebar.dataset.open = String(isOpen);
+        overlay.hidden = !isOpen;
+        openButton?.setAttribute('aria-expanded', String(isOpen));
+        document.body.classList.toggle('overflow-hidden', isOpen);
+    };
+
+    openButton?.addEventListener('click', () => setSidebarOpen(true));
+    overlay?.addEventListener('click', () => setSidebarOpen(false));
+    adminSidebar.querySelector('[data-admin-sidebar-close]')?.addEventListener('click', () => setSidebarOpen(false));
+    document.addEventListener('keydown', (event) => event.key === 'Escape' && setSidebarOpen(false));
+    window.matchMedia('(min-width: 64rem)').addEventListener('change', (event) => event.matches && setSidebarOpen(false));
+}
+
+/**
+ * Form admin: [data-auto-submit] mengirim form saat nilainya berubah (mis. pemilih server),
+ * [data-confirm="pesan"] meminta konfirmasi sebelum form dikirim (mis. hapus data).
+ */
+document.querySelectorAll('[data-auto-submit]').forEach((field) => {
+    field.addEventListener('change', () => field.form?.requestSubmit());
+});
+
+document.querySelectorAll('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        if (!window.confirm(form.dataset.confirm)) {
+            event.preventDefault();
+        }
+    });
+});
+
+/**
+ * Isian warna di form beli produk custom: color picker <-> input hex saling sinkron.
+ */
+document.querySelectorAll('[data-purchase-form] [data-color-field]').forEach((field) => {
+    const picker = field.querySelector('[data-color-picker]');
+    const text = field.querySelector('[data-color-text]');
+
+    picker.addEventListener('input', () => {
+        text.value = picker.value;
+    });
+    text.addEventListener('input', () => {
+        if (/^#[0-9a-fA-F]{6}$/.test(text.value)) {
+            picker.value = text.value;
+        }
+    });
+});
+
+/**
+ * [data-copy="teks"] menyalin teks ke clipboard (mis. kode pesanan), label tombol berubah sebentar.
+ */
+document.querySelectorAll('[data-copy]').forEach((button) => {
+    const label = button.querySelector('[data-copy-label]');
+    const originalLabel = label?.textContent;
+
+    button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(button.dataset.copy);
+            if (label) {
+                label.textContent = 'Tersalin!';
+                setTimeout(() => {
+                    label.textContent = originalLabel;
+                }, 1500);
+            }
+        } catch {
+            window.prompt('Salin kode ini:', button.dataset.copy);
+        }
+    });
+});
+
+/**
+ * Form produk admin: [data-product-category] memilih kategori, lalu hanya fieldset [data-type-fields]
+ * yang cocok dengan tipe kategorinya yang tampil & terkirim (fieldset lain di-disable).
+ */
+document.querySelectorAll('[data-product-form]').forEach((form) => {
+    const categorySelect = form.querySelector('[data-product-category]');
+    const typeFieldsets = form.querySelectorAll('[data-type-fields]');
+
+    const showFieldsForSelectedCategory = () => {
+        const selectedType = categorySelect.selectedOptions[0]?.dataset.displayType;
+        typeFieldsets.forEach((fieldset) => {
+            const isMatch = fieldset.dataset.typeFields === selectedType;
+            fieldset.hidden = !isMatch;
+            fieldset.disabled = !isMatch;
+        });
+    };
+
+    categorySelect?.addEventListener('change', showFieldsForSelectedCategory);
+
+    // Color picker <-> input hex saling sinkron, dan ikut mewarnai preview tag.
+    const tagPreview = form.querySelector('[data-tag-preview]');
+    form.querySelectorAll('[data-color-field]').forEach((field) => {
+        const picker = field.querySelector('[data-color-picker]');
+        const text = field.querySelector('[data-color-text]');
+        const isInsideTagFields = field.closest('[data-type-fields="cosmetic"]');
+
+        const applyColor = (color) => {
+            if (tagPreview && isInsideTagFields) {
+                tagPreview.style.color = color;
+            }
+        };
+
+        picker.addEventListener('input', () => {
+            text.value = picker.value;
+            applyColor(picker.value);
+        });
+        text.addEventListener('input', () => {
+            if (/^#[0-9a-fA-F]{6}$/.test(text.value)) {
+                picker.value = text.value;
+                applyColor(text.value);
+            }
+        });
+    });
+
+    form.querySelector('[data-tag-preview-text]')?.addEventListener('input', (event) => {
+        tagPreview.textContent = event.target.value || '[Tag]';
+    });
+});
+
+/**
+ * Diskon produk admin: pilihan [data-discount-type] (tanpa / Coin / persen) + [data-discount-value],
+ * menghitung harga bayar secara langsung. Rumus sama dengan App\DiscountType::discountCoins().
+ */
+document.querySelectorAll('[data-discount]').forEach((section) => {
+    const priceInput = section.querySelector('[data-discount-price]');
+    const typeInputs = section.querySelectorAll('[data-discount-type]');
+    const valueField = section.querySelector('[data-discount-value-field]');
+    const valueInput = section.querySelector('[data-discount-value]');
+    const unit = section.querySelector('[data-discount-unit]');
+    const original = section.querySelector('[data-discount-original]');
+    const final = section.querySelector('[data-discount-final]');
+
+    const update = () => {
+        const type = section.querySelector('[data-discount-type]:checked')?.value ?? '';
+        const price = Math.max(parseInt(priceInput.value, 10) || 0, 0);
+        const value = Math.max(parseInt(valueInput.value, 10) || 0, 0);
+        const rawDiscount = type === 'percent' ? Math.round((price * value) / 100) : type === 'fixed' ? value : 0;
+        const discount = Math.min(rawDiscount, price);
+
+        valueField.hidden = type === '';
+        unit.textContent = type === 'percent' ? '%' : 'Coin';
+        valueInput.max = type === 'percent' ? '99' : '';
+        original.hidden = discount <= 0;
+        original.textContent = `${price.toLocaleString('id-ID')} Coin`;
+        final.textContent = (price - discount).toLocaleString('id-ID');
+    };
+
+    [priceInput, valueInput, ...typeInputs].forEach((input) => input.addEventListener('input', update));
+    typeInputs.forEach((input) => input.addEventListener('change', update));
+});
+
+/**
+ * Upload gambar produk: [data-image-input] menampilkan preview file terpilih di [data-image-preview];
+ * centang [data-image-remove] meredupkan gambar lama (dan batal bila memilih file baru).
+ */
+document.querySelectorAll('[data-image-upload]').forEach((field) => {
+    const input = field.querySelector('[data-image-input]');
+    const preview = field.querySelector('[data-image-preview]');
+    const placeholder = field.querySelector('[data-image-placeholder]');
+    const filename = field.querySelector('[data-image-filename]');
+    const removeCheckbox = field.querySelector('[data-image-remove]');
+    let objectUrl = null;
+
+    input.addEventListener('change', () => {
+        const file = input.files[0];
+        if (!file) {
+            return;
+        }
+
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+        }
+        objectUrl = URL.createObjectURL(file);
+        preview.src = objectUrl;
+        preview.classList.remove('hidden', 'opacity-30');
+        placeholder?.classList.add('hidden');
+        filename.textContent = file.name;
+
+        if (removeCheckbox) {
+            removeCheckbox.checked = false;
+        }
+    });
+
+    removeCheckbox?.addEventListener('change', () => {
+        preview.classList.toggle('opacity-30', removeCheckbox.checked);
+    });
+});
+
+/**
+ * Pengiriman produk admin: [data-fulfillment-mode] memilih panel [data-fulfillment-panel] yang aktif
+ * (panel lain disembunyikan & di-disable). Isian custom bisa ditambah dari <template> dan dihapus per baris.
+ */
+document.querySelectorAll('[data-fulfillment]').forEach((section) => {
+    const modeInputs = section.querySelectorAll('[data-fulfillment-mode]');
+    const panels = section.querySelectorAll('[data-fulfillment-panel]');
+
+    const showSelectedPanel = () => {
+        const selectedMode = section.querySelector('[data-fulfillment-mode]:checked')?.value;
+        panels.forEach((panel) => {
+            const isSelected = panel.dataset.fulfillmentPanel === selectedMode;
+            panel.hidden = !isSelected;
+            panel.disabled = !isSelected;
+        });
+    };
+    modeInputs.forEach((input) => input.addEventListener('change', showSelectedPanel));
+
+    const list = section.querySelector('[data-custom-field-list]');
+    const template = section.querySelector('[data-custom-field-template]');
+    const addButton = section.querySelector('[data-custom-field-add]');
+    let nextIndex = Number(addButton?.dataset.nextIndex ?? 0);
+
+    addButton?.addEventListener('click', () => {
+        list.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__INDEX__', String(nextIndex++)));
+        list.lastElementChild?.querySelector('input[type="text"]')?.focus();
+    });
+
+    list?.addEventListener('click', (event) => {
+        event.target.closest('[data-custom-field-remove]')?.closest('[data-custom-field-row]')?.remove();
+    });
+});
+
+/**
+ * Form banner promo admin: [data-banner-input="kolom"] mengisi [data-banner-text="kolom"] di preview,
+ * pilihan warna/ikon mengganti data-tone / ikon badge, dan gambar terpilih langsung tampil beserta cek rasionya.
+ */
+document.querySelectorAll('[data-banner-form]').forEach((form) => {
+    const preview = form.querySelector('[data-banner-preview]');
+    const badge = preview.querySelector('[data-banner-badge]');
+    const cta = preview.querySelector('[data-banner-cta]');
+    const layout = preview.querySelector('[data-banner-layout]');
+    const imageBox = preview.querySelector('[data-banner-image-box]');
+    const image = preview.querySelector('[data-banner-image]');
+    const valueOf = (name) => form.querySelector(`[data-banner-input="${name}"]`)?.value.trim() ?? '';
+
+    // Judul selalu tampil; teks badge & tombol disembunyikan lewat pembungkusnya; sisanya hilang bila kosong.
+    const alwaysVisible = ['title', 'badge_text', 'cta_label'];
+    const updateTexts = () => {
+        form.querySelectorAll('[data-banner-input]').forEach((input) => {
+            const name = input.dataset.bannerInput;
+            const target = preview.querySelector(`[data-banner-text="${name}"]`);
+            if (!target) {
+                return;
+            }
+            const value = input.value.trim() || input.dataset.bannerFallback || '';
+            target.textContent = value;
+            if (!alwaysVisible.includes(name)) {
+                target.classList.toggle('hidden', value === '');
+            }
+        });
+        badge.classList.toggle('hidden', valueOf('badge_text') === '');
+        cta.classList.toggle('hidden', valueOf('cta_label') === '' || valueOf('cta_url') === '');
+    };
+    form.querySelectorAll('[data-banner-input]').forEach((input) => input.addEventListener('input', updateTexts));
+
+    form.querySelectorAll('[data-banner-tone-input]').forEach((input) =>
+        input.addEventListener('change', () => {
+            const target = input.dataset.bannerToneInput === 'badge' ? badge : preview;
+            target.dataset.tone = input.value;
+        }),
+    );
+
+    form.querySelectorAll('[data-banner-badge-icon-input]').forEach((input) =>
+        input.addEventListener('change', () => {
+            badge.querySelectorAll('[data-banner-badge-icon]').forEach((icon) => {
+                icon.classList.toggle('hidden', icon.dataset.bannerBadgeIcon !== input.value);
+            });
+        }),
+    );
+
+    // Gambar: preview kecil di kolom upload + preview banner, beserta ukuran & kecocokan rasio.
+    const upload = form.querySelector('[data-banner-image-upload]');
+    const fileInput = upload.querySelector('[data-banner-image-input]');
+    const uploadPreview = upload.querySelector('[data-banner-upload-preview]');
+    const placeholder = upload.querySelector('[data-banner-upload-placeholder]');
+    const info = upload.querySelector('[data-banner-image-info]');
+    const removeCheckbox = upload.querySelector('[data-banner-image-remove]');
+    const recommendedRatio = Number(upload.dataset.recommendedRatio);
+    const originalSrc = image.getAttribute('src') || '';
+    let objectUrl = null;
+
+    const showImage = (src) => {
+        const hasImage = src !== '';
+        layout.dataset.hasImage = String(hasImage);
+        imageBox.classList.toggle('@2xl:block', hasImage);
+        if (hasImage) {
+            image.src = src;
+        }
+    };
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        if (!file) {
+            return;
+        }
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+        }
+        objectUrl = URL.createObjectURL(file);
+        uploadPreview.src = objectUrl;
+        uploadPreview.classList.remove('hidden', 'opacity-30');
+        placeholder.classList.add('hidden');
+        if (removeCheckbox) {
+            removeCheckbox.checked = false;
+        }
+        showImage(objectUrl);
+
+        uploadPreview.onload = () => {
+            const { naturalWidth: width, naturalHeight: height } = uploadPreview;
+            const ratio = width / height;
+            const fits = Math.abs(ratio - recommendedRatio) / recommendedRatio <= 0.2;
+            const sizeMb = (file.size / 1024 / 1024).toFixed(1);
+            info.innerHTML = '';
+            const summary = document.createElement('span');
+            summary.textContent = `${file.name} · ${width}×${height} px · rasio ${ratio.toFixed(2)}:1 · ${sizeMb} MB — `;
+            const verdict = document.createElement('strong');
+            verdict.className = fits ? 'text-emerald-400' : 'text-gold-300';
+            verdict.textContent = fits
+                ? 'rasio pas ✓'
+                : ratio < recommendedRatio
+                  ? 'terlalu tinggi, gambar akan tampil lebih kecil'
+                  : 'terlalu lebar, gambar akan tampil lebih pendek';
+            info.append(summary, verdict);
+            if (file.size > 2 * 1024 * 1024) {
+                const warning = document.createElement('strong');
+                warning.className = 'block text-red-400';
+                warning.textContent = 'Ukuran file lebih dari 2 MB — kecilkan dulu sebelum disimpan.';
+                info.append(warning);
+            }
+        };
+    });
+
+    removeCheckbox?.addEventListener('change', () => {
+        uploadPreview.classList.toggle('opacity-30', removeCheckbox.checked);
+        showImage(removeCheckbox.checked ? '' : originalSrc);
+    });
+});
+
+/**
+ * Tombol suka ([data-like-form]): kirim lewat fetch supaya halaman tidak reload.
+ * Belum masuk nickname (401) → diarahkan ke form nickname.
+ */
+document.querySelectorAll('[data-like-form]').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('button');
+        const count = form.querySelector('[data-like-count]');
+        button.disabled = true;
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: new FormData(form),
+            });
+            const data = await response.json().catch(() => ({}));
+
+            if (response.status === 401 && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+            if (!response.ok) {
+                return;
+            }
+
+            button.setAttribute('aria-pressed', String(data.liked));
+            button.title = data.liked ? 'Batal suka' : 'Suka';
+            count.textContent = data.count;
+        } finally {
+            button.disabled = false;
+        }
+    });
+});
+
+/**
+ * Penghitung karakter: [data-char-count] (textarea ber-maxlength) → [data-char-counter] di form yang sama.
+ */
+document.querySelectorAll('[data-char-count]').forEach((textarea) => {
+    const counter = textarea.form?.querySelector('[data-char-counter]');
+    if (!counter) {
+        return;
+    }
+    const update = () => {
+        counter.textContent = textarea.value.length;
+    };
+    textarea.addEventListener('input', update);
+    update();
+});
+
+/**
+ * Form berita admin: pilihan Draft menyembunyikan isian waktu terbit.
+ */
+document.querySelectorAll('[data-publish-status]').forEach((radio) => {
+    const dateField = radio.form?.querySelector('[data-publish-date]');
+    radio.addEventListener('change', () => {
+        if (dateField) {
+            dateField.hidden = radio.value === 'draft';
+        }
+    });
+});
+
+/**
+ * Editor Markdown berita admin: toolbar format, upload gambar (disisipkan sebagai ![](url)), dan tab Preview.
+ */
+document.querySelectorAll('[data-markdown-editor]').forEach((editor) => {
+    const textarea = editor.querySelector('[data-editor-input]');
+    const preview = editor.querySelector('[data-editor-preview]');
+    const toolbar = editor.querySelector('[data-editor-toolbar]');
+    const message = editor.querySelector('[data-editor-message]');
+    const imageInput = editor.querySelector('[data-editor-image]');
+    const csrfToken = editor.closest('form').querySelector('input[name="_token"]').value;
+
+    const insert = (before, after = '', placeholder = '') => {
+        const { selectionStart: start, selectionEnd: end, value } = textarea;
+        const selected = value.slice(start, end) || placeholder;
+        textarea.setRangeText(before + selected + after, start, end, 'end');
+        textarea.focus();
+        textarea.setSelectionRange(start + before.length, start + before.length + selected.length);
+        textarea.dispatchEvent(new Event('input'));
+    };
+
+    /** Awali setiap baris terpilih (atau baris kursor) dengan prefix, mis. "- " atau "> ". */
+    const prefixLines = (prefixFor) => {
+        const { value } = textarea;
+        const lineStart = value.lastIndexOf('\n', textarea.selectionStart - 1) + 1;
+        const lineEnd = value.indexOf('\n', textarea.selectionEnd);
+        const end = lineEnd === -1 ? value.length : lineEnd;
+        const lines = value.slice(lineStart, end).split('\n').map((line, index) => prefixFor(index) + line);
+        textarea.setRangeText(lines.join('\n'), lineStart, end, 'end');
+        textarea.focus();
+    };
+
+    const actions = {
+        bold: () => insert('**', '**', 'teks tebal'),
+        italic: () => insert('*', '*', 'teks miring'),
+        heading: () => prefixLines(() => '## '),
+        list: () => prefixLines(() => '- '),
+        ordered: () => prefixLines((index) => `${index + 1}. `),
+        quote: () => prefixLines(() => '> '),
+        link: () => {
+            const url = window.prompt('Alamat link (https://…):', 'https://');
+            if (url && url !== 'https://') {
+                insert('[', `](${url})`, 'teks link');
+            }
+        },
+    };
+
+    toolbar.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-md]');
+        if (button) {
+            actions[button.dataset.md]?.();
+        }
+    });
+
+    imageInput.addEventListener('change', async () => {
+        const file = imageInput.files[0];
+        if (!file) {
+            return;
+        }
+        const body = new FormData();
+        body.append('image', file);
+        message.textContent = 'Mengupload gambar…';
+
+        try {
+            const response = await fetch(editor.dataset.uploadUrl, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body,
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                message.textContent = data.errors?.image?.[0] ?? 'Upload gagal.';
+                return;
+            }
+            insert(`\n![${file.name.replace(/\.[^.]+$/, '')}](${data.url})\n`);
+            message.textContent = 'Gambar disisipkan ✓';
+        } catch {
+            message.textContent = 'Upload gagal, coba lagi.';
+        } finally {
+            imageInput.value = '';
+        }
+    });
+
+    editor.querySelectorAll('[data-editor-tab]').forEach((tab) => {
+        tab.addEventListener('click', async () => {
+            const isPreview = tab.dataset.editorTab === 'preview';
+            editor.querySelectorAll('[data-editor-tab]').forEach((other) => other.setAttribute('aria-selected', String(other === tab)));
+            textarea.hidden = isPreview;
+            toolbar.classList.toggle('invisible', isPreview);
+            preview.hidden = !isPreview;
+
+            if (isPreview) {
+                preview.innerHTML = '<p class="text-iron-500">Memuat preview…</p>';
+                const response = await fetch(editor.dataset.previewUrl, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    body: JSON.stringify({ body: textarea.value }),
+                });
+                const data = await response.json().catch(() => ({}));
+                preview.innerHTML = data.html || '<p class="text-iron-500">Belum ada isi.</p>';
+            }
+        });
+    });
+});
+
+/*
+ * Top up Coin: buka popup QRIS Midtrans Snap. Callback hanya me-reload halaman —
+ * server yang mengecek status ke Midtrans sebelum Coin ditambahkan.
+ */
+document.querySelectorAll('[data-snap-checkout]').forEach((checkout) => {
+    const button = checkout.querySelector('[data-snap-pay]');
+    const token = checkout.dataset.snapToken;
+    const reload = () => window.location.reload();
+
+    const openPayment = () => {
+        if (!window.snap) {
+            return;
+        }
+
+        window.snap.pay(token, {
+            onSuccess: reload,
+            onPending: reload,
+            onError: reload,
+            onClose: () => {},
+        });
+    };
+
+    button?.addEventListener('click', openPayment);
+
+    if (checkout.hasAttribute('data-snap-auto-open')) {
+        openPayment();
+    }
+});
+
+/* Form paket Coin (admin): tampilkan kurs Rupiah per Coin saat jumlah/harga diketik. */
+document.querySelectorAll('[data-coin-package-form]').forEach((form) => {
+    const amountInput = form.querySelector('[data-coin-amount]');
+    const priceInput = form.querySelector('[data-coin-price]');
+    const rate = form.querySelector('[data-coin-rate]');
+    const formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+
+    const updateRate = () => {
+        const coins = Number(amountInput.value);
+        const price = Number(priceInput.value);
+        rate.textContent = coins > 0 && price > 0 ? `Rp${formatter.format(price / coins)}` : '—';
+    };
+
+    amountInput.addEventListener('input', updateRate);
+    priceInput.addEventListener('input', updateRate);
+});

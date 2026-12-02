@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\CoinTopUp;
+use App\Models\NewsComment;
+use App\Models\NewsPost;
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        /** URL resource berbahasa Indonesia, mis. /dapur-belakang/kategori-produk/tambah. */
+        Route::resourceVerbs([
+            'create' => 'tambah',
+            'edit' => 'ubah',
+        ]);
+
+        /** Waktu relatif berbahasa Indonesia, mis. "2 jam yang lalu". */
+        Date::setLocale('id');
+
+        /** Nama pendek di kolom *_type (likes, mutasi Coin), bukan nama class. */
+        Relation::morphMap([
+            'news_post' => NewsPost::class,
+            'news_comment' => NewsComment::class,
+            'order' => Order::class,
+            'coin_top_up' => CoinTopUp::class,
+        ]);
+    }
+}

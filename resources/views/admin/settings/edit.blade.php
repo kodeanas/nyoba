@@ -1,0 +1,298 @@
+{{--
+    Global Setting (berlaku untuk semua server), dibagi per tab. Tiap tab punya form sendiri.
+    @var string $tab
+    @var array<string, string> $tabs
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Server> $servers
+    @var string|null $whatsappAdminNumber  format 62…
+    @var list<string> $staffNicknames
+    @var list<string> $bannedWords
+--}}
+@php
+    use App\Models\Setting;
+
+    $tabIcons = ['tampilan' => 'image', 'server' => 'grid', 'sosial' => 'share', 'lainnya' => 'settings'];
+    $openServer = old('server_slug', $servers->first()?->slug);
+@endphp
+
+<x-layouts.admin title="Global Setting" active="settings" description="Pengaturan umum website, berlaku untuk semua server.">
+    <nav aria-label="Bagian pengaturan" class="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        @foreach ($tabs as $tabKey => $tabLabel)
+            <a href="{{ route('admin.settings', ['tab' => $tabKey]) }}" @if ($tabKey === $tab) aria-current="page" @endif
+                @class([
+                    'inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
+                    'border-gold-400 bg-gold-400/10 text-gold-200' => $tabKey === $tab,
+                    'border-white/10 text-iron-300 hover:border-white/25 hover:text-white' => $tabKey !== $tab,
+                ])>
+                <x-icon :name="$tabIcons[$tabKey]" /> {{ $tabLabel }}
+            </a>
+        @endforeach
+    </nav>
+
+    @if ($tab === 'tampilan')
+        {{-- ============ LOGO & TEKS ============ --}}
+        <form method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data" class="max-w-3xl space-y-6" novalidate>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="tab" value="tampilan">
+
+            <section class="card space-y-6 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">Logo network</h2>
+                    <p class="mt-1 text-sm text-iron-400">Dipakai di semua server.</p>
+                </div>
+
+                @include('admin.settings.image-field', [
+                    'name' => 'network_logo',
+                    'label' => 'Logo utama (halaman pilih server)',
+                    'currentUrl' => Setting::imageUrl(Setting::NETWORK_LOGO),
+                    'hint' => 'PNG latar transparan, lebar ±1600 px (rasio ±5:2), maks 2 MB.',
+                    'resetName' => 'reset_network_logo',
+                    'previewClass' => 'h-24 w-60',
+                ])
+
+                @include('admin.settings.image-field', [
+                    'name' => 'network_icon',
+                    'label' => 'Logo kecil (navbar, ikon tab browser, panel admin)',
+                    'currentUrl' => Setting::imageUrl(Setting::NETWORK_ICON),
+                    'hint' => 'PNG latar transparan, ±512 × 512 px (kotak atau sedikit melebar), maks 2 MB.',
+                    'resetName' => 'reset_network_icon',
+                    'previewClass' => 'size-24',
+                ])
+            </section>
+
+            <section class="card space-y-5 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">Halaman pilih server</h2>
+                    <p class="mt-1 text-sm text-iron-400">Teks di bawah logo pada halaman utama (root) website.</p>
+                </div>
+
+                <div>
+                    <label for="landing_title" class="admin-label">Judul</label>
+                    <input id="landing_title" name="landing_title" type="text" maxlength="80" required class="admin-input"
+                        value="{{ old('landing_title', Setting::get(Setting::LANDING_TITLE)) }}" @error('landing_title') aria-invalid="true" @enderror>
+                    @error('landing_title') <p class="admin-error">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label for="landing_subtitle" class="admin-label">Subjudul <span class="font-normal normal-case tracking-normal text-iron-500">(opsional)</span></label>
+                    <input id="landing_subtitle" name="landing_subtitle" type="text" maxlength="160" class="admin-input"
+                        value="{{ old('landing_subtitle', Setting::get(Setting::LANDING_SUBTITLE)) }}" @error('landing_subtitle') aria-invalid="true" @enderror>
+                    @error('landing_subtitle') <p class="admin-error">{{ $message }}</p> @enderror
+                </div>
+            </section>
+
+            <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
+        </form>
+    @elseif ($tab === 'server')
+        {{-- ============ SERVER ============ --}}
+        <p class="mb-4 max-w-3xl text-sm text-iron-400">Nama, logo, dan teks tiap server. Tampil di halaman pilih server, beranda server (tagline), dan footer (deskripsi).</p>
+
+        <div class="max-w-3xl space-y-3">
+            @foreach ($servers as $server)
+                <details id="server-{{ $server->slug }}" class="card group scroll-mt-6 overflow-hidden" @if ($openServer === $server->slug) open @endif>
+                    <summary class="flex cursor-pointer list-none items-center gap-4 p-4 hover:bg-white/3 sm:p-5">
+                        <span class="grid h-12 w-24 shrink-0 place-items-center">
+                            @if ($server->logoUrl())
+                                <img src="{{ $server->logoUrl() }}" alt="" class="max-h-full max-w-full object-contain">
+                            @endif
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-semibold text-white">{{ $server->name }}</span>
+                            <span class="block truncate text-xs text-iron-400">{{ $server->tagline ?: 'Belum ada tagline' }}</span>
+                        </span>
+                        @if ($server->is_coming_soon)
+                            <span class="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-iron-300">Coming Soon</span>
+                        @else
+                            <span class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-400">Aktif</span>
+                        @endif
+                        <x-icon name="chevron-down" class="size-5 text-iron-400 transition group-open:rotate-180" />
+                    </summary>
+
+                    @php $isOldInput = old('server_slug') === $server->slug; @endphp
+                    <form method="POST" action="{{ route('admin.settings.servers.update', $server) }}" enctype="multipart/form-data"
+                        class="space-y-5 border-t border-white/8 p-5 sm:p-6" novalidate>
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="server_slug" value="{{ $server->slug }}">
+
+                        @include('admin.settings.image-field', [
+                            'name' => 'logo',
+                            'label' => 'Logo server',
+                            'currentUrl' => $server->logoUrl(),
+                            'hint' => 'PNG latar transparan, lebar ±1200 px (rasio ±5:2), maks 2 MB.',
+                            'previewClass' => 'h-24 w-60',
+                        ])
+
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            @foreach ([
+                                ['name', 'Nama server', 'text', 40, 'EvertaleMC'],
+                                ['modes', 'Mode permainan', 'text', 60, 'Survival · Skyblock'],
+                                ['address', 'Alamat server (IP)', 'text', 100, 'play.evertalemc.net'],
+                                ['bedrock_port', 'Port Bedrock', 'number', null, '19132'],
+                                ['versions', 'Versi yang didukung', 'text', 40, '1.20 – 1.21.x'],
+                            ] as [$field, $fieldLabel, $type, $maxLength, $placeholder])
+                                @php $inputId = "{$server->slug}_{$field}"; @endphp
+                                <div>
+                                    <label for="{{ $inputId }}" class="admin-label">{{ $fieldLabel }}</label>
+                                    <input id="{{ $inputId }}" name="{{ $field }}" type="{{ $type }}" @if ($maxLength) maxlength="{{ $maxLength }}" @endif
+                                        @if ($type === 'number') min="1" max="65535" @endif placeholder="{{ $placeholder }}"
+                                        value="{{ $isOldInput ? old($field) : $server->{$field} }}"
+                                        @class(['admin-input', 'font-mono' => in_array($field, ['address', 'bedrock_port'], true)])
+                                        @if ($isOldInput && $errors->has($field)) aria-invalid="true" @endif>
+                                    @if ($isOldInput) @error($field) <p class="admin-error">{{ $message }}</p> @enderror @endif
+                                </div>
+                            @endforeach
+                        </div>
+
+                        @foreach ([
+                            ['tagline', 'Tagline (judul besar di beranda server)', 120, 1, 'Main bareng dari HP, PC, atau konsol.'],
+                            ['subtitle', 'Subjudul beranda', 200, 2, 'Server Minecraft Java & Bedrock Indonesia…'],
+                            ['description', 'Deskripsi (footer)', 500, 3, 'EvertaleMC adalah server Minecraft…'],
+                        ] as [$field, $fieldLabel, $maxLength, $rows, $placeholder])
+                            @php $inputId = "{$server->slug}_{$field}"; @endphp
+                            <div>
+                                <label for="{{ $inputId }}" class="admin-label">{{ $fieldLabel }}</label>
+                                <textarea id="{{ $inputId }}" name="{{ $field }}" rows="{{ $rows }}" maxlength="{{ $maxLength }}" placeholder="{{ $placeholder }}"
+                                    class="admin-input resize-y" @if ($isOldInput && $errors->has($field)) aria-invalid="true" @endif>{{ $isOldInput ? old($field) : $server->{$field} }}</textarea>
+                                @if ($isOldInput) @error($field) <p class="admin-error">{{ $message }}</p> @enderror @endif
+                            </div>
+                        @endforeach
+
+                        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                            <span>
+                                <span class="block text-sm font-semibold text-white">Coming Soon</span>
+                                <span class="block text-xs text-iron-400">Kartu di halaman pilih server tidak bisa diklik.</span>
+                            </span>
+                            <input type="checkbox" name="is_coming_soon" value="1" class="peer sr-only" @checked($isOldInput ? old('is_coming_soon') : $server->is_coming_soon)>
+                            <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-gold-400 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+                        </label>
+
+                        <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan {{ $server->name }}</button>
+                    </form>
+                </details>
+            @endforeach
+        </div>
+    @elseif ($tab === 'sosial')
+        {{-- ============ SOSIAL MEDIA ============ --}}
+        <form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-3xl space-y-6" novalidate>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="tab" value="sosial">
+
+            <section class="card space-y-5 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">Sosial media</h2>
+                    <p class="mt-1 text-sm text-iron-400">Satu untuk semua server. Tampil di footer; Discord juga di beranda, header store, dan halaman pilih server. Kosongkan untuk menyembunyikan.</p>
+                </div>
+
+                <div class="grid gap-5 sm:grid-cols-[1fr_14rem]">
+                    <div>
+                        <label for="social_discord_url" class="admin-label flex items-center gap-1.5"><x-icon name="discord" /> Link Discord</label>
+                        <input id="social_discord_url" name="social_discord_url" type="url" maxlength="255" class="admin-input font-mono" placeholder="https://discord.gg/…"
+                            value="{{ old('social_discord_url', Setting::get(Setting::SOCIAL_DISCORD_URL)) }}" @error('social_discord_url') aria-invalid="true" @enderror>
+                        @error('social_discord_url') <p class="admin-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="social_discord_label" class="admin-label">Teks singkat</label>
+                        <input id="social_discord_label" name="social_discord_label" type="text" maxlength="40" class="admin-input font-mono" placeholder="dsc.gg/evertale"
+                            value="{{ old('social_discord_label', Setting::get(Setting::SOCIAL_DISCORD_LABEL)) }}" @error('social_discord_label') aria-invalid="true" @enderror>
+                        @error('social_discord_label')
+                            <p class="admin-error">{{ $message }}</p>
+                        @else
+                            <p class="admin-hint">Tampil di bawah jumlah online.</p>
+                        @enderror
+                    </div>
+                </div>
+
+                @foreach ([
+                    ['social_tiktok_url', 'tiktok', 'TikTok', 'https://www.tiktok.com/@…', Setting::SOCIAL_TIKTOK_URL],
+                    ['social_youtube_url', 'youtube', 'YouTube', 'https://www.youtube.com/@…', Setting::SOCIAL_YOUTUBE_URL],
+                    ['social_instagram_url', 'instagram', 'Instagram', 'https://www.instagram.com/…', Setting::SOCIAL_INSTAGRAM_URL],
+                ] as [$field, $icon, $socialLabel, $placeholder, $key])
+                    <div>
+                        <label for="{{ $field }}" class="admin-label flex items-center gap-1.5"><x-icon :name="$icon" /> Link {{ $socialLabel }}</label>
+                        <input id="{{ $field }}" name="{{ $field }}" type="url" maxlength="255" class="admin-input font-mono" placeholder="{{ $placeholder }}"
+                            value="{{ old($field, Setting::get($key)) }}" @error($field) aria-invalid="true" @enderror>
+                        @error($field) <p class="admin-error">{{ $message }}</p> @enderror
+                    </div>
+                @endforeach
+            </section>
+
+            <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
+        </form>
+    @else
+        {{-- ============ WHATSAPP & KOMENTAR ============ --}}
+        <form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-3xl space-y-6" novalidate>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="tab" value="lainnya">
+
+            <section class="card space-y-5 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">WhatsApp admin</h2>
+                    <p class="mt-1 text-sm text-iron-400">Tujuan pemain mengirim kode pesanan produk custom. Satu nomor untuk semua server.</p>
+                </div>
+
+                <div>
+                    <label for="whatsapp_admin_number" class="admin-label">Nomor WhatsApp</label>
+                    <input id="whatsapp_admin_number" name="whatsapp_admin_number" type="tel" inputmode="tel"
+                        value="{{ old('whatsapp_admin_number', $whatsappAdminNumber ? '+'.$whatsappAdminNumber : '') }}"
+                        class="admin-input font-mono sm:max-w-xs" placeholder="0812 3456 7890" @error('whatsapp_admin_number') aria-invalid="true" @enderror>
+                    @error('whatsapp_admin_number')
+                        <p class="admin-error">{{ $message }}</p>
+                    @else
+                        <p class="admin-hint">Boleh ditulis 0812…, 62812…, atau +62 812…. Kosongkan untuk menyembunyikan tombol WhatsApp.</p>
+                    @enderror
+                </div>
+
+                @if ($whatsappAdminNumber)
+                    <a href="https://wa.me/{{ $whatsappAdminNumber }}" target="_blank" rel="noopener"
+                        class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400 hover:text-emerald-300">
+                        <x-icon name="external" /> Tes buka chat wa.me/{{ $whatsappAdminNumber }}
+                    </a>
+                @else
+                    <p class="flex items-start gap-2 rounded-lg bg-gold-500/10 px-3 py-2 text-xs text-gold-200">
+                        <x-icon name="alert" class="mt-0.5 shrink-0" />
+                        Nomor belum diatur — pemain yang membeli produk custom belum bisa mengirim kode lewat WhatsApp.
+                    </p>
+                @endif
+            </section>
+
+            <section class="card space-y-5 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">Komentar berita</h2>
+                    <p class="mt-1 text-sm text-iron-400">Pemain berkomentar hanya dengan nickname, jadi nickname staff perlu dilindungi.</p>
+                </div>
+
+                <div>
+                    <label for="staff_nicknames" class="admin-label">Nickname staff</label>
+                    <textarea id="staff_nicknames" name="staff_nicknames" rows="3" maxlength="1000" class="admin-input font-mono"
+                        placeholder="EverAdmin&#10;Kael" @error('staff_nicknames') aria-invalid="true" @enderror>{{ old('staff_nicknames', implode("\n", $staffNicknames)) }}</textarea>
+                    @error('staff_nicknames')
+                        <p class="admin-error">{{ $message }}</p>
+                    @else
+                        <p class="admin-hint">Satu per baris. Pemain tidak bisa berkomentar memakai nickname ini, supaya tidak ada yang menyamar jadi admin. Nickname pertama jadi penulis default berita.</p>
+                    @enderror
+                    @if ($staffNicknames === [])
+                        <p class="mt-2 flex items-start gap-2 rounded-lg bg-gold-500/10 px-3 py-2 text-xs text-gold-200">
+                            <x-icon name="alert" class="mt-0.5 shrink-0" /> Belum diisi — siapa pun bisa berkomentar memakai nama admin.
+                        </p>
+                    @endif
+                </div>
+
+                <div>
+                    <label for="banned_words" class="admin-label">Kata terlarang</label>
+                    <textarea id="banned_words" name="banned_words" rows="5" maxlength="5000" class="admin-input font-mono"
+                        placeholder="satu kata per baris" @error('banned_words') aria-invalid="true" @enderror>{{ old('banned_words', implode("\n", $bannedWords)) }}</textarea>
+                    @error('banned_words')
+                        <p class="admin-error">{{ $message }}</p>
+                    @else
+                        <p class="admin-hint">Komentar yang mengandung kata ini (atau link) tidak langsung tampil, tapi masuk tab <span class="text-iron-300">Perlu ditinjau</span> di menu Komentar.</p>
+                    @enderror
+                </div>
+            </section>
+
+            <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan pengaturan</button>
+        </form>
+    @endif
+</x-layouts.admin>

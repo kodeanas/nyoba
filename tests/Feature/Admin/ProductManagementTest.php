@@ -1,0 +1,448 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\DiscountType;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Server;
+use App\ProductDisplayType;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class ProductManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Server $evertale;
+
+    private Server $jackals;
+
+    private ProductCategory $rankCategory;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->evertale = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc', 'sort_order' => 1]);
+        $this->jackals = Server::factory()->comingSoon()->create(['name' => 'JackalsID', 'slug' => 'jackalsid', 'sort_order' => 2]);
+        $this->rankCategory = ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Rank)->create(['name' => 'Rank', 'slug' => 'rank']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function validRankPayload(array $overrides = []): array
+    {
+        return [
+            'product_category_id' => $this->rankCategory->id,
+            'name' => 'Lunaris',
+            'slug' => '',
+            'short_description' => 'Rank paling populer.',
+            'badge' => 'Terlaris',
+            'price_coins' => 200,
+            'discount_type' => 'percent',
+            'discount_value' => 25,
+            'duration_days' => '',
+            'benefits' => "Prefix [LUNARIS]\r\n\r\n  6 /sethome  \n/repair",
+            'fulfillment_mode' => 'automatic',
+            'delivery_commands' => 'lp user {player} parent set lunaris',
+            'sort_order' => 3,
+            'is_active' => '1',
+            'type_attributes' => ['tier' => 3, 'color' => '#f8d045', 'icon_path' => 'tidak-boleh-diisi-manual.png'],
+            ...$overrides,
+        ];
+    }
+
+    public function test_index_lists_only_products_of_the_current_server(): void
+    {
+        Product::factory()->for($this->rankCategory, 'category')->create(['name' => 'Lunaris']);
+        $jackalsCategory = ProductCategory::factory()->for($this->jackals)->create();
+        Product::factory()->for($jackalsCategory, 'category')->create(['name' => 'Kit Jackal']);
+
+        $this->get(route('admin.products.index'))
+            ->assertOk()
+            ->assertSee('Lunaris')
+            ->assertDontSee('Kit Jackal');
+    }
+
+    public function test_index_can_be_filtered_by_category_and_searched_by_name(): void
+    {
+        $tagCategory = ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Cosmetic)->create(['name' => 'Tags']);
+        Product::factory()->for($this->rankCategory, 'category')->create(['name' => 'Lunaris']);
+        Product::factory()->for($this->rankCategory, 'category')->create(['name' => 'Noctis']);
+        Product::factory()->for($tagCategory, 'category')->create(['name' => 'Legend']);
+
+        $this->get(route('admin.products.index', ['kategori' => $tagCategory->id]))
+            ->assertSee('Legend')
+            ->assertDontSee('Lunaris');
+
+        $this->get(route('admin.products.index', ['cari' => 'luna']))
+            ->assertSee('Lunaris')
+            ->assertDontSee('Noctis')
+            ->assertDontSee('Legend');
+    }
+
+    public function test_create_form_shows_only_the_fields_of_the_selected_category_type(): void
+    {
+        $response = $this->get(route('admin.products.create', ['kategori' => $this->rankCategory->id]));
+
+        $response->assertOk();
+        $this->assertMatchesRegularExpression('/data-type-fields="rank"\s*>/', $response->content());
+        $this->assertMatchesRegularExpression('/data-type-fields="currency"\s+hidden disabled/', $response->content());
+    }
+
+    public function test_admin_can_create_a_rank_product(): void
+    {
+        $response = $this->post(route('admin.products.store'), $this->validRankPayload());
+
+        $response->assertRedirect(route('admin.products.index', ['kategori' => $this->rankCategory->id]));
+        $response->assertSessionHas('status');
+
+        $product = Product::query()->sole();
+        $this->assertSame('lunaris', $product->slug);
+        $this->assertSame(['Prefix [LUNARIS]', '6 /sethome', '/repair'], $product->benefits);
+        $this->assertSame(['lp user {player} parent set lunaris'], $product->delivery_commands);
+        $this->assertNull($product->duration_days);
+        $this->assertSame(DiscountType::Percent, $product->discount_type);
+        $this->assertSame(150, $product->final_price_coins);
+        $this->assertEquals(['tier' => 3, 'color' => '#f8d045', 'icon_path' => null, 'prefix_path' => null], $product->type_attributes, 'Path gambar hanya dari upload, bukan dari input teks.');
+    }
+
+    public function test_only_attributes_of_the_category_type_are_saved(): void
+    {
+        $balanceCategory = ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Currency)->create();
+
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'product_category_id' => $balanceCategory->id,
+            'name' => 'Brankas',
+            'type_attributes' => ['amount' => 150000, 'tier' => 9, 'color' => '#ffffff'],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(['amount' => 150000], Product::query()->sole()->type_attributes);
+    }
+
+    public function test_type_specific_fields_are_validated(): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'type_attributes' => ['tier' => '', 'color' => 'kuning'],
+        ]))->assertSessionHasErrors(['type_attributes.tier', 'type_attributes.color']);
+
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    /**
+     * @return array<string, array{0: string|null, 1: int|null, 2: int, 3: string|null}>
+     */
+    public static function discountProvider(): array
+    {
+        return [
+            'tanpa diskon' => ['', 30, 200, null],
+            'potongan coin' => ['fixed', 50, 150, '-50 Coin'],
+            'persen' => ['percent', 25, 150, '-25%'],
+            'persen dibulatkan' => ['percent', 33, 134, '-33%'],
+        ];
+    }
+
+    #[DataProvider('discountProvider')]
+    public function test_discount_can_be_a_fixed_amount_or_a_percentage(string $type, ?int $value, int $expectedFinalPrice, ?string $expectedLabel): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'price_coins' => 200,
+            'discount_type' => $type,
+            'discount_value' => $value,
+        ]))->assertSessionHasNoErrors();
+
+        $product = Product::query()->sole();
+        $this->assertSame($expectedFinalPrice, $product->final_price_coins);
+        $this->assertSame($expectedLabel, $product->discount_label);
+
+        if ($type === '') {
+            $this->assertNull($product->discount_value, 'Nilai diskon dibuang bila tanpa diskon.');
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: int|null, 2: string}>
+     */
+    public static function invalidDiscountProvider(): array
+    {
+        return [
+            'potongan sama dengan harga' => ['fixed', 200, 'discount_value'],
+            'persen 100' => ['percent', 100, 'discount_value'],
+            'nilai kosong' => ['percent', null, 'discount_value'],
+            'jenis tidak dikenal' => ['gratis', 10, 'discount_type'],
+        ];
+    }
+
+    #[DataProvider('invalidDiscountProvider')]
+    public function test_invalid_discount_is_rejected(string $type, ?int $value, string $errorField): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'price_coins' => 200,
+            'discount_type' => $type,
+            'discount_value' => $value,
+        ]))->assertSessionHasErrors($errorField);
+
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_percentage_discount_cannot_make_the_product_free(): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'price_coins' => 1,
+            'discount_type' => 'percent',
+            'discount_value' => 99,
+        ]))->assertSessionHasErrors('discount_value');
+    }
+
+    public function test_delivery_command_is_required(): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload(['delivery_commands' => "  \n "]))
+            ->assertSessionHasErrors('delivery_commands');
+    }
+
+    public function test_index_shows_the_final_price_and_discount_label(): void
+    {
+        Product::factory()->for($this->rankCategory, 'category')->discounted(DiscountType::Percent, 25)->create(['price_coins' => 400]);
+
+        $this->get(route('admin.products.index'))
+            ->assertSeeInOrder(['400', '300', 'Coin', '-25%']);
+    }
+
+    public function test_product_cannot_be_put_in_a_category_of_another_server_or_a_bundle_category(): void
+    {
+        $jackalsCategory = ProductCategory::factory()->for($this->jackals)->ofType(ProductDisplayType::Rank)->create();
+        $bundleCategory = ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Bundle)->create();
+
+        $this->post(route('admin.products.store'), $this->validRankPayload(['product_category_id' => $jackalsCategory->id]))
+            ->assertSessionHasErrors('product_category_id');
+
+        $this->post(route('admin.products.store'), $this->validRankPayload(['product_category_id' => $bundleCategory->id]))
+            ->assertSessionHasErrors('product_category_id');
+    }
+
+    public function test_slug_must_be_unique_within_its_category(): void
+    {
+        Product::factory()->for($this->rankCategory, 'category')->create(['slug' => 'lunaris']);
+
+        $this->post(route('admin.products.store'), $this->validRankPayload())
+            ->assertSessionHasErrors('slug');
+    }
+
+    public function test_admin_can_update_and_hide_a_product(): void
+    {
+        $product = Product::factory()->for($this->rankCategory, 'category')->create(['name' => 'Lunaris', 'slug' => 'lunaris']);
+
+        $this->put(route('admin.products.update', $product), $this->validRankPayload([
+            'slug' => 'lunaris',
+            'price_coins' => 120,
+            'is_active' => null,
+        ]))->assertRedirect(route('admin.products.index', ['kategori' => $this->rankCategory->id]));
+
+        $product->refresh();
+        $this->assertSame(120, $product->price_coins);
+        $this->assertFalse($product->is_active);
+    }
+
+    public function test_edit_form_is_prefilled_with_lines(): void
+    {
+        $product = Product::factory()->for($this->rankCategory, 'category')->create([
+            'benefits' => ['6 /sethome', '/repair'],
+            'type_attributes' => ['tier' => 3, 'color' => '#f8d045'],
+        ]);
+
+        $this->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertSee("6 /sethome\n/repair", false)
+            ->assertSee('value="#f8d045"', false);
+    }
+
+    public function test_product_of_another_server_cannot_be_managed_from_the_current_server(): void
+    {
+        $jackalsProduct = Product::factory()->for(ProductCategory::factory()->for($this->jackals), 'category')->create();
+
+        $this->get(route('admin.products.edit', $jackalsProduct))->assertNotFound();
+        $this->put(route('admin.products.update', $jackalsProduct), $this->validRankPayload())->assertNotFound();
+        $this->delete(route('admin.products.destroy', $jackalsProduct))->assertNotFound();
+        $this->assertModelExists($jackalsProduct);
+    }
+
+    private function itemCategory(): ProductCategory
+    {
+        return ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Item)->create(['slug' => 'fishing-rod']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function validItemPayload(ProductCategory $category, array $overrides = []): array
+    {
+        return $this->validRankPayload([
+            'product_category_id' => $category->id,
+            'name' => 'Joran Badai',
+            'discount_type' => '',
+            'type_attributes' => ['rarity' => 'Epic', 'enchantments' => "Lure III\nMending"],
+            ...$overrides,
+        ]);
+    }
+
+    private function itemWithImage(ProductCategory $category, string $imagePath): Product
+    {
+        return Product::factory()->for($category, 'category')->create([
+            'slug' => 'joran-badai',
+            'type_attributes' => ['rarity' => 'Epic', 'image_path' => $imagePath],
+        ]);
+    }
+
+    public function test_admin_can_upload_an_item_image(): void
+    {
+        Storage::fake('public');
+
+        $this->post(route('admin.products.store'), $this->validItemPayload($this->itemCategory(), [
+            'images' => ['image_path' => UploadedFile::fake()->image('joran.png', 64, 64)],
+        ]))->assertSessionHasNoErrors();
+
+        $product = Product::query()->sole();
+        $path = $product->type_attributes['image_path'];
+
+        $this->assertStringStartsWith(Product::IMAGE_DIRECTORY.'/', $path);
+        Storage::disk('public')->assertExists($path);
+        $this->assertSame(asset('storage/'.$path), $product->typeImageUrl('image_path'));
+        $this->assertSame(['Lure III', 'Mending'], $product->type_attributes['enchantments']);
+    }
+
+    public function test_updating_without_a_new_upload_keeps_the_current_image(): void
+    {
+        Storage::fake('public');
+        $category = $this->itemCategory();
+        $product = $this->itemWithImage($category, 'products/lama.png');
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, ['slug' => 'joran-badai']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('products/lama.png', $product->fresh()->type_attributes['image_path']);
+    }
+
+    public function test_uploading_a_new_image_replaces_and_deletes_the_old_one(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('products/lama.png', 'x');
+        $category = $this->itemCategory();
+        $product = $this->itemWithImage($category, 'products/lama.png');
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
+            'slug' => 'joran-badai',
+            'images' => ['image_path' => UploadedFile::fake()->image('baru.png')],
+        ]))->assertSessionHasNoErrors();
+
+        Storage::disk('public')->assertMissing('products/lama.png');
+        Storage::disk('public')->assertExists($product->fresh()->type_attributes['image_path']);
+    }
+
+    public function test_admin_can_remove_an_image(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('products/lama.png', 'x');
+        $category = $this->itemCategory();
+        $product = $this->itemWithImage($category, 'products/lama.png');
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
+            'slug' => 'joran-badai',
+            'remove_images' => ['image_path' => '1'],
+        ]))->assertSessionHasNoErrors();
+
+        Storage::disk('public')->assertMissing('products/lama.png');
+        $this->assertNull($product->fresh()->type_attributes['image_path']);
+    }
+
+    public function test_bundled_rank_images_are_never_deleted_when_replaced(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->for($this->rankCategory, 'category')->create([
+            'slug' => 'lunaris',
+            'type_attributes' => ['tier' => 3, 'color' => '#f8d045', 'icon_path' => 'images/ranks/lunaris-icon.png', 'prefix_path' => 'images/ranks/lunaris-prefix.png'],
+        ]);
+
+        $this->put(route('admin.products.update', $product), $this->validRankPayload([
+            'slug' => 'lunaris',
+            'images' => ['icon_path' => UploadedFile::fake()->image('ikon.png')],
+        ]))->assertSessionHasNoErrors();
+
+        $product->refresh();
+        $this->assertStringStartsWith(Product::IMAGE_DIRECTORY.'/', $product->type_attributes['icon_path']);
+        $this->assertSame(asset('images/ranks/lunaris-prefix.png'), $product->typeImageUrl('prefix_path'));
+        $this->assertFileExists(public_path('images/ranks/lunaris-icon.png'));
+    }
+
+    public function test_non_image_upload_is_rejected(): void
+    {
+        Storage::fake('public');
+
+        $this->post(route('admin.products.store'), $this->validItemPayload($this->itemCategory(), [
+            'images' => ['image_path' => UploadedFile::fake()->create('virus.php', 10, 'text/x-php')],
+        ]))->assertSessionHasErrors('images.image_path');
+
+        $this->assertDatabaseCount('products', 0);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_deleting_a_product_deletes_its_uploaded_images(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('products/joran.png', 'x');
+        $product = $this->itemWithImage($this->itemCategory(), 'products/joran.png');
+
+        $this->delete(route('admin.products.destroy', $product))->assertSessionHas('status');
+
+        Storage::disk('public')->assertMissing('products/joran.png');
+    }
+
+    public function test_admin_can_delete_a_product(): void
+    {
+        $product = Product::factory()->for($this->rankCategory, 'category')->create();
+
+        $this->delete(route('admin.products.destroy', $product))->assertSessionHas('status');
+
+        $this->assertModelMissing($product);
+    }
+
+    public function test_admin_can_create_a_custom_product_without_delivery_commands(): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'name' => 'Custom Rank',
+            'fulfillment_mode' => 'manual',
+            'delivery_commands' => '',
+            'custom_fields' => [
+                ['label' => 'Nama rank', 'type' => 'text', 'required' => '1', 'placeholder' => 'mis. Naga'],
+                ['label' => '  ', 'type' => 'text', 'required' => '0', 'placeholder' => ''],
+                ['label' => 'Warna prefix', 'type' => 'color', 'required' => '1', 'placeholder' => ''],
+            ],
+        ]))->assertSessionHasNoErrors();
+
+        $product = Product::query()->where('name', 'Custom Rank')->sole();
+        $this->assertTrue($product->isCustom());
+        $this->assertSame([], $product->delivery_commands);
+        $this->assertSame(
+            [['nama-rank', 'text', true], ['warna-prefix', 'color', true]],
+            array_map(fn (array $field): array => [$field['key'], $field['type']->value, $field['required']], $product->customFieldDefinitions()),
+        );
+    }
+
+    public function test_custom_product_needs_at_least_one_valid_field_label(): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'fulfillment_mode' => 'manual',
+            'delivery_commands' => '',
+            'custom_fields' => [
+                ['label' => 'Warna', 'type' => 'color', 'required' => '1'],
+                ['label' => 'warna', 'type' => 'text', 'required' => '0'],
+            ],
+        ]))->assertSessionHasErrors('custom_fields.1.label');
+    }
+}

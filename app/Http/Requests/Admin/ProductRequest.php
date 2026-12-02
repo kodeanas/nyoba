@@ -1,0 +1,287 @@
+<?php
+
+namespace App\Http\Requests\Admin;
+
+use App\CustomFieldType;
+use App\DiscountType;
+use App\FulfillmentMode;
+use App\Http\Middleware\ResolveAdminServer;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Server;
+use App\ProductDisplayType;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+/**
+ * Validasi produk. Kolom type_attributes mengikuti tipe tampilan kategori yang dipilih.
+ */
+class ProductRequest extends FormRequest
+{
+    private const HEX_COLOR = 'regex:/^#[0-9a-fA-F]{6}$/';
+
+    private const MAX_IMAGE_KILOBYTES = 2048;
+
+    private const MAX_CUSTOM_FIELDS = 6;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        /** @var Product|null $product */
+        $product = $this->route('product');
+
+        return [
+            'product_category_id' => [
+                'required', 'integer',
+                Rule::exists(ProductCategory::class, 'id')
+                    ->where('server_id', $this->currentServer()->id)
+                    ->whereIn('display_type', array_map(fn (ProductDisplayType $type): string => $type->value, ProductDisplayType::available())),
+            ],
+            'name' => ['required', 'string', 'max:60'],
+            'slug' => [
+                'required', 'string', 'max:70', 'alpha_dash:ascii',
+                Rule::unique(Product::class)
+                    ->where('product_category_id', $this->input('product_category_id'))
+                    ->ignore($product?->id),
+            ],
+            'short_description' => ['nullable', 'string', 'max:160'],
+            'badge' => ['nullable', 'string', 'max:30'],
+            'price_coins' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'discount_type' => ['nullable', Rule::enum(DiscountType::class)],
+            'discount_value' => [
+                'nullable', 'required_with:discount_type', 'integer', 'min:1',
+                Rule::when($this->input('discount_type') === DiscountType::Percent->value, ['max:99']),
+                Rule::when($this->input('discount_type') === DiscountType::Fixed->value, ['lt:price_coins']),
+            ],
+            'duration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+            'benefits' => ['array', 'max:20'],
+            'benefits.*' => ['string', 'max:120'],
+            'fulfillment_mode' => ['required', Rule::enum(FulfillmentMode::class)],
+            'delivery_commands' => ['array', 'max:10', 'required_if:fulfillment_mode,'.FulfillmentMode::Automatic->value],
+            'delivery_commands.*' => ['string', 'max:255'],
+            'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
+            'is_active' => ['boolean'],
+            'custom_fields' => ['array', 'max:'.self::MAX_CUSTOM_FIELDS],
+            'custom_fields.*.label' => ['required', 'string', 'max:40', 'distinct:ignore_case'],
+            'custom_fields.*.type' => ['required', Rule::enum(CustomFieldType::class)],
+            'custom_fields.*.required' => ['boolean'],
+            'custom_fields.*.placeholder' => ['nullable', 'string', 'max:60'],
+            ...$this->typeAttributeRules(),
+            ...$this->imageRules(),
+        ];
+    }
+
+    /**
+     * Kolom khusus per tipe. Hanya kolom tipe kategori terpilih yang ikut tersimpan.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function typeAttributeRules(): array
+    {
+        return match ($this->selectedDisplayType()) {
+            ProductDisplayType::Currency => [
+                'type_attributes.amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
+            ],
+            ProductDisplayType::Rank => [
+                'type_attributes.tier' => ['required', 'integer', 'min:1', 'max:99'],
+                'type_attributes.color' => ['required', self::HEX_COLOR],
+            ],
+            ProductDisplayType::Item => [
+                'type_attributes.rarity' => ['required', Rule::in(Product::RARITIES)],
+                'type_attributes.enchantments' => ['array', 'max:15'],
+                'type_attributes.enchantments.*' => ['string', 'max:60'],
+            ],
+            ProductDisplayType::Cosmetic => [
+                'type_attributes.tag_text' => ['required', 'string', 'max:30'],
+                'type_attributes.color' => ['required', self::HEX_COLOR],
+            ],
+            default => [],
+        };
+    }
+
+    /**
+     * Upload gambar sesuai tipe (ikon/prefix rank, gambar item). Gambar lama tetap dipakai bila tidak di-upload ulang.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function imageRules(): array
+    {
+        $rules = [];
+
+        foreach (array_keys($this->selectedDisplayType()?->imageFields() ?? []) as $key) {
+            $rules["images.{$key}"] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,gif', 'max:'.self::MAX_IMAGE_KILOBYTES];
+            $rules["remove_images.{$key}"] = ['boolean'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'product_category_id' => 'kategori',
+            'name' => 'nama produk',
+            'slug' => 'slug URL',
+            'short_description' => 'deskripsi singkat',
+            'badge' => 'badge',
+            'price_coins' => 'harga normal',
+            'discount_type' => 'jenis diskon',
+            'discount_value' => 'nilai diskon',
+            'duration_days' => 'durasi',
+            'benefits' => 'benefit',
+            'benefits.*' => 'benefit',
+            'delivery_commands' => 'command pengiriman',
+            'delivery_commands.*' => 'command pengiriman',
+            'fulfillment_mode' => 'cara pengiriman',
+            'custom_fields' => 'isian form',
+            'custom_fields.*.label' => 'nama isian',
+            'custom_fields.*.type' => 'jenis isian',
+            'custom_fields.*.placeholder' => 'contoh isian',
+            'sort_order' => 'urutan',
+            'type_attributes.amount' => 'jumlah Balance',
+            'type_attributes.tier' => 'tingkat rank',
+            'type_attributes.color' => 'warna',
+            'images.icon_path' => 'ikon rank',
+            'images.prefix_path' => 'gambar prefix',
+            'type_attributes.rarity' => 'kelangkaan',
+            'type_attributes.enchantments' => 'enchant',
+            'type_attributes.enchantments.*' => 'enchant',
+            'images.image_path' => 'gambar item',
+            'type_attributes.tag_text' => 'teks tag',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'product_category_id.exists' => 'Pilih kategori yang ada di server ini.',
+            'slug.unique' => 'Slug ini sudah dipakai produk lain di kategori yang sama.',
+            'slug.alpha_dash' => 'Slug hanya boleh huruf, angka, strip (-), dan underscore (_).',
+            'discount_value.required_with' => 'Isi nilai diskonnya.',
+            'discount_value.lt' => 'Potongan harus lebih kecil dari harga normal.',
+            'discount_value.max' => 'Diskon persen maksimal 99%.',
+            'delivery_commands.required_if' => 'Isi minimal satu command supaya produk otomatis terkirim ke pemain.',
+            'custom_fields.*.label.distinct' => 'Nama isian tidak boleh sama.',
+            'custom_fields.max' => 'Maksimal '.self::MAX_CUSTOM_FIELDS.' isian form.',
+            'type_attributes.color.regex' => 'Warna harus format hex, mis. #f8d045.',
+            'images.*.image' => 'File harus berupa gambar.',
+            'images.*.mimes' => 'Gambar harus PNG, JPG, WEBP, atau GIF.',
+            'images.*.max' => 'Ukuran gambar maksimal 2 MB.',
+        ];
+    }
+
+    /**
+     * Textarea "satu per baris" diubah jadi array; slug otomatis dari nama; angka opsional kosong jadi null.
+     */
+    protected function prepareForValidation(): void
+    {
+        $typeAttributes = (array) $this->input('type_attributes', []);
+
+        if (array_key_exists('enchantments', $typeAttributes)) {
+            $typeAttributes['enchantments'] = $this->splitLines($typeAttributes['enchantments']);
+        }
+
+        $this->merge([
+            'slug' => Str::slug((string) ($this->input('slug') ?: $this->input('name'))),
+            'benefits' => $this->splitLines($this->input('benefits')),
+            'delivery_commands' => $this->splitLines($this->input('delivery_commands')),
+            'discount_type' => $this->filled('discount_type') ? $this->input('discount_type') : null,
+            'discount_value' => $this->filled('discount_type') && $this->filled('discount_value') ? $this->input('discount_value') : null,
+            'duration_days' => $this->filled('duration_days') ? $this->input('duration_days') : null,
+            'badge' => $this->filled('badge') ? trim((string) $this->input('badge')) : null,
+            'is_active' => $this->boolean('is_active'),
+            'custom_fields' => $this->customFieldRows(),
+            'type_attributes' => $typeAttributes,
+        ]);
+    }
+
+    /**
+     * Harga setelah diskon persen tidak boleh jadi 0 Coin.
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $discountType = DiscountType::tryFrom((string) $this->input('discount_type'));
+
+                if ($validator->errors()->hasAny(['price_coins', 'discount_value']) || $discountType === null) {
+                    return;
+                }
+
+                $priceCoins = $this->integer('price_coins');
+
+                if ($priceCoins - $discountType->discountCoins($priceCoins, $this->integer('discount_value')) < 1) {
+                    $validator->errors()->add('discount_value', 'Harga setelah diskon minimal 1 Coin.');
+                }
+            },
+        ];
+    }
+
+    /**
+     * Baris isian form custom dari admin; baris yang nama isiannya kosong diabaikan.
+     *
+     * @return list<array{label: string, type: mixed, required: bool, placeholder: string|null}>
+     */
+    private function customFieldRows(): array
+    {
+        $rows = [];
+
+        foreach ((array) $this->input('custom_fields', []) as $row) {
+            $label = trim((string) ($row['label'] ?? ''));
+
+            if ($label === '') {
+                continue;
+            }
+
+            $rows[] = [
+                'label' => $label,
+                'type' => $row['type'] ?? null,
+                'required' => filter_var($row['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'placeholder' => filled($row['placeholder'] ?? null) ? trim((string) $row['placeholder']) : null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function splitLines(mixed $value): array
+    {
+        $lines = is_array($value) ? $value : preg_split('/\R/', (string) $value);
+
+        return array_values(array_filter(array_map(fn (mixed $line): string => trim((string) $line), $lines), fn (string $line): bool => $line !== ''));
+    }
+
+    public function selectedDisplayType(): ?ProductDisplayType
+    {
+        return $this->currentServer()->productCategories()
+            ->whereKey($this->integer('product_category_id'))
+            ->first()
+            ?->display_type;
+    }
+
+    private function currentServer(): Server
+    {
+        return $this->attributes->get(ResolveAdminServer::REQUEST_ATTRIBUTE);
+    }
+}

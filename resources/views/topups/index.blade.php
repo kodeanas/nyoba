@@ -1,0 +1,156 @@
+{{--
+    Top Up Coin: pilih paket (diatur admin) → bayar QRIS lewat popup Midtrans.
+    @var \App\Models\Player $player
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinPackage> $packages
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinTopUp> $topUps
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinTransaction> $coinTransactions
+    @var bool $paymentAvailable
+--}}
+@php
+    use App\Models\CoinPackage;
+
+    $selectedPackageId = (int) old('coin_package_id', $packages->firstWhere('badge')?->id ?? $packages->first()?->id);
+@endphp
+
+<x-layouts.app title="Top Up Coin — Store EvertaleMC" active="store">
+    <div class="mx-auto max-w-4xl px-4 pt-6 pb-16">
+        <nav aria-label="Breadcrumb" class="text-sm">
+            <ol class="flex flex-wrap items-center gap-1.5 text-iron-400">
+                <li><a href="{{ route('evertalemc.store') }}" class="hover:text-white">Store</a></li>
+                <li aria-hidden="true">/</li>
+                <li class="font-semibold text-white" aria-current="page">Top Up Coin</li>
+            </ol>
+        </nav>
+
+        <div class="mt-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h1 class="font-display text-3xl text-gold-gradient sm:text-4xl">Top Up Coin</h1>
+                <p class="mt-1 text-sm text-iron-400">Untuk akun <span class="font-semibold text-white">{{ $player->name }}</span> · {{ $player->editionLabel() }}. Coin berlaku di semua server Evertale.</p>
+            </div>
+            <div class="rounded-xl border border-gold-500/30 bg-gold-900/40 px-4 py-2 text-right">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Saldo kamu</p>
+                <x-coin-price :amount="$player->coin_balance" />
+            </div>
+        </div>
+
+        @if (session('error'))
+            <p class="mt-5 flex items-start gap-2 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
+                <x-icon name="alert" class="mt-0.5 shrink-0" /> {{ session('error') }}
+            </p>
+        @endif
+
+        @if ($packages->isEmpty())
+            <div class="card mt-6 grid place-items-center px-6 py-14 text-center">
+                <span class="grid size-14 place-items-center rounded-2xl bg-white/5 text-iron-300">
+                    <x-icon name="coins" class="size-7" />
+                </span>
+                <h2 class="mt-4 font-display text-xl text-white">Paket Coin belum tersedia</h2>
+                <p class="mt-1 text-sm text-iron-400">Coba lagi nanti, ya.</p>
+            </div>
+        @else
+            <form method="POST" action="{{ route('evertalemc.topups.store') }}" class="mt-6">
+                @csrf
+
+                <fieldset>
+                    <legend class="text-sm font-bold text-white">Pilih paket</legend>
+                    <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        @foreach ($packages as $package)
+                            <label class="relative cursor-pointer">
+                                <input type="radio" name="coin_package_id" value="{{ $package->id }}" class="peer sr-only" @checked($selectedPackageId === $package->id) required>
+                                <span class="flex h-full flex-col items-center rounded-2xl border-2 border-white/8 bg-ink-900/80 px-3 pt-6 pb-4 text-center transition hover:border-gold-500/40 peer-checked:border-gold-400 peer-checked:bg-gold-900/30 peer-checked:shadow-[0_0_30px_rgb(242_193_78/0.15)] peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300">
+                                    <span class="grid size-12 place-items-center rounded-full border-4 border-gold-600 bg-gold-400 font-display text-lg text-gold-800 shadow-[inset_0_-4px_0_rgb(0_0_0/0.2)]" aria-hidden="true">C</span>
+                                    <span class="mt-3 font-display text-2xl text-gold-300 sm:text-3xl">{{ number_format($package->coin_amount, 0, ',', '.') }}</span>
+                                    <span class="text-xs font-semibold uppercase tracking-widest text-iron-400">Coin</span>
+                                    <span class="mt-1 text-xs text-iron-500">{{ $package->name }}</span>
+                                    <span class="mt-3 w-full border-t border-white/8 pt-3 text-base font-bold text-white">{{ CoinPackage::formatRupiah($package->price) }}</span>
+                                </span>
+                                @if ($package->badge)
+                                    <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-gold-400 px-2.5 py-0.5 text-[10px] font-black whitespace-nowrap uppercase text-ink-950">{{ $package->badge }}</span>
+                                @endif
+                                <span class="absolute top-2 right-2 hidden size-5 place-items-center rounded-full bg-gold-400 text-ink-950 peer-checked:grid" aria-hidden="true">
+                                    <x-icon name="check" class="size-3.5" />
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error('coin_package_id') <p class="mt-2 text-sm text-red-300">{{ $message }}</p> @enderror
+                </fieldset>
+
+                <div class="card mt-5 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+                    <div class="flex min-w-0 flex-1 items-center gap-3">
+                        <span class="grid h-11 shrink-0 place-items-center rounded-lg bg-white px-2.5 font-black tracking-tight text-ink-950">QRIS</span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-white">Bayar pakai QRIS</p>
+                            <p class="text-xs text-iron-400">Scan dari GoPay, OVO, DANA, ShopeePay, LinkAja, atau m-banking apa pun. Coin masuk otomatis setelah pembayaran terkonfirmasi.</p>
+                        </div>
+                    </div>
+                    @if ($paymentAvailable)
+                        <button type="submit" class="btn-block shrink-0 bg-gold-400 px-6 py-3 text-ink-950">
+                            <x-icon name="coins" /> Bayar sekarang
+                        </button>
+                    @else
+                        <p class="shrink-0 rounded-lg bg-gold-500/10 px-3 py-2 text-sm text-gold-200">Top up sedang tidak tersedia.</p>
+                    @endif
+                </div>
+
+                <p class="mt-3 text-xs text-iron-500">
+                    Pastikan nickname <span class="font-semibold text-iron-300">{{ $player->name }}</span> sudah benar — Coin masuk ke akun ini.
+                    <button type="submit" form="leave-store" class="font-semibold text-gold-300 underline-offset-2 hover:underline">Ganti akun</button>
+                </p>
+            </form>
+            <form id="leave-store" method="POST" action="{{ route('evertalemc.store.leave') }}" class="hidden">
+                @csrf
+                @method('DELETE')
+            </form>
+        @endif
+
+        <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+            {{-- Riwayat top up --}}
+            <section class="min-w-0" aria-labelledby="riwayat-topup">
+                <h2 id="riwayat-topup" class="font-display text-xl text-white">Riwayat top up</h2>
+                @if ($topUps->isEmpty())
+                    <p class="card mt-3 px-4 py-6 text-center text-sm text-iron-400">Belum ada top up.</p>
+                @else
+                    <ul class="mt-3 space-y-2">
+                        @foreach ($topUps as $topUp)
+                            <li>
+                                <a href="{{ route('evertalemc.topups.show', $topUp) }}" class="card flex items-center gap-3 p-3 transition hover:border-white/20">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="truncate font-mono text-xs font-bold text-gold-300">{{ $topUp->code }}</span>
+                                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $topUp->status->badgeClasses() }}">{{ $topUp->status->shortLabel() }}</span>
+                                        </div>
+                                        <p class="mt-0.5 truncate text-xs text-iron-500">{{ $topUp->created_at->format('d M Y, H:i') }} · {{ $topUp->formattedPrice() }}</p>
+                                    </div>
+                                    <x-coin-price :amount="$topUp->coin_amount" size="sm" class="shrink-0" />
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+
+            {{-- Mutasi saldo --}}
+            <section class="min-w-0" aria-labelledby="mutasi-coin">
+                <h2 id="mutasi-coin" class="font-display text-xl text-white">Mutasi Coin</h2>
+                @if ($coinTransactions->isEmpty())
+                    <p class="card mt-3 px-4 py-6 text-center text-sm text-iron-400">Belum ada mutasi saldo.</p>
+                @else
+                    <ul class="card mt-3 divide-y divide-white/5">
+                        @foreach ($coinTransactions as $transaction)
+                            <li class="flex items-center gap-3 px-4 py-3">
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-sm text-white">{{ $transaction->description }}</p>
+                                    <p class="text-xs text-iron-500">{{ $transaction->created_at->format('d M Y, H:i') }} · saldo {{ number_format($transaction->balance_after, 0, ',', '.') }}</p>
+                                </div>
+                                <span @class(['shrink-0 font-bold tabular-nums', 'text-emerald-400' => $transaction->amount > 0, 'text-red-300' => $transaction->amount < 0])>
+                                    {{ $transaction->amount > 0 ? '+' : '−' }}{{ number_format(abs($transaction->amount), 0, ',', '.') }}
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+        </div>
+    </div>
+</x-layouts.app>

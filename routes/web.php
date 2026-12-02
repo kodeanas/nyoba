@@ -1,0 +1,122 @@
+<?php
+
+use App\Http\Controllers\Admin\AdminServerController;
+use App\Http\Controllers\Admin\CoinPackageController;
+use App\Http\Controllers\Admin\CommentController as AdminCommentController;
+use App\Http\Controllers\Admin\NewsController as AdminNewsController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductCategoryController;
+use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\PromoBannerController;
+use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\TopUpController as AdminTopUpController;
+use App\Http\Controllers\Admin\VoteSiteController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LikeController;
+use App\Http\Controllers\MidtransNotificationController;
+use App\Http\Controllers\NewsCommentController;
+use App\Http\Controllers\NewsController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\StoreAccessController;
+use App\Http\Controllers\StoreController;
+use App\Http\Controllers\TopUpController;
+use App\Http\Controllers\VoteController;
+use App\Http\Middleware\ProtectAdminPanel;
+use App\Http\Middleware\ResolveAdminServer;
+use Illuminate\Support\Facades\Route;
+
+Route::view('/', 'landing')->name('landing');
+Route::get('/evertalemc', HomeController::class)->name('evertalemc.home');
+Route::get('/evertalemc/store', [StoreController::class, 'index'])->name('evertalemc.store');
+Route::post('/evertalemc/store/masuk', [StoreAccessController::class, 'store'])->name('evertalemc.store.access');
+Route::delete('/evertalemc/store/keluar', [StoreAccessController::class, 'destroy'])->name('evertalemc.store.leave');
+Route::get('/evertalemc/store/{categorySlug}', [StoreController::class, 'show'])->name('evertalemc.store.category');
+Route::get('/evertalemc/store/{categorySlug}/{productSlug}', [StoreController::class, 'product'])->name('evertalemc.store.product');
+Route::post('/evertalemc/store/{categorySlug}/{productSlug}/beli', [OrderController::class, 'store'])->name('evertalemc.store.purchase');
+Route::get('/evertalemc/vote', VoteController::class)->name('evertalemc.vote');
+Route::view('/evertalemc/rules', 'rules')->name('evertalemc.rules');
+Route::get('/evertalemc/pesanan', [OrderController::class, 'index'])->name('evertalemc.orders.index');
+Route::get('/evertalemc/pesanan/{order}', [OrderController::class, 'show'])->name('evertalemc.orders.show');
+
+/* Top up Coin (Rupiah → Coin) via Midtrans QRIS. Coin masuk hanya setelah dikonfirmasi Midtrans. */
+Route::get('/evertalemc/topup', [TopUpController::class, 'index'])->name('evertalemc.topups.index');
+Route::post('/evertalemc/topup', [TopUpController::class, 'store'])->name('evertalemc.topups.store');
+Route::get('/evertalemc/topup/{coinTopUp}', [TopUpController::class, 'show'])->name('evertalemc.topups.show');
+Route::post('/pembayaran/midtrans/notifikasi', MidtransNotificationController::class)->middleware('throttle:120,1')->name('midtrans.notification');
+
+/* Berita (global untuk semua server). Komentar & like memakai nickname dari gerbang store. */
+Route::get('/evertalemc/berita', [NewsController::class, 'index'])->name('evertalemc.news.index');
+Route::get('/evertalemc/berita/{newsPost:slug}', [NewsController::class, 'show'])->name('evertalemc.news.show');
+Route::get('/evertalemc/berita/{newsPost:slug}/masuk', [NewsCommentController::class, 'signIn'])->name('evertalemc.news.sign-in');
+Route::post('/evertalemc/berita/{newsPost:slug}/komentar', [NewsCommentController::class, 'store'])->name('evertalemc.news.comments.store');
+Route::post('/evertalemc/berita/{newsPost:slug}/suka', [LikeController::class, 'post'])->middleware('throttle:30,1')->name('evertalemc.news.like');
+Route::post('/evertalemc/komentar/{newsComment}/suka', [LikeController::class, 'comment'])->middleware('throttle:30,1')->name('evertalemc.comments.like');
+Route::post('/evertalemc/komentar/{newsComment}/laporkan', [NewsCommentController::class, 'report'])->middleware('throttle:10,1')->name('evertalemc.comments.report');
+
+/*
+| Panel admin — sengaja tidak ditautkan dari halaman publik, akses dengan mengetik URL-nya langsung.
+| Dilindungi Basic Auth sementara (ADMIN_USERNAME / ADMIN_PASSWORD) sampai login admin dibuat. Menu yang belum dikerjakan memakai halaman placeholder.
+*/
+Route::prefix('dapur-belakang')->name('admin.')->middleware([ProtectAdminPanel::class, ResolveAdminServer::class])->group(function (): void {
+    Route::put('/server', [AdminServerController::class, 'update'])->name('server.update');
+
+    Route::resource('kategori-produk', ProductCategoryController::class)
+        ->except('show')
+        ->parameters(['kategori-produk' => 'productCategory'])
+        ->names('product-categories');
+
+    Route::resource('produk', ProductController::class)
+        ->except('show')
+        ->parameters(['produk' => 'product'])
+        ->names('products');
+
+    Route::resource('paket-coin', CoinPackageController::class)
+        ->except('show')
+        ->parameters(['paket-coin' => 'coinPackage'])
+        ->names('coin-packages');
+
+    Route::get('/topup', [AdminTopUpController::class, 'index'])->name('topups.index');
+    Route::get('/topup/{coinTopUp}', [AdminTopUpController::class, 'show'])->name('topups.show');
+    Route::post('/topup/{coinTopUp}/cek-status', [AdminTopUpController::class, 'sync'])->name('topups.sync');
+
+    Route::get('/pesanan', [AdminOrderController::class, 'index'])->name('orders.index');
+    Route::get('/pesanan/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
+    Route::post('/pesanan/{order}/selesai', [AdminOrderController::class, 'complete'])->name('orders.complete');
+    Route::post('/pesanan/{order}/tolak', [AdminOrderController::class, 'reject'])->name('orders.reject');
+
+    Route::view('/', 'admin.placeholder', [
+        'active' => 'dashboard',
+        'title' => 'Dashboard',
+        'description' => 'Ringkasan penjualan, pemain, dan aktivitas store.',
+        'plannedFeatures' => ['Pendapatan Coin', 'Transaksi terbaru', 'Top customer', 'Status server'],
+    ])->name('dashboard');
+
+    Route::resource('promo-banner', PromoBannerController::class)
+        ->except('show')
+        ->parameters(['promo-banner' => 'promoBanner'])
+        ->names('promo-banners');
+
+    Route::post('/berita/gambar', [AdminNewsController::class, 'uploadImage'])->name('news.images.store');
+    Route::post('/berita/preview', [AdminNewsController::class, 'preview'])->name('news.preview');
+    Route::resource('berita', AdminNewsController::class)
+        ->except('show')
+        ->parameters(['berita' => 'newsPost'])
+        ->names('news');
+
+    Route::get('/komentar', [AdminCommentController::class, 'index'])->name('comments.index');
+    Route::post('/komentar/{newsComment}/setujui', [AdminCommentController::class, 'approve'])->name('comments.approve');
+    Route::post('/komentar/{newsComment}/sembunyikan', [AdminCommentController::class, 'hide'])->name('comments.hide');
+    Route::post('/komentar/{newsComment}/balas', [AdminCommentController::class, 'reply'])->name('comments.reply');
+    Route::post('/komentar/{newsComment}/blokir', [AdminCommentController::class, 'block'])->name('comments.block');
+    Route::delete('/komentar/{newsComment}', [AdminCommentController::class, 'destroy'])->name('comments.destroy');
+    Route::delete('/blokir-komentar/{commentBlock}', [AdminCommentController::class, 'unblock'])->name('comments.unblock');
+
+    Route::resource('vote-website', VoteSiteController::class)
+        ->except('show')
+        ->parameters(['vote-website' => 'voteSite'])
+        ->names('vote-sites');
+
+    Route::get('/pengaturan', [SettingController::class, 'edit'])->name('settings');
+    Route::put('/pengaturan', [SettingController::class, 'update'])->name('settings.update');
+    Route::put('/pengaturan/server/{server:slug}', [SettingController::class, 'updateServer'])->name('settings.servers.update');
+});

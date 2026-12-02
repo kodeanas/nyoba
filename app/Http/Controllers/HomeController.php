@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\NewsPost;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Server;
+use App\ProductDisplayType;
+use App\Services\VoteParty;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\View\View;
+
+/**
+ * Beranda EvertaleMC. Banner promo dari admin; section Balance & Rank Populer diambil dari katalog store.
+ */
+class HomeController extends Controller
+{
+    /** Jumlah rank di section "Rank Populer". */
+    private const FEATURED_RANK_LIMIT = 4;
+
+    /** Jumlah berita di section "Berita Terbaru". */
+    private const LATEST_NEWS_LIMIT = 3;
+
+    /** Tombol situs vote di kotak Vote Party; sisanya di halaman Vote. */
+    private const VOTE_SITE_LIMIT = 2;
+
+    public function __invoke(VoteParty $voteParty): View
+    {
+        $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
+
+        $balanceCategory = $this->firstActiveCategoryOfType($server, ProductDisplayType::Currency);
+        $rankCategory = $this->firstActiveCategoryOfType($server, ProductDisplayType::Rank);
+
+        return view('home', [
+            'server' => $server,
+            'latestNews' => NewsPost::query()->forReaders()->withCount(['visibleComments', 'likes'])->limit(self::LATEST_NEWS_LIMIT)->get(),
+            'promoBanners' => $server->promoBanners()->live()->ordered()->get(),
+            'balanceCategory' => $balanceCategory,
+            'balancePackages' => $balanceCategory ? $this->activeProductsOf($balanceCategory) : new Collection,
+            'rankCategory' => $rankCategory,
+            'featuredRanks' => $rankCategory ? $this->featuredRanksOf($rankCategory) : new Collection,
+            'voteParty' => $voteParty->status(),
+            'voteSites' => $server->voteSites()->active()->ordered()->limit(self::VOTE_SITE_LIMIT)->get(),
+        ]);
+    }
+
+    private function firstActiveCategoryOfType(Server $server, ProductDisplayType $type): ?ProductCategory
+    {
+        return $server->productCategories()->active()->where('display_type', $type)->ordered()->first();
+    }
+
+    /**
+     * @return Collection<int, Product>
+     */
+    private function activeProductsOf(ProductCategory $category): Collection
+    {
+        return $category->products()->active()->ordered()->get()->each->setRelation('category', $category);
+    }
+
+    /**
+     * Belum ada data penjualan: rank ber-badge (mis. Terlaris) didahulukan, sisanya sesuai urutan, lalu ditampilkan urut tingkat.
+     *
+     * @return Collection<int, Product>
+     */
+    private function featuredRanksOf(ProductCategory $category): Collection
+    {
+        return $this->activeProductsOf($category)
+            ->sortBy(fn (Product $rank): int => $rank->badge ? 0 : 1)
+            ->take(self::FEATURED_RANK_LIMIT)
+            ->sortKeys()
+            ->values();
+    }
+}

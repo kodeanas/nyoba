@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Requests\Admin;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Global Setting. Tiap tab mengirim isiannya sendiri; kolom yang tidak dikirim tidak diubah.
+ * Nomor WhatsApp dinormalisasi ke format wa.me (62…), mis. "0812-3456-7890" → "6281234567890".
+ */
+class SettingRequest extends FormRequest
+{
+    /** Pola link sosial media: harus URL lengkap http(s). */
+    private const URL_RULES = ['nullable', 'string', 'max:255', 'url:http,https'];
+
+    private const IMAGE_RULES = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,gif', 'max:2048'];
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'whatsapp_admin_number' => ['nullable', 'string', 'regex:/^62[0-9]{8,13}$/'],
+            'staff_nicknames' => ['nullable', 'string', 'max:1000'],
+            'banned_words' => ['nullable', 'string', 'max:5000'],
+            'network_logo' => self::IMAGE_RULES,
+            'network_icon' => self::IMAGE_RULES,
+            'reset_network_logo' => ['boolean'],
+            'reset_network_icon' => ['boolean'],
+            'landing_title' => ['sometimes', 'required', 'string', 'max:80'],
+            'landing_subtitle' => ['nullable', 'string', 'max:160'],
+            'social_discord_url' => self::URL_RULES,
+            'social_discord_label' => ['nullable', 'string', 'max:40'],
+            'social_tiktok_url' => self::URL_RULES,
+            'social_youtube_url' => self::URL_RULES,
+            'social_instagram_url' => self::URL_RULES,
+        ];
+    }
+
+    /**
+     * Isian daftar (satu per baris / dipisah koma) dirapikan jadi satu item per baris, tanpa duplikat.
+     */
+    public function listValue(string $field): ?string
+    {
+        $items = preg_split('/[\r\n,]+/', (string) $this->validated($field)) ?: [];
+        $items = array_values(array_unique(array_filter(array_map('trim', $items), fn (string $item): bool => $item !== '')));
+
+        return $items === [] ? null : implode("\n", $items);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'whatsapp_admin_number' => 'nomor WhatsApp admin',
+            'network_logo' => 'logo network',
+            'network_icon' => 'logo kecil',
+            'landing_title' => 'judul',
+            'landing_subtitle' => 'subjudul',
+            'social_discord_url' => 'link Discord',
+            'social_discord_label' => 'teks Discord',
+            'social_tiktok_url' => 'link TikTok',
+            'social_youtube_url' => 'link YouTube',
+            'social_instagram_url' => 'link Instagram',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'whatsapp_admin_number.regex' => 'Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890 atau +62 812 3456 7890.',
+            'social_*.url' => 'Link harus lengkap, diawali https://',
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'reset_network_logo' => $this->boolean('reset_network_logo'),
+            'reset_network_icon' => $this->boolean('reset_network_icon'),
+        ]);
+
+        if (! $this->has('whatsapp_admin_number')) {
+            return;
+        }
+
+        $digits = preg_replace('/\D+/', '', (string) $this->input('whatsapp_admin_number'));
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        $this->merge(['whatsapp_admin_number' => $digits === '' ? null : $digits]);
+    }
+}

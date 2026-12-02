@@ -1,0 +1,291 @@
+{{--
+    Form tambah/ubah produk. Kolom "Detail" berganti mengikuti tipe tampilan kategori terpilih.
+    @var \App\Models\Product $product
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\ProductCategory> $categories
+    @var string $action
+    @var string $method  POST | PUT
+    @var string $submitLabel
+--}}
+@php
+    use App\DiscountType;
+    use App\Models\Product;
+    use App\ProductDisplayType;
+
+    $selectedDiscountType = (string) old('discount_type', $product->discount_type?->value ?? '');
+    $previewPrice = (int) old('price_coins', $product->price_coins);
+    $previewDiscount = DiscountType::tryFrom($selectedDiscountType)?->discountCoins($previewPrice, (int) old('discount_value', $product->discount_value)) ?? 0;
+    $previewFinalPrice = $previewPrice - $previewDiscount;
+    $previewHasDiscount = $previewDiscount > 0;
+
+    $selectedCategoryId = (int) old('product_category_id', $product->product_category_id);
+    $selectedType = $categories->firstWhere('id', $selectedCategoryId)?->display_type ?? $categories->first()?->display_type;
+    $attribute = fn (string $key, mixed $default = null): mixed => old("type_attributes.{$key}", $product->type_attributes[$key] ?? $default);
+    $lines = fn (mixed $value): string => implode("\n", (array) $value);
+    $typeTitles = [
+        'rank' => ['Detail rank', 'Tingkat menentukan urutan upgrade: pemain rank rendah cukup bayar selisih harga.'],
+        'currency' => ['Detail Balance', 'Jumlah Balance in-game yang diterima pemain.'],
+        'item' => ['Detail item', 'Info item yang tampil di kartu dan halaman detail produk.'],
+        'cosmetic' => ['Detail tag', 'Preview tag di kartu produk store.'],
+    ];
+@endphp
+
+<form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="grid gap-6 xl:grid-cols-[1fr_22rem]" novalidate data-product-form>
+    @csrf
+    @if ($method !== 'POST')
+        @method($method)
+    @endif
+
+    <div class="min-w-0 space-y-6">
+        {{-- Info dasar --}}
+        <section class="card space-y-5 p-5 sm:p-6">
+            <h2 class="font-display text-xl text-white">Info produk</h2>
+
+            <div>
+                <label for="product_category_id" class="admin-label">Kategori</label>
+                <select id="product_category_id" name="product_category_id" class="admin-input" data-product-category
+                    @error('product_category_id') aria-invalid="true" @enderror>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" data-display-type="{{ $category->display_type->value }}" @selected($selectedCategoryId === $category->id)>
+                            {{ $category->name }} — {{ $category->display_type->label() }}{{ $category->is_active ? '' : ' (disembunyikan)' }}
+                        </option>
+                    @endforeach
+                </select>
+                @error('product_category_id') <p class="admin-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="name" class="admin-label">Nama produk</label>
+                    <input id="name" name="name" type="text" value="{{ old('name', $product->name) }}" maxlength="60" required
+                        class="admin-input" placeholder="mis. Lunaris" @error('name') aria-invalid="true" @enderror>
+                    @error('name') <p class="admin-error">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label for="slug" class="admin-label">Slug URL</label>
+                    <input id="slug" name="slug" type="text" value="{{ old('slug', $product->slug) }}" maxlength="70"
+                        class="admin-input font-mono" placeholder="otomatis dari nama" @error('slug') aria-invalid="true" @enderror>
+                    @error('slug')
+                        <p class="admin-error">{{ $message }}</p>
+                    @else
+                        <p class="admin-hint">Alamat halaman detail produk. Kosongkan untuk dibuat otomatis.</p>
+                    @enderror
+                </div>
+            </div>
+
+            <div>
+                <label for="short_description" class="admin-label">Deskripsi singkat <span class="font-normal normal-case tracking-normal text-iron-500">(opsional)</span></label>
+                <input id="short_description" name="short_description" type="text" value="{{ old('short_description', $product->short_description) }}" maxlength="160"
+                    class="admin-input" placeholder="Satu kalimat di bawah nama produk." @error('short_description') aria-invalid="true" @enderror>
+                @error('short_description') <p class="admin-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label for="badge" class="admin-label">Badge <span class="font-normal normal-case tracking-normal text-iron-500">(opsional)</span></label>
+                <input id="badge" name="badge" type="text" value="{{ old('badge', $product->badge) }}" maxlength="30" list="badge-suggestions"
+                    class="admin-input sm:max-w-xs" placeholder="mis. Terlaris" @error('badge') aria-invalid="true" @enderror>
+                <datalist id="badge-suggestions">
+                    @foreach (Product::BADGE_SUGGESTIONS as $suggestion)
+                        <option value="{{ $suggestion }}"></option>
+                    @endforeach
+                </datalist>
+                @error('badge')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Label kecil di pojok kartu produk.</p>
+                @enderror
+            </div>
+        </section>
+
+        {{-- Detail khusus tipe: hanya fieldset tipe terpilih yang aktif & terkirim --}}
+        @foreach ($typeTitles as $typeValue => [$typeTitle, $typeHint])
+            @php $isCurrentType = $selectedType?->value === $typeValue; @endphp
+            <fieldset class="card space-y-5 p-5 sm:p-6" data-type-fields="{{ $typeValue }}" @if (! $isCurrentType) hidden disabled @endif>
+                <div>
+                    <legend class="font-display text-xl text-white">{{ $typeTitle }}</legend>
+                    <p class="mt-1 text-sm text-iron-400">{{ $typeHint }}</p>
+                </div>
+
+                @switch($typeValue)
+                    @case('rank')
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            <div>
+                                <label for="rank_tier" class="admin-label">Tingkat rank</label>
+                                <input id="rank_tier" name="type_attributes[tier]" type="number" min="1" max="99" value="{{ $attribute('tier', 1) }}"
+                                    class="admin-input font-mono" @error('type_attributes.tier') aria-invalid="true" @enderror>
+                                @error('type_attributes.tier')
+                                    <p class="admin-error">{{ $message }}</p>
+                                @else
+                                    <p class="admin-hint">1 = rank terendah.</p>
+                                @enderror
+                            </div>
+                            @include('admin.products.color-field', ['id' => 'rank_color', 'value' => $attribute('color', '#f8d045')])
+                        </div>
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            @include('admin.products.image-upload-field', ['key' => 'icon_path', 'label' => 'Ikon rank', 'hint' => 'PNG persegi, mis. 64×64 px.'])
+                            @include('admin.products.image-upload-field', ['key' => 'prefix_path', 'label' => 'Gambar prefix', 'hint' => 'PNG prefix chat, latar transparan.'])
+                        </div>
+                        @break
+
+                    @case('currency')
+                        <div class="sm:max-w-xs">
+                            <label for="currency_amount" class="admin-label">Jumlah Balance</label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-3.5 mt-2 flex items-center font-bold text-iron-400">$</span>
+                                <input id="currency_amount" name="type_attributes[amount]" type="number" min="1" value="{{ $attribute('amount') }}"
+                                    class="admin-input pl-7 font-mono" placeholder="25000" @error('type_attributes.amount') aria-invalid="true" @enderror>
+                            </div>
+                            @error('type_attributes.amount')
+                                <p class="admin-error">{{ $message }}</p>
+                            @else
+                                <p class="admin-hint">Bisa dipakai di command sebagai <code class="text-iron-300">{amount}</code>.</p>
+                            @enderror
+                        </div>
+                        @break
+
+                    @case('item')
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            <div>
+                                <label for="item_rarity" class="admin-label">Kelangkaan</label>
+                                <select id="item_rarity" name="type_attributes[rarity]" class="admin-input" @error('type_attributes.rarity') aria-invalid="true" @enderror>
+                                    @foreach (Product::RARITIES as $rarity)
+                                        <option value="{{ $rarity }}" @selected($attribute('rarity', 'Rare') === $rarity)>{{ $rarity }}</option>
+                                    @endforeach
+                                </select>
+                                @error('type_attributes.rarity') <p class="admin-error">{{ $message }}</p> @enderror
+                            </div>
+                            @include('admin.products.image-upload-field', ['key' => 'image_path', 'label' => 'Gambar item', 'hint' => 'PNG/JPG/WEBP/GIF, maks. 2 MB.'])
+                        </div>
+                        <div>
+                            <label for="item_enchantments" class="admin-label">Enchant <span class="font-normal normal-case tracking-normal text-iron-500">(satu per baris, opsional)</span></label>
+                            <textarea id="item_enchantments" name="type_attributes[enchantments]" rows="3" class="admin-input font-mono"
+                                placeholder="Lure III&#10;Unbreaking III" @error('type_attributes.enchantments*') aria-invalid="true" @enderror>{{ $lines($attribute('enchantments', [])) }}</textarea>
+                            @error('type_attributes.enchantments*') <p class="admin-error">{{ $message }}</p> @enderror
+                        </div>
+                        @break
+
+                    @case('cosmetic')
+                        <div class="grid gap-5 sm:grid-cols-2">
+                            <div>
+                                <label for="cosmetic_tag_text" class="admin-label">Teks tag</label>
+                                <input id="cosmetic_tag_text" name="type_attributes[tag_text]" type="text" maxlength="30" value="{{ $attribute('tag_text') }}"
+                                    class="admin-input font-mono" placeholder="[Legend]" data-tag-preview-text @error('type_attributes.tag_text') aria-invalid="true" @enderror>
+                                @error('type_attributes.tag_text') <p class="admin-error">{{ $message }}</p> @enderror
+                            </div>
+                            @include('admin.products.color-field', ['id' => 'cosmetic_color', 'value' => $attribute('color', '#c77be6')])
+                        </div>
+                        <div class="rounded-lg bg-ink-950 px-4 py-3 font-mono text-sm">
+                            <span class="text-iron-500">Preview chat:</span>
+                            <span class="font-bold" data-tag-preview style="color: {{ $attribute('color', '#c77be6') }}">{{ $attribute('tag_text') ?: '[Tag]' }}</span>
+                            <span class="text-white">Steve</span><span class="text-iron-400">: halo semua!</span>
+                        </div>
+                        @break
+                @endswitch
+            </fieldset>
+        @endforeach
+
+        {{-- Benefit --}}
+        <section class="card p-5 sm:p-6">
+            <label for="benefits" class="font-display text-xl text-white">Benefit</label>
+            <p class="mt-1 text-sm text-iron-400">Satu benefit per baris. Tampil sebagai daftar centang di halaman detail produk.</p>
+            <textarea id="benefits" name="benefits" rows="6" class="admin-input" placeholder="Prefix [LUNARIS] di chat & tab&#10;6 /sethome&#10;/repair setiap 1 jam"
+                @error('benefits*') aria-invalid="true" @enderror>{{ $lines(old('benefits', $product->benefits ?? [])) }}</textarea>
+            @error('benefits*') <p class="admin-error">{{ $message }}</p> @enderror
+        </section>
+
+        {{-- Pengiriman: otomatis (command) atau custom (isian + kode WhatsApp) --}}
+        @include('admin.products.fulfillment-section', ['lines' => $lines])
+    </div>
+
+    <div class="space-y-6">
+        {{-- Harga --}}
+        <section class="card space-y-5 p-5 sm:p-6" data-discount>
+            <h2 class="font-display text-xl text-white">Harga</h2>
+
+            <div>
+                <label for="price_coins" class="admin-label">Harga normal (Coin)</label>
+                <input id="price_coins" name="price_coins" type="number" min="1" value="{{ old('price_coins', $product->price_coins) }}" required
+                    class="admin-input font-mono" placeholder="200" data-discount-price @error('price_coins') aria-invalid="true" @enderror>
+                @error('price_coins') <p class="admin-error">{{ $message }}</p> @enderror
+            </div>
+
+            <fieldset>
+                <legend class="admin-label">Diskon</legend>
+                <div class="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-ink-950 p-1 ring-1 ring-white/10">
+                    @foreach (['' => 'Tanpa', DiscountType::Fixed->value => 'Coin', DiscountType::Percent->value => 'Persen'] as $typeValue => $typeLabel)
+                        <label class="cursor-pointer rounded-md px-2 py-2 text-center text-sm font-semibold text-iron-400 transition hover:text-white has-checked:bg-gold-400 has-checked:text-ink-950 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
+                            <input type="radio" name="discount_type" value="{{ $typeValue }}" class="sr-only" data-discount-type
+                                @checked($selectedDiscountType === $typeValue)>
+                            {{ $typeLabel }}
+                        </label>
+                    @endforeach
+                </div>
+                @error('discount_type') <p class="admin-error">{{ $message }}</p> @enderror
+
+                <div class="mt-3" data-discount-value-field @if ($selectedDiscountType === '') hidden @endif>
+                    <label for="discount_value" class="sr-only">Nilai diskon</label>
+                    <div class="relative">
+                        <input id="discount_value" name="discount_value" type="number" min="1" value="{{ old('discount_value', $product->discount_value) }}"
+                            class="admin-input mt-0 pr-16 font-mono" placeholder="mis. 25" data-discount-value @error('discount_value') aria-invalid="true" @enderror>
+                        <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm font-semibold text-iron-400" data-discount-unit>
+                            {{ $selectedDiscountType === DiscountType::Percent->value ? '%' : 'Coin' }}
+                        </span>
+                    </div>
+                    @error('discount_value') <p class="admin-error">{{ $message }}</p> @enderror
+                </div>
+            </fieldset>
+
+            <div class="flex items-center justify-between gap-3 rounded-lg bg-gold-400/10 px-4 py-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-gold-200">Harga bayar</span>
+                <span class="text-right">
+                    <span class="block text-xs text-red-400 line-through" data-discount-original @unless ($previewHasDiscount) hidden @endunless>{{ $previewPrice }} Coin</span>
+                    <span class="font-mono text-lg font-bold text-white" data-discount-final>{{ $previewFinalPrice }}</span>
+                    <span class="text-sm font-semibold text-iron-300">Coin</span>
+                </span>
+            </div>
+
+            <div>
+                <label for="duration_days" class="admin-label">Durasi (hari) <span class="font-normal normal-case tracking-normal text-iron-500">(opsional)</span></label>
+                <input id="duration_days" name="duration_days" type="number" min="1" value="{{ old('duration_days', $product->duration_days) }}"
+                    class="admin-input font-mono" placeholder="Permanen" @error('duration_days') aria-invalid="true" @enderror>
+                @error('duration_days')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Kosongkan untuk produk permanen.</p>
+                @enderror
+            </div>
+        </section>
+
+        {{-- Tampilan di store --}}
+        <section class="card space-y-5 p-5 sm:p-6">
+            <h2 class="font-display text-xl text-white">Tampil di store</h2>
+
+            <div>
+                <label for="sort_order" class="admin-label">Urutan</label>
+                <input id="sort_order" name="sort_order" type="number" min="0" max="9999" value="{{ old('sort_order', $product->sort_order) }}" required
+                    class="admin-input font-mono" @error('sort_order') aria-invalid="true" @enderror>
+                @error('sort_order')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Urutan di dalam kategori. Angka kecil tampil lebih dulu.</p>
+                @enderror
+            </div>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                <span>
+                    <span class="block text-sm font-semibold text-white">Tampilkan di store</span>
+                    <span class="block text-xs text-iron-400">Matikan untuk menyembunyikan sementara.</span>
+                </span>
+                <input type="checkbox" name="is_active" value="1" class="peer sr-only" @checked(old('is_active', $product->is_active))>
+                <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+            </label>
+        </section>
+
+        <div class="flex gap-3">
+            <a href="{{ route('admin.products.index', array_filter(['kategori' => $product->product_category_id])) }}" class="flex flex-1 items-center justify-center rounded-lg bg-white/5 px-4 py-2.5 text-sm font-semibold text-iron-200 transition hover:bg-white/10">Batal</a>
+            <button type="submit" class="btn-block flex-2 whitespace-nowrap bg-gold-400 text-sm text-ink-950">
+                <x-icon name="check" /> {{ $submitLabel }}
+            </button>
+        </div>
+    </div>
+</form>

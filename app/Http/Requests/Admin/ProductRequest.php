@@ -69,6 +69,7 @@ class ProductRequest extends FormRequest
             'fulfillment_mode' => ['required', Rule::enum(FulfillmentMode::class)],
             'delivery_commands' => ['array', 'max:10', 'required_if:fulfillment_mode,'.FulfillmentMode::Automatic->value],
             'delivery_commands.*' => ['string', 'max:255'],
+            'requires_online' => ['boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
             'custom_fields' => ['array', 'max:'.self::MAX_CUSTOM_FIELDS],
@@ -206,6 +207,7 @@ class ProductRequest extends FormRequest
             'duration_days' => $this->filled('duration_days') ? $this->input('duration_days') : null,
             'badge' => $this->filled('badge') ? trim((string) $this->input('badge')) : null,
             'is_active' => $this->boolean('is_active'),
+            'requires_online' => $this->boolean('requires_online'),
             'custom_fields' => $this->customFieldRows(),
             'type_attributes' => $typeAttributes,
         ]);

@@ -44,6 +44,7 @@ class StoreAccessTest extends TestCase
         $response->assertSessionHas(StoreAccessController::SESSION_KEY, [
             'name' => 'NalaBlu_01',
             'edition' => 'java',
+            'uuid' => null,
         ]);
 
         $this->get(route('evertalemc.store'))

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Server;
+use App\Services\MinecraftPlayerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,7 +17,7 @@ class OrderController extends Controller
     /**
      * Beli produk dari halaman detail. Produk custom wajib mengisi form-nya dulu.
      */
-    public function store(Request $request, string $categorySlug, string $productSlug): RedirectResponse
+    public function store(Request $request, MinecraftPlayerDirectory $directory, string $categorySlug, string $productSlug): RedirectResponse
     {
         $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
         $product = $server->findActiveProduct($categorySlug, $productSlug);
@@ -24,6 +25,13 @@ class OrderController extends Controller
 
         if ($player === null) {
             return redirect()->guest(route('evertalemc.store'));
+        }
+
+        if (! StoreAccessController::canPurchase($player, $directory)) {
+            $request->session()->forget(StoreAccessController::SESSION_KEY);
+
+            return redirect()->guest(route('evertalemc.store'))
+                ->withErrors(['nickname' => 'Masukkan nickname-mu lagi supaya kami bisa memastikan akunnya ada di server.']);
         }
 
         $validated = $request->validate($product->customFieldRules(), [], $product->customFieldAttributeNames());

@@ -706,3 +706,60 @@ document.querySelectorAll('[data-coin-package-form]').forEach((form) => {
     amountInput.addEventListener('input', updateRate);
     priceInput.addEventListener('input', updateRate);
 });
+
+/**
+ * Form bagian Rules admin: pilihan jenis menampilkan panel yang sesuai (panel lain dinonaktifkan supaya tidak terkirim),
+ * baris aturan bisa ditambah, dihapus, dan dinaikkan/diturunkan. Nomor 1, 2, … di tiap baris ikut diperbarui.
+ */
+document.querySelectorAll('[data-rule-form]').forEach((form) => {
+    const panels = form.querySelectorAll('[data-rule-panel]');
+    const list = form.querySelector('[data-rule-list]');
+    const template = form.querySelector('[data-rule-template]');
+    const addButton = form.querySelector('[data-rule-add]');
+    let nextIndex = Number(addButton?.dataset.nextIndex ?? 0);
+
+    const renumber = () => {
+        list?.querySelectorAll('[data-rule-row]').forEach((row, position) => {
+            const number = row.querySelector('[data-rule-number]');
+            if (number) {
+                number.textContent = `${position + 1}.`;
+            }
+        });
+    };
+
+    form.querySelectorAll('[data-rule-type]').forEach((input) => input.addEventListener('change', () => {
+        panels.forEach((panel) => {
+            const isSelected = panel.dataset.rulePanel === input.value;
+            panel.hidden = !isSelected;
+            panel.disabled = !isSelected;
+        });
+    }));
+
+    addButton?.addEventListener('click', () => {
+        list.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__INDEX__', String(nextIndex++)));
+        list.lastElementChild?.querySelector('textarea')?.focus();
+        renumber();
+    });
+
+    list?.addEventListener('click', (event) => {
+        const row = event.target.closest('[data-rule-row]');
+        if (!row) {
+            return;
+        }
+
+        if (event.target.closest('[data-rule-remove]')) {
+            row.remove();
+        }
+
+        const direction = event.target.closest('[data-rule-move]')?.dataset.ruleMove;
+        if (direction === 'up' && row.previousElementSibling) {
+            row.previousElementSibling.before(row);
+        } else if (direction === 'down' && row.nextElementSibling) {
+            row.nextElementSibling.after(row);
+        }
+
+        renumber();
+    });
+
+    renumber();
+});

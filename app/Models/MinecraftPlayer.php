@@ -1,0 +1,138 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\MinecraftPlayerFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Pemain yang pernah join EvertaleMC menurut plugin. Dipakai untuk memastikan nickname di store benar-benar ada di server.
+ */
+#[Fillable(['uuid', 'name', 'name_lower', 'is_bedrock', 'first_join_at', 'last_seen_at'])]
+class MinecraftPlayer extends Model
+{
+    /** @use HasFactory<MinecraftPlayerFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_bedrock' => 'boolean',
+            'first_join_at' => 'datetime',
+            'last_seen_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $player): void {
+            if ($player->isDirty('name') && ! $player->isDirty('name_lower')) {
+                $player->name_lower = mb_strtolower($player->name);
+            }
+        });
+    }
+
+    public static function findByName(string $name): ?self
+    {
+        return static::query()->where('name_lower', mb_strtolower($name))->first();
+    }
+
+    /**
+     * Simpan banyak pemain sekaligus (satu query upsert). Kiriman ulang hanya memperbarui baris yang ada, tidak pernah duplikat.
+     * Nama yang kini dipakai UUID lain dilepas dari UUID lamanya (ganti nick, atau UUID pemain crack yang dihitung dari nama).
+     *
+     * @param  iterable<mixed>  $entries  item dari plugin: uuid, name, bedrock, firstJoin?, lastSeen?
+     * @param  bool  $isFullSync  true = sinkron penuh (first_join_at ikut diperbarui); false = dari status (pemain sedang online)
+     * @return int jumlah pemain valid yang disimpan
+     */
+    public static function upsertFromPlugin(iterable $entries, bool $isFullSync): int
+    {
+        $now = now();
+        $rows = [];
+        $uuidByName = [];
+
+        foreach ($entries as $entry) {
+            $row = self::normalizeEntry($entry, $isFullSync, $now);
+
+            if ($row === null) {
+                continue;
+            }
+
+            // Satu UUID / satu nama hanya sekali per kiriman; entri terakhir yang dipakai.
+            $previousUuid = $uuidByName[$row['name_lower']] ?? null;
+            if ($previousUuid !== null && $previousUuid !== $row['uuid']) {
+                unset($rows[$previousUuid]);
+            }
+            if (isset($rows[$row['uuid']])) {
+                unset($uuidByName[$rows[$row['uuid']]['name_lower']]);
+            }
+
+            $rows[$row['uuid']] = $row;
+            $uuidByName[$row['name_lower']] = $row['uuid'];
+        }
+
+        if ($rows === []) {
+            return 0;
+        }
+
+        $rows = array_values($rows);
+        $updateColumns = ['name', 'name_lower', 'is_bedrock', 'last_seen_at', 'updated_at'];
+
+        if ($isFullSync) {
+            $updateColumns[] = 'first_join_at';
+        }
+
+        DB::transaction(function () use ($rows, $updateColumns): void {
+            foreach (array_chunk($rows, 500) as $chunk) {
+                static::query()
+                    ->whereIn('name_lower', array_column($chunk, 'name_lower'))
+                    ->whereNotIn('uuid', array_column($chunk, 'uuid'))
+                    ->update(['name_lower' => null]);
+
+                static::query()->upsert($chunk, ['uuid'], $updateColumns);
+            }
+        });
+
+        return count($rows);
+    }
+
+    /**
+     * @return array{uuid: string, name: string, name_lower: string, is_bedrock: bool, first_join_at: ?Carbon, last_seen_at: ?Carbon, created_at: Carbon, updated_at: Carbon}|null
+     */
+    private static function normalizeEntry(mixed $entry, bool $isFullSync, Carbon $now): ?array
+    {
+        if (! is_array($entry)) {
+            return null;
+        }
+
+        $uuid = is_string($entry['uuid'] ?? null) ? strtolower(trim($entry['uuid'])) : '';
+        $name = is_string($entry['name'] ?? null) ? trim($entry['name']) : '';
+
+        if ($uuid === '' || strlen($uuid) > 36 || $name === '' || mb_strlen($name) > 64) {
+            return null;
+        }
+
+        return [
+            'uuid' => $uuid,
+            'name' => $name,
+            'name_lower' => mb_strtolower($name),
+            'is_bedrock' => filter_var($entry['bedrock'] ?? false, FILTER_VALIDATE_BOOLEAN) || str_starts_with($name, '.'),
+            'first_join_at' => self::timestampOrNull($entry['firstJoin'] ?? null),
+            'last_seen_at' => $isFullSync ? self::timestampOrNull($entry['lastSeen'] ?? null) : $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+
+    private static function timestampOrNull(mixed $value): ?Carbon
+    {
+        return is_numeric($value) && $value > 0 ? Carbon::createFromTimestamp((int) $value) : null;
+    }
+}

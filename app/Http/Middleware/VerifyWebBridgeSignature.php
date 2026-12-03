@@ -9,7 +9,9 @@ use JsonException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Verifikasi kiriman plugin EvertaleWebStatistic:
+ * Verifikasi kiriman plugin Evertale. Parameter middleware memilih secret: "statistic" (EvertaleWebStatistic, bawaan)
+ * atau "store" (plugin pengiriman pesanan) — dipisah supaya bocornya secret statistik tidak bisa memalsukan laporan pengiriman.
+ *
  * X-Signature = HMAC-SHA256(secret, X-Timestamp + "." + rawBody), timestamp maksimal 5 menit dari sekarang,
  * dan signature yang sama tidak boleh dipakai dua kali (anti replay). Payload hasil decode disimpan di atribut request.
  */
@@ -21,9 +23,15 @@ class VerifyWebBridgeSignature
 
     public const MAX_DECOMPRESSED_BYTES = 2 * 1024 * 1024;
 
-    public function handle(Request $request, Closure $next): Response
+    /** Nama secret => key config. */
+    public const SECRETS = [
+        'statistic' => 'services.webbridge.secret',
+        'store' => 'services.webbridge.store_secret',
+    ];
+
+    public function handle(Request $request, Closure $next, string $secretName = 'statistic'): Response
     {
-        $secret = (string) config('services.webbridge.secret');
+        $secret = (string) config(self::SECRETS[$secretName] ?? self::SECRETS['statistic']);
         abort_if($secret === '', Response::HTTP_SERVICE_UNAVAILABLE, 'webbridge secret not configured');
 
         $timestamp = (string) $request->header('X-Timestamp');

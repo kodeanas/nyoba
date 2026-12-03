@@ -39,8 +39,17 @@
         @error('delivery_commands*')
             <p class="admin-error">{{ $message }}</p>
         @else
-            <p class="admin-hint">Dijalankan console server, satu per baris tanpa <code class="text-iron-300">/</code>. <code class="text-iron-300">{player}</code> diganti nickname pembeli.</p>
+            <p class="admin-hint">Dijalankan console server, satu per baris tanpa <code class="text-iron-300">/</code>. <code class="text-iron-300">{player}</code> diganti nickname pembeli, <code class="text-iron-300">{uuid}</code> dengan UUID-nya.</p>
         @enderror
+
+        <label class="mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+            <span>
+                <span class="block text-sm font-semibold text-white">Pemain harus online saat dikirim</span>
+                <span class="block text-xs text-iron-400">Nyalakan untuk command yang memberi item ke inventory. Rank dan saldo tidak perlu.</span>
+            </span>
+            <input type="checkbox" name="requires_online" value="1" class="peer sr-only" @checked(old('requires_online', $product->requires_online))>
+            <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+        </label>
     </fieldset>
 
     {{-- Custom: isian form untuk pemain --}}

@@ -29,6 +29,7 @@ class DatabaseSeeder extends Seeder
             PromoBannerSeeder::class,
             NewsPostSeeder::class,
             CoinPackageSeeder::class,
+            RuleSectionSeeder::class,
         ]);
     }
 }

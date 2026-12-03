@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ServerStatusController;
 use App\Http\Controllers\WebBridgeController;
+use App\Http\Controllers\WebBridgeDeliveryController;
 use App\Http\Middleware\VerifyWebBridgeSignature;
 use Illuminate\Support\Facades\Route;
 
@@ -9,12 +10,19 @@ use Illuminate\Support\Facades\Route;
 | Plugin EvertaleWebStatistic (server EvertaleMC) → website. Endpoint di config.yml plugin: https://<domain>/api/webbridge
 | POST wajib bertanda tangan HMAC (WEBBRIDGE_SECRET). /health dipanggil plugin tanpa tanda tangan dan tidak membuka isi data.
 */
-Route::prefix('webbridge')->name('webbridge.')->middleware('throttle:30,1')->group(function (): void {
+Route::prefix('webbridge')->name('webbridge.')->middleware('throttle:60,1')->group(function (): void {
     Route::get('/health', [WebBridgeController::class, 'health'])->name('health');
 
     Route::middleware(VerifyWebBridgeSignature::class)->group(function (): void {
         Route::post('/status', [WebBridgeController::class, 'status'])->name('status');
         Route::post('/economy', [WebBridgeController::class, 'economy'])->name('economy');
+        Route::post('/players', [WebBridgeController::class, 'players'])->name('players');
+    });
+
+    /* Plugin pengiriman pesanan (EvertaleStore): secret terpisah dari plugin statistik. */
+    Route::middleware(VerifyWebBridgeSignature::class.':store')->group(function (): void {
+        Route::post('/deliveries/pull', [WebBridgeDeliveryController::class, 'pull'])->name('deliveries.pull');
+        Route::post('/deliveries/ack', [WebBridgeDeliveryController::class, 'ack'])->name('deliveries.ack');
     });
 });
 

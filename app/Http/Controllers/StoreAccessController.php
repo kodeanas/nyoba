@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreAccessRequest;
+use App\Models\MinecraftPlayer;
 use App\Models\Player;
+use App\Services\MinecraftPlayerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -16,19 +18,21 @@ class StoreAccessController extends Controller
 
     /**
      * Simpan nickname + edisi pemain lalu buka store (atau halaman yang tadi mau dibuka).
-     * Dompet Coin dibuat otomatis untuk nickname baru.
-     *
-     * Sementara masih dummy: semua nickname yang valid langsung diberi akses (saldo awal 0, isi lewat top up).
-     * Nanti di sini memanggil API pengecekan server Minecraft; jika return 200,
-     * simpan juga key akses dan masa berlakunya dari response API.
+     * Nickname harus pernah join EvertaleMC (data dari plugin); dompet Coin dihubungkan ke UUID-nya.
+     * Sebelum sinkron pemain pertama diterima, semua nickname yang formatnya valid diterima.
      */
-    public function store(StoreAccessRequest $request): RedirectResponse
+    public function store(StoreAccessRequest $request, MinecraftPlayerDirectory $directory): RedirectResponse
     {
+        $edition = $request->validated('edition');
+        $minecraftPlayer = $directory->resolve($request->validated('nickname'), $edition);
+
         $request->session()->regenerate();
 
-        $player = $this->findOrCreatePlayer($request->validated('nickname'), $request->validated('edition'));
+        $player = $minecraftPlayer
+            ? self::walletFor($minecraftPlayer)
+            : self::findOrCreateByName(MinecraftPlayerDirectory::normalizeNickname($request->validated('nickname'), $edition), $edition);
 
-        $request->session()->put(self::SESSION_KEY, ['name' => $player->name, 'edition' => $player->edition]);
+        self::remember($request, $player);
 
         return redirect()->intended(route('evertalemc.store'));
     }
@@ -54,10 +58,75 @@ class StoreAccessController extends Controller
             return null;
         }
 
-        return (new self)->findOrCreatePlayer($session['name'], $session['edition'] ?? 'java');
+        if (filled($session['uuid'] ?? null)) {
+            $player = Player::query()->where('minecraft_uuid', $session['uuid'])->first();
+
+            if ($player !== null) {
+                return $player;
+            }
+        }
+
+        return self::findOrCreateByName($session['name'], $session['edition'] ?? 'java');
     }
 
-    private function findOrCreatePlayer(string $name, string $edition): Player
+    /**
+     * Dicek lagi saat membeli: bila pemblokiran aktif, dompet harus terhubung ke pemain yang masih tercatat di server.
+     * Session lama (sebelum pemblokiran aktif) diminta memasukkan nickname ulang.
+     */
+    public static function canPurchase(Player $player, MinecraftPlayerDirectory $directory): bool
+    {
+        if (! $directory->isEnforcing()) {
+            return true;
+        }
+
+        return $player->minecraft_uuid !== null
+            && MinecraftPlayer::query()->where('uuid', $player->minecraft_uuid)->whereNotNull('name_lower')->exists();
+    }
+
+    /**
+     * Dompet milik pemain server: cari lewat UUID, lalu dompet lama bernama sama (beda huruf besar/kecil), atau buat baru.
+     * Nama & edisi dompet diselaraskan dengan data server.
+     */
+    public static function walletFor(MinecraftPlayer $minecraftPlayer): Player
+    {
+        $edition = $minecraftPlayer->is_bedrock ? 'bedrock' : 'java';
+
+        $player = Player::query()->where('minecraft_uuid', $minecraftPlayer->uuid)->first()
+            ?? Player::query()->whereNull('minecraft_uuid')->whereRaw('lower(name) = ?', [mb_strtolower($minecraftPlayer->name)])->first();
+
+        if ($player === null) {
+            return Player::query()->create([
+                'name' => $minecraftPlayer->name,
+                'minecraft_uuid' => $minecraftPlayer->uuid,
+                'edition' => $edition,
+                'coin_balance' => 0,
+            ]);
+        }
+
+        $isNameTakenByAnotherWallet = $player->name !== $minecraftPlayer->name && Player::query()
+            ->whereKeyNot($player->id)
+            ->whereRaw('lower(name) = ?', [mb_strtolower($minecraftPlayer->name)])
+            ->exists();
+
+        $player->fill([
+            'minecraft_uuid' => $minecraftPlayer->uuid,
+            'edition' => $edition,
+            ...($isNameTakenByAnotherWallet ? [] : ['name' => $minecraftPlayer->name]),
+        ])->save();
+
+        return $player;
+    }
+
+    private static function remember(Request $request, Player $player): void
+    {
+        $request->session()->put(self::SESSION_KEY, [
+            'name' => $player->name,
+            'edition' => $player->edition,
+            'uuid' => $player->minecraft_uuid,
+        ]);
+    }
+
+    private static function findOrCreateByName(string $name, string $edition): Player
     {
         $player = Player::query()->firstOrCreate(
             ['name' => $name],

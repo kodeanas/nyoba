@@ -4,11 +4,16 @@
 --}}
 @php
     use App\CustomFieldType;
+    use App\DeliveryStatus;
     use App\FulfillmentMode;
 
-    $deliveryCommands = $order->fulfillment_mode === FulfillmentMode::Automatic
+    $delivery = $order->delivery;
+
+    /** Pesanan lama (sebelum pengiriman otomatis ada) tidak punya data pengiriman: tampilkan command dari produk. */
+    $deliveryCommands = $delivery?->commands ?? ($order->fulfillment_mode === FulfillmentMode::Automatic
         ? array_map(fn (string $command): string => str_replace('{player}', $order->player->name, $command), $order->product?->delivery_commands ?? [])
-        : [];
+        : []);
+    $hasOpenDelivery = $delivery !== null && in_array($delivery->status, [DeliveryStatus::Waiting, DeliveryStatus::Sent, DeliveryStatus::Failed], true);
 @endphp
 
 <x-layouts.admin :title="'Pesanan '.$order->code" active="orders" :description="$order->product_name.' · '.$order->category_name">
@@ -37,6 +42,9 @@
                             <span class="font-semibold">{{ $order->player->name }}</span>
                             <span class="text-iron-400">· {{ $order->player->editionLabel() }}</span>
                         </dd>
+                        @if ($order->player->minecraft_uuid)
+                            <dd class="mt-1 font-mono text-xs text-iron-500">{{ $order->player->minecraft_uuid }}</dd>
+                        @endif
                     </div>
                     <div>
                         <dt class="text-xs font-bold uppercase tracking-wider text-iron-500">Produk</dt>
@@ -90,9 +98,45 @@
 
             @if ($deliveryCommands !== [])
                 <section class="card p-5 sm:p-6">
-                    <h2 class="font-display text-xl text-white">Command pengiriman</h2>
-                    <p class="mt-1 text-sm text-iron-400">Nanti dijalankan otomatis oleh server. Sementara bisa dijalankan manual di console.</p>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <h2 class="font-display text-xl text-white">Pengiriman otomatis</h2>
+                        @if ($delivery)
+                            <span class="rounded-full px-3 py-1 text-xs font-bold {{ $delivery->status->badgeClasses() }}">{{ $delivery->status->label() }}</span>
+                        @endif
+                    </div>
+
+                    @if ($delivery === null)
+                        <p class="mt-1 text-sm text-iron-400">Pesanan ini dibuat sebelum pengiriman otomatis aktif. Jalankan command di bawah lewat console lalu tandai selesai.</p>
+                    @else
+                        <dl class="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                            <div class="flex justify-between gap-3"><dt class="text-iron-400">Percobaan</dt><dd class="text-iron-200">{{ $delivery->attempts }}×</dd></div>
+                            <div class="flex justify-between gap-3"><dt class="text-iron-400">Diambil server</dt><dd class="text-iron-200">{{ $delivery->last_sent_at?->diffForHumans() ?? 'Belum' }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt class="text-iron-400">Butuh pemain online</dt><dd class="text-iron-200">{{ $delivery->requires_online ? 'Ya' : 'Tidak' }}</dd></div>
+                            @if ($delivery->delivered_at)
+                                <div class="flex justify-between gap-3"><dt class="text-iron-400">Berhasil</dt><dd class="text-iron-200">{{ $delivery->delivered_at->format('d M Y, H:i') }}</dd></div>
+                            @endif
+                        </dl>
+                        @if ($delivery->output)
+                            <p @class([
+                                'mt-3 rounded-lg px-3 py-2 font-mono text-xs',
+                                'bg-red-500/10 text-red-300' => $delivery->status === DeliveryStatus::Failed,
+                                'bg-white/5 text-iron-300' => $delivery->status !== DeliveryStatus::Failed,
+                            ])>{{ $delivery->output }}</p>
+                        @endif
+                    @endif
+
                     <pre class="mt-4 overflow-x-auto rounded-lg bg-ink-950 p-4 font-mono text-sm text-emerald-300">{{ implode("\n", $deliveryCommands) }}</pre>
+
+                    @if ($delivery?->status === DeliveryStatus::Failed && $order->isPending())
+                        <form method="POST" action="{{ route('admin.orders.resend-delivery', $order) }}" class="mt-4"
+                            data-confirm-label="Kirim ulang" data-confirm-tone="primary"
+                            data-confirm="Masukkan pesanan {{ $order->code }} ke antrean lagi? Pastikan penyebab gagalnya sudah diperbaiki.">
+                            @csrf
+                            <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-sm font-semibold text-iron-100 transition hover:bg-white/10">
+                                <x-icon name="arrow-right" /> Kirim ulang
+                            </button>
+                        </form>
+                    @endif
                 </section>
             @endif
         </div>
@@ -104,7 +148,12 @@
                     data-confirm="Tandai pesanan {{ $order->code }} selesai? Kode akan dianggap terpakai.">
                     @csrf
                     <h2 class="font-display text-lg text-white">Sudah diproses?</h2>
-                    <p class="mt-1 text-sm text-iron-400">Tandai selesai setelah item dikirim ke pemain. Kode {{ $order->code }} jadi terpakai.</p>
+                    <p class="mt-1 text-sm text-iron-400">
+                        Tandai selesai setelah item dikirim ke pemain. Kode {{ $order->code }} jadi terpakai.
+                        @if ($hasOpenDelivery)
+                            Pengiriman otomatis ikut dibatalkan, jadi pastikan command sudah dijalankan manual.
+                        @endif
+                    </p>
                     <button type="submit" class="btn-block mt-4 w-full bg-emerald-500 text-sm text-ink-950">
                         <x-icon name="check" /> Tandai selesai
                     </button>

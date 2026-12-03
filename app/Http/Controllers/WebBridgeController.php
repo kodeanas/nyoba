@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\VerifyWebBridgeSignature;
+use App\Models\MinecraftPlayer;
 use App\Models\WebBridgeSnapshot;
+use App\Services\MinecraftPlayerDirectory;
 use App\Services\ServerStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +20,11 @@ class WebBridgeController extends Controller
 {
     public const SUPPORTED_VERSION = 1;
 
+    public const MAX_PLAYERS_PER_BATCH = 1000;
+
+    /**
+     * Status server. Pemain yang sedang online sekaligus dicatat sebagai "pernah join" (tanpa request tambahan per login).
+     */
     public function status(Request $request): JsonResponse
     {
         /** Hanya bentuk inti yang divalidasi; field opsional (performa, rank, skin, dst.) dibaca defensif di ServerStatus
@@ -47,6 +54,41 @@ class WebBridgeController extends Controller
     }
 
     /**
+     * Sinkron penuh pemain yang pernah join, dikirim per batch (maks 1000). Batch terakhir menandai sinkron selesai;
+     * sejak sinkron pertama selesai, nickname store wajib ada di data ini.
+     */
+    public function players(Request $request, MinecraftPlayerDirectory $directory): JsonResponse
+    {
+        $type = 'players';
+        $payload = $this->payload($request);
+
+        if (($rejection = $this->rejectInvalidEnvelope($type, $payload)) !== null) {
+            return $rejection;
+        }
+
+        $validator = Validator::make($payload, [
+            'mode' => ['required', 'in:full'],
+            'batch' => ['required', 'array'],
+            'batch.index' => ['required', 'integer', 'min:1'],
+            'batch.total' => ['required', 'integer', 'min:1', 'gte:batch.index'],
+            'players' => ['present', 'array', 'max:'.self::MAX_PLAYERS_PER_BATCH],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->reject($type, $validator->errors()->first());
+        }
+
+        $received = MinecraftPlayer::upsertFromPlugin($payload['players'], isFullSync: true);
+        $isSyncComplete = (int) $payload['batch']['index'] === (int) $payload['batch']['total'];
+
+        if ($isSyncComplete) {
+            $directory->markFullSyncComplete();
+        }
+
+        return response()->json(['ok' => true, 'received' => $received, 'syncComplete' => $isSyncComplete]);
+    }
+
+    /**
      * Dipanggil plugin lewat `/webbridge status` tanpa tanda tangan, jadi hanya waktu terima yang dibuka.
      */
     public function health(ServerStatus $serverStatus): JsonResponse
@@ -59,15 +101,10 @@ class WebBridgeController extends Controller
      */
     private function record(Request $request, string $type, array $rules): JsonResponse
     {
-        /** @var array<string, mixed> $payload */
-        $payload = $request->attributes->get(VerifyWebBridgeSignature::PAYLOAD_ATTRIBUTE, []);
+        $payload = $this->payload($request);
 
-        if (($payload['version'] ?? null) !== self::SUPPORTED_VERSION) {
-            return $this->reject($type, 'unsupported version');
-        }
-
-        if (($payload['type'] ?? null) !== $type || ! is_numeric($payload['timestamp'] ?? null)) {
-            return $this->reject($type, 'invalid type or timestamp');
+        if (($rejection = $this->rejectInvalidEnvelope($type, $payload)) !== null) {
+            return $rejection;
         }
 
         $validator = Validator::make($payload, $rules);
@@ -78,7 +115,37 @@ class WebBridgeController extends Controller
 
         $isStored = WebBridgeSnapshot::record($type, $payload, (int) $payload['timestamp']);
 
+        if ($isStored && $type === WebBridgeSnapshot::TYPE_STATUS) {
+            MinecraftPlayer::upsertFromPlugin($payload['players'], isFullSync: false);
+        }
+
         return response()->json(['ok' => true, 'stored' => $isStored]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(Request $request): array
+    {
+        return $request->attributes->get(VerifyWebBridgeSignature::PAYLOAD_ATTRIBUTE, []);
+    }
+
+    /**
+     * Versi, tipe, dan timestamp wajib benar untuk semua kiriman.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function rejectInvalidEnvelope(string $type, array $payload): ?JsonResponse
+    {
+        if (($payload['version'] ?? null) !== self::SUPPORTED_VERSION) {
+            return $this->reject($type, 'unsupported version');
+        }
+
+        if (($payload['type'] ?? null) !== $type || ! is_numeric($payload['timestamp'] ?? null)) {
+            return $this->reject($type, 'invalid type or timestamp');
+        }
+
+        return null;
     }
 
     /**

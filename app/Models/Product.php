@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'product_category_id', 'name', 'slug', 'price_coins', 'discount_type', 'discount_value', 'badge', 'duration_days', 'fulfillment_mode',
-    'short_description', 'benefits', 'delivery_commands', 'custom_fields', 'type_attributes', 'sort_order', 'is_active',
+    'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'sort_order', 'is_active',
 ])]
 class Product extends Model
 {
@@ -51,6 +51,7 @@ class Product extends Model
             'duration_days' => 'integer',
             'benefits' => 'array',
             'delivery_commands' => 'array',
+            'requires_online' => 'boolean',
             'fulfillment_mode' => FulfillmentMode::class,
             'custom_fields' => 'array',
             'type_attributes' => 'array',

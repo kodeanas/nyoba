@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
  */
 #[Fillable([
     'slug', 'name', 'logo_path', 'accent_color', 'address', 'bedrock_port', 'versions', 'modes',
-    'tagline', 'subtitle', 'description', 'is_coming_soon', 'sort_order',
+    'tagline', 'subtitle', 'description', 'is_coming_soon', 'sort_order', 'rules_intro', 'rules_updated_at',
 ])]
 class Server extends Model
 {
@@ -31,6 +31,7 @@ class Server extends Model
             'is_coming_soon' => 'boolean',
             'bedrock_port' => 'integer',
             'sort_order' => 'integer',
+            'rules_updated_at' => 'datetime',
         ];
     }
 
@@ -99,6 +100,14 @@ class Server extends Model
     public function voteSites(): HasMany
     {
         return $this->hasMany(VoteSite::class);
+    }
+
+    /**
+     * @return HasMany<RuleSection, $this>
+     */
+    public function ruleSections(): HasMany
+    {
+        return $this->hasMany(RuleSection::class);
     }
 
     /**

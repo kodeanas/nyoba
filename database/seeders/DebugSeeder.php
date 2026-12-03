@@ -8,6 +8,7 @@ use App\DiscountType;
 use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
 use App\Models\Like;
+use App\Models\MinecraftPlayer;
 use App\Models\NewsComment;
 use App\Models\NewsCommentReport;
 use App\Models\NewsPost;
@@ -105,6 +106,7 @@ class DebugSeeder extends Seeder
             PromoBannerSeeder::class,
             NewsPostSeeder::class,
             CoinPackageSeeder::class,
+            RuleSectionSeeder::class,
         ]);
     }
 
@@ -412,6 +414,10 @@ class DebugSeeder extends Seeder
             'voteparty' => ['current' => 37, 'required' => 50],
             'players' => $onlinePlayers,
         ], $now);
+
+        /** Sama seperti kiriman status asli: pemain online tercatat "pernah join". Sinkron penuh sengaja tidak ditandai,
+         *  jadi pengecekan nickname store tetap belum aktif di data debug. */
+        MinecraftPlayer::upsertFromPlugin($onlinePlayers, isFullSync: false);
 
         $topBalances = [
             ['NalaBlu', 12_480_000, 'noctis'], ['RizkyPvP', 9_215_500, 'crescent'], ['DewiBuilds', 7_902_000, 'selene'],

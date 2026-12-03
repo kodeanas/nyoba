@@ -13,7 +13,7 @@ use LogicException;
 /**
  * Pemain store sekaligus dompet Coin (1 nickname = 1 dompet untuk semua server).
  */
-#[Fillable(['name', 'edition', 'coin_balance'])]
+#[Fillable(['name', 'minecraft_uuid', 'edition', 'coin_balance'])]
 class Player extends Model
 {
     /** @use HasFactory<PlayerFactory> */

@@ -27,47 +27,91 @@
         <div class="page-backdrop relative isolate">
             <div class="pixel-grid pointer-events-none absolute inset-0 -z-10"></div>
 
-            {{-- Navbar: menu inline di desktop (lg+), tombol hamburger + panel di HP/tablet. Menu aktif dari prop $active. --}}
+            {{-- Navbar: 4 menu utama + dropdown Info + indikator online (ke halaman Status). Menu aktif dari prop $active. --}}
             @php
                 $navItems = [
                     ['key' => 'beranda', 'icon' => 'home', 'label' => 'Beranda', 'url' => route('evertalemc.home')],
                     ['key' => 'store', 'icon' => 'basket', 'label' => 'Store', 'url' => route('evertalemc.store')],
                     ['key' => 'berita', 'icon' => 'newspaper', 'label' => 'Berita', 'url' => route('evertalemc.news.index')],
                     ['key' => 'vote', 'icon' => 'vote', 'label' => 'Vote', 'url' => route('evertalemc.vote')],
-                    ['key' => 'status', 'icon' => 'users', 'label' => 'Status', 'url' => route('evertalemc.status')],
-                    ['key' => 'rules', 'icon' => 'gavel', 'label' => 'Rules', 'url' => route('evertalemc.rules')],
-                    ['key' => 'panduan', 'icon' => 'book', 'label' => 'Panduan', 'url' => '#'],
-                    ['key' => 'maps', 'icon' => 'map', 'label' => 'Maps', 'url' => '#'],
-                    ['key' => 'gallery', 'icon' => 'image', 'label' => 'Gallery', 'url' => '#'],
                 ];
+
+                /** url null = halaman belum dibuat, tampil sebagai "Segera". */
+                $infoItems = [
+                    ['key' => 'rules', 'icon' => 'gavel', 'label' => 'Rules', 'url' => route('evertalemc.rules')],
+                    ['key' => 'panduan', 'icon' => 'book', 'label' => 'Panduan', 'url' => null],
+                    ['key' => 'maps', 'icon' => 'map', 'label' => 'Maps', 'url' => null],
+                    ['key' => 'gallery', 'icon' => 'image', 'label' => 'Gallery', 'url' => null],
+                ];
+                $isInfoActive = in_array($active, array_column($infoItems, 'key'), true);
+
+                $navStatus = app(\App\Services\ServerStatus::class);
+                $navIsOnline = $navStatus->isOnline();
+                $navOnlineLabel = $navIsOnline ? number_format($navStatus->onlineCount(), 0, ',', '.').' online' : 'Offline';
             @endphp
             <header class="relative z-30" data-nav>
                 <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4">
-                    <a href="{{ route('landing') }}" class="shrink-0" title="Pilih server">
-                        <img src="{{ $networkIconUrl }}" alt="Evertale Network" class="h-9 w-auto">
-                    </a>
+                    {{-- Kiri & kanan sama-sama flex-1 supaya menu desktop tepat di tengah layar. --}}
+                    <div class="lg:flex-1">
+                        <a href="{{ route('landing') }}" class="inline-block" title="Pilih server">
+                            <img src="{{ $networkIconUrl }}" alt="Evertale Network" class="h-9 w-auto">
+                        </a>
+                    </div>
 
                     {{-- Desktop --}}
-                    <nav class="hidden min-w-0 flex-1 items-center justify-center gap-1 text-sm font-semibold text-iron-300 lg:flex" aria-label="Menu utama">
+                    <nav class="hidden shrink-0 items-center gap-1 text-sm font-semibold text-iron-300 lg:flex" aria-label="Menu utama">
                         @foreach ($navItems as $item)
                             <a href="{{ $item['url'] }}" @class([
-                                'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 transition hover:bg-white/5 hover:text-white xl:px-3',
+                                'shrink-0 rounded-lg px-3.5 py-2 transition hover:bg-white/5 hover:text-white',
                                 'bg-white/5 text-gold-300' => $item['key'] === $active,
                             ]) @if ($item['key'] === $active) aria-current="page" @endif>
-                                <x-icon :name="$item['icon']" class="hidden xl:block" />
                                 {{ $item['label'] }}
                             </a>
                         @endforeach
-                        <a href="#" class="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 transition hover:bg-white/5 hover:text-white xl:px-3">
-                            <x-icon name="grid" class="hidden xl:block" />
-                            Lainnya
-                            <x-icon name="chevron-down" class="size-3.5" />
-                        </a>
+
+                        <div class="group relative">
+                            <button type="button" aria-haspopup="true" @class([
+                                'flex items-center gap-1 rounded-lg px-3.5 py-2 transition hover:bg-white/5 hover:text-white',
+                                'bg-white/5 text-gold-300' => $isInfoActive,
+                            ])>
+                                Info
+                                <x-icon name="chevron-down" class="size-3.5 transition group-focus-within:rotate-180 group-hover:rotate-180" />
+                            </button>
+                            <div class="invisible absolute top-full left-1/2 z-40 w-48 -translate-x-1/2 pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                                <div class="rounded-xl border border-white/10 bg-ink-900/95 p-1.5 shadow-[0_20px_40px_rgb(0_0_0/0.5)] backdrop-blur">
+                                    @foreach ($infoItems as $item)
+                                        @if ($item['url'])
+                                            <a href="{{ $item['url'] }}" @class([
+                                                'block rounded-lg px-3 py-2 transition hover:bg-white/5 hover:text-white',
+                                                'text-gold-300' => $item['key'] === $active,
+                                            ]) @if ($item['key'] === $active) aria-current="page" @endif>{{ $item['label'] }}</a>
+                                        @else
+                                            <span class="flex items-center justify-between rounded-lg px-3 py-2 text-iron-500">
+                                                {{ $item['label'] }}
+                                                <span class="text-[11px] font-medium">Segera</span>
+                                            </span>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
                     </nav>
 
-                    <div class="ml-auto hidden shrink-0 rounded-lg border border-white/10 bg-ink-900/80 p-1 text-xs font-bold lg:ml-0 lg:flex">
+                    <div class="hidden flex-1 items-center justify-end gap-4 lg:flex">
+                    <a href="{{ route('evertalemc.status') }}" title="Status server" @class([
+                        'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition hover:bg-white/5',
+                        'bg-white/5' => $active === 'status',
+                        'text-iron-200' => $navIsOnline,
+                        'text-iron-400' => ! $navIsOnline,
+                    ]) @if ($active === 'status') aria-current="page" @endif>
+                        <span @class(['size-2 rounded-full', 'bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400/70' => $navIsOnline, 'bg-iron-500' => ! $navIsOnline])></span>
+                        {{ $navOnlineLabel }}
+                    </a>
+
+                    <div class="flex shrink-0 rounded-lg border border-white/10 bg-ink-900/80 p-1 text-xs font-bold">
                         <span class="rounded-md bg-gold-400 px-2.5 py-1 text-ink-950">ID</span>
                         <span class="px-2.5 py-1 text-iron-400">EN</span>
+                    </div>
                     </div>
 
                     {{-- Tombol hamburger (HP/tablet) --}}
@@ -91,14 +135,34 @@
                                     {{ $item['label'] }}
                                 </a>
                             @endforeach
-                            <a href="#" class="flex items-center gap-2 rounded-lg px-3 py-3 transition hover:bg-white/5 hover:text-white">
-                                <x-icon name="grid" class="size-5" />
-                                Lainnya
-                            </a>
+                        </div>
+
+                        <p class="mt-3 border-t border-white/8 px-3 pt-3 text-xs font-semibold text-iron-400">Info</p>
+                        <div class="mt-1 grid grid-cols-2 gap-1 text-sm font-semibold text-iron-200 sm:grid-cols-4">
+                            @foreach ($infoItems as $item)
+                                @if ($item['url'])
+                                    <a href="{{ $item['url'] }}" @class([
+                                        'flex items-center gap-2 rounded-lg px-3 py-3 transition hover:bg-white/5 hover:text-white',
+                                        'bg-white/5 text-gold-300' => $item['key'] === $active,
+                                    ]) @if ($item['key'] === $active) aria-current="page" @endif>
+                                        <x-icon :name="$item['icon']" class="size-5" />
+                                        {{ $item['label'] }}
+                                    </a>
+                                @else
+                                    <span class="flex items-center gap-2 rounded-lg px-3 py-3 text-iron-500">
+                                        <x-icon :name="$item['icon']" class="size-5" />
+                                        {{ $item['label'] }}
+                                        <span class="ml-auto text-[11px] font-medium">Segera</span>
+                                    </span>
+                                @endif
+                            @endforeach
                         </div>
 
                         <div class="mt-3 flex items-center justify-between border-t border-white/8 px-3 pt-3">
-                            <span class="text-xs font-semibold text-iron-400">Bahasa</span>
+                            <a href="{{ route('evertalemc.status') }}" class="flex items-center gap-2 text-sm font-semibold text-iron-200 hover:text-white">
+                                <span @class(['size-2 rounded-full', 'bg-emerald-400' => $navIsOnline, 'bg-iron-500' => ! $navIsOnline])></span>
+                                {{ $navIsOnline ? $navOnlineLabel : 'Server offline' }}
+                            </a>
                             <div class="flex rounded-lg border border-white/10 bg-ink-950/60 p-1 text-xs font-bold">
                                 <span class="rounded-md bg-gold-400 px-2.5 py-1 text-ink-950">ID</span>
                                 <span class="px-2.5 py-1 text-iron-400">EN</span>

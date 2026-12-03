@@ -59,6 +59,22 @@
             @endif
         </section>
 
+        @if ($order->delivery && $order->isPending())
+            <section @class([
+                'mt-4 rounded-xl border p-4 text-sm',
+                'border-red-500/30 bg-red-500/10 text-red-200' => $order->delivery->status === \App\DeliveryStatus::Failed,
+                'border-gold-400/30 bg-gold-400/10 text-gold-100' => $order->delivery->status !== \App\DeliveryStatus::Failed,
+            ])>
+                <p class="font-bold">{{ $order->delivery->status->label() }}</p>
+                <p class="mt-1">
+                    {{ $order->delivery->status->playerMessage() }}
+                    @if ($order->delivery->requires_online && $order->delivery->status === \App\DeliveryStatus::Waiting)
+                        Item ini hanya bisa masuk saat kamu sedang online di server.
+                    @endif
+                </p>
+            </section>
+        @endif
+
         @if ($order->status === OrderStatus::Rejected)
             <section class="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
                 <p class="font-bold text-red-300">Pesanan ditolak — {{ $order->price_coins }} Coin sudah dikembalikan ke saldo kamu.</p>

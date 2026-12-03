@@ -105,6 +105,63 @@
             @endif
         </section>
 
+        <section class="card p-5 sm:p-6" aria-labelledby="sinkron-pemain">
+            <h2 id="sinkron-pemain" class="font-display text-xl text-white">Cek nickname store</h2>
+            <p class="mt-1 text-sm text-iron-400">Nickname di store harus pernah join EvertaleMC. Data dikirim plugin saat server start dan dari setiap kiriman status.</p>
+            <dl class="mt-4 space-y-2 text-sm">
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Status</dt>
+                    <dd>
+                        @if ($playerSync['isEnforcing'])
+                            <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-400">Aktif</span>
+                        @else
+                            <span class="rounded-full bg-gold-500/15 px-2.5 py-0.5 text-xs font-bold text-gold-300">Menunggu sinkron pertama</span>
+                        @endif
+                    </dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Pemain tercatat</dt>
+                    <dd class="text-iron-200">{{ number_format($playerSync['knownCount'], 0, ',', '.') }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Sinkron penuh terakhir</dt>
+                    <dd class="text-iron-200">{{ $playerSync['lastFullSyncAt']?->format('d M Y H:i') ?? 'Belum pernah' }}</dd>
+                </div>
+            </dl>
+            @unless ($playerSync['isEnforcing'])
+                <p class="mt-4 text-xs text-iron-500">Sampai sinkron pertama diterima, semua nickname yang formatnya benar tetap bisa belanja.</p>
+            @endunless
+        </section>
+
+        <section class="card p-5 sm:p-6" aria-labelledby="antrean-pengiriman">
+            <h2 id="antrean-pengiriman" class="font-display text-xl text-white">Pengiriman otomatis</h2>
+            <p class="mt-1 text-sm text-iron-400">Pesanan produk otomatis diambil plugin tiap ±20 detik. Saat server mati, pesanan menunggu di sini.</p>
+            <dl class="mt-4 space-y-2 text-sm">
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Menunggu dikirim</dt>
+                    <dd class="text-iron-200">{{ $deliveryQueue['waitingCount'] }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Gagal</dt>
+                    <dd @class(['font-semibold text-red-300' => $deliveryQueue['failedCount'] > 0, 'text-iron-200' => $deliveryQueue['failedCount'] === 0])>{{ $deliveryQueue['failedCount'] }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Tarikan plugin terakhir</dt>
+                    <dd class="text-iron-200" @if ($deliveryQueue['lastPullAt']) title="{{ $deliveryQueue['lastPullAt']->format('d M Y H:i:s') }}" @endif>{{ $deliveryQueue['lastPullAt']?->diffForHumans() ?? 'Belum pernah' }}</dd>
+                </div>
+            </dl>
+            @if ($deliveryQueue['stuckCount'] > 0)
+                <p class="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                    {{ $deliveryQueue['stuckCount'] }} pesanan menunggu lebih dari 1 jam padahal server online. Cek apakah fitur pengiriman di plugin sudah aktif.
+                </p>
+            @endif
+            @if ($deliveryQueue['failedCount'] > 0)
+                <a href="{{ route('admin.orders.index') }}" class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-300 hover:text-gold-200">
+                    Lihat pesanan <x-icon name="arrow-right" />
+                </a>
+            @endif
+        </section>
+
         <section class="card p-5 sm:p-6" aria-labelledby="pengaturan-plugin">
             <h2 id="pengaturan-plugin" class="font-display text-xl text-white">Pengaturan plugin</h2>
             <p class="mt-1 text-sm text-iron-400">Isi di <code class="font-mono text-iron-200">config.yml</code> EvertaleWebStatistic, lalu jalankan <code class="font-mono text-iron-200">/webbridge reload</code>.</p>
@@ -122,6 +179,13 @@
                 <p class="text-sm text-iron-200">Sudah diisi di server (<code class="font-mono">WEBBRIDGE_SECRET</code>). Isi plugin dengan nilai yang sama persis.</p>
             @else
                 <p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300"><code class="font-mono">WEBBRIDGE_SECRET</code> belum diisi di environment, jadi semua kiriman plugin ditolak.</p>
+            @endif
+
+            <p class="admin-label mt-5">secret plugin pengiriman (EvertaleStore)</p>
+            @if ($isStoreSecretConfigured)
+                <p class="text-sm text-iron-200">Sudah diisi (<code class="font-mono">WEBBRIDGE_STORE_SECRET</code>). Harus berbeda dari secret statistik.</p>
+            @else
+                <p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300"><code class="font-mono">WEBBRIDGE_STORE_SECRET</code> belum diisi, jadi plugin pengiriman tidak bisa mengambil pesanan.</p>
             @endif
         </section>
     </div>

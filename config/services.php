@@ -41,11 +41,12 @@ return [
     ],
 
     /*
-    | EvertaleWebStatistic (plugin di server EvertaleMC) mengirim status & ekonomi server ke /api/webbridge/*.
-    | Secret harus sama persis dengan `secret` di config.yml plugin.
+    | Plugin server EvertaleMC → /api/webbridge/*. Masing-masing harus sama persis dengan `secret` di config.yml plugin-nya.
+    | secret: EvertaleWebStatistic (status, ekonomi, sinkron pemain). store_secret: plugin pengiriman pesanan (/deliveries/*).
     */
     'webbridge' => [
         'secret' => env('WEBBRIDGE_SECRET'),
+        'store_secret' => env('WEBBRIDGE_STORE_SECRET'),
     ],
 
     'slack' => [

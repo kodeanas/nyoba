@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductCategoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\PromoBannerController;
+use App\Http\Controllers\Admin\RuleSectionController;
 use App\Http\Controllers\Admin\ServerStatusController as AdminServerStatusController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TopUpController as AdminTopUpController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\NewsCommentController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PlayerHeadController;
+use App\Http\Controllers\RulesController;
 use App\Http\Controllers\ServerStatusController;
 use App\Http\Controllers\StoreAccessController;
 use App\Http\Controllers\StoreController;
@@ -31,13 +33,13 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'landing')->name('landing');
 Route::get('/evertalemc', HomeController::class)->name('evertalemc.home');
 Route::get('/evertalemc/store', [StoreController::class, 'index'])->name('evertalemc.store');
-Route::post('/evertalemc/store/masuk', [StoreAccessController::class, 'store'])->name('evertalemc.store.access');
+Route::post('/evertalemc/store/masuk', [StoreAccessController::class, 'store'])->middleware('throttle:10,1')->name('evertalemc.store.access');
 Route::delete('/evertalemc/store/keluar', [StoreAccessController::class, 'destroy'])->name('evertalemc.store.leave');
 Route::get('/evertalemc/store/{categorySlug}', [StoreController::class, 'show'])->name('evertalemc.store.category');
 Route::get('/evertalemc/store/{categorySlug}/{productSlug}', [StoreController::class, 'product'])->name('evertalemc.store.product');
 Route::post('/evertalemc/store/{categorySlug}/{productSlug}/beli', [OrderController::class, 'store'])->name('evertalemc.store.purchase');
 Route::get('/evertalemc/vote', VoteController::class)->name('evertalemc.vote');
-Route::view('/evertalemc/rules', 'rules')->name('evertalemc.rules');
+Route::get('/evertalemc/rules', RulesController::class)->name('evertalemc.rules');
 Route::get('/evertalemc/status', [ServerStatusController::class, 'show'])->name('evertalemc.status');
 
 /** Kepala pemain dari tekstur skin (dipotong & di-cache sekali, lalu dilayani sebagai file statis). */
@@ -103,6 +105,7 @@ Route::prefix('dapur-belakang')->name('admin.')->middleware(['auth', ResolveAdmi
     Route::get('/pesanan/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::post('/pesanan/{order}/selesai', [AdminOrderController::class, 'complete'])->name('orders.complete');
     Route::post('/pesanan/{order}/tolak', [AdminOrderController::class, 'reject'])->name('orders.reject');
+    Route::post('/pesanan/{order}/kirim-ulang', [AdminOrderController::class, 'resendDelivery'])->name('orders.resend-delivery');
 
     Route::view('/', 'admin.placeholder', [
         'active' => 'dashboard',
@@ -135,6 +138,12 @@ Route::prefix('dapur-belakang')->name('admin.')->middleware(['auth', ResolveAdmi
         ->except('show')
         ->parameters(['vote-website' => 'voteSite'])
         ->names('vote-sites');
+
+    Route::put('/rules/pengantar', [RuleSectionController::class, 'updateIntro'])->name('rules.intro');
+    Route::resource('rules', RuleSectionController::class)
+        ->except('show')
+        ->parameters(['rules' => 'ruleSection'])
+        ->names('rules');
 
     Route::get('/pengaturan', [SettingController::class, 'edit'])->name('settings');
     Route::put('/pengaturan', [SettingController::class, 'update'])->name('settings.update');

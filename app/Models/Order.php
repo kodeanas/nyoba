@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\CoinTransactionType;
+use App\DeliveryStatus;
 use App\FulfillmentMode;
 use App\OrderStatus;
 use Database\Factories\OrderFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -81,6 +83,8 @@ class Order extends Model
             $wallet->applyCoinChange(-$price, CoinTransactionType::Purchase, "Beli {$product->name} ({$order->code})", $order);
             $player->setAttribute('coin_balance', $wallet->coin_balance);
 
+            OrderDelivery::createFor($order, $wallet, $product);
+
             return $order;
         });
     }
@@ -92,7 +96,10 @@ class Order extends Model
     {
         $this->ensurePending();
 
-        $this->update(['status' => OrderStatus::Completed, 'admin_note' => $note, 'processed_at' => now()]);
+        DB::transaction(function () use ($note): void {
+            $this->update(['status' => OrderStatus::Completed, 'admin_note' => $note, 'processed_at' => now()]);
+            $this->delivery()->open()->update(['status' => DeliveryStatus::Cancelled]);
+        });
     }
 
     /**
@@ -107,6 +114,7 @@ class Order extends Model
             Player::lockWallet($order->player_id)
                 ->applyCoinChange($order->price_coins, CoinTransactionType::OrderRefund, "Refund pesanan {$order->code} (ditolak)", $order);
             $order->update(['status' => OrderStatus::Rejected, 'admin_note' => $reason, 'processed_at' => now()]);
+            $order->delivery()->open()->update(['status' => DeliveryStatus::Cancelled]);
 
             $this->setRawAttributes($order->getAttributes(), true);
         });
@@ -149,6 +157,16 @@ class Order extends Model
     public function player(): BelongsTo
     {
         return $this->belongsTo(Player::class);
+    }
+
+    /**
+     * Pengiriman otomatis ke server (hanya produk otomatis).
+     *
+     * @return HasOne<OrderDelivery, $this>
+     */
+    public function delivery(): HasOne
+    {
+        return $this->hasOne(OrderDelivery::class);
     }
 
     /**

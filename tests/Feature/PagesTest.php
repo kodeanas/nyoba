@@ -9,6 +9,7 @@ use App\Models\ProductCategory;
 use App\Models\PromoBanner;
 use App\Models\Server;
 use Database\Seeders\PromoBannerSeeder;
+use Database\Seeders\RuleSectionSeeder;
 use Database\Seeders\ServerSeeder;
 use Database\Seeders\StoreCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +39,8 @@ class PagesTest extends TestCase
 
     public function test_rules_page_renders_with_its_menu_marked_active(): void
     {
+        $this->seed(RuleSectionSeeder::class);
+
         $this->get(route('evertalemc.rules'))
             ->assertOk()
             ->assertSeeInOrder(['Umum', 'Chat', 'Gameplay & PvP', 'Sanksi berulang', 'Mod yang boleh &amp; tidak', 'Lapor &amp; banding'], false)

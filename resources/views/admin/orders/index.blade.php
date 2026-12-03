@@ -63,7 +63,11 @@
                         <tr class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-4 transition hover:bg-white/3 md:table-row md:p-0">
                             <td class="md:px-5 md:py-4">
                                 <p class="font-mono font-bold text-gold-300">{{ $order->code }}</p>
-                                <p class="text-xs text-iron-500">{{ $order->fulfillment_mode->label() }}</p>
+                                @if ($order->delivery && $order->isPending())
+                                    <p class="text-xs font-semibold {{ $order->delivery->status === \App\DeliveryStatus::Failed ? 'text-red-300' : 'text-gold-300' }}">{{ $order->delivery->status->label() }}</p>
+                                @else
+                                    <p class="text-xs text-iron-500">{{ $order->fulfillment_mode->label() }}</p>
+                                @endif
                             </td>
                             <td class="row-start-2 md:px-5 md:py-4">
                                 <div class="flex items-center gap-2">

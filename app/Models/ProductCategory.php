@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\ProductDisplayType;
 use App\ProductOption;
+use App\UpgradeOwnedPrice;
 use Database\Factories\ProductCategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Kategori store milik satu server. display_type menentukan bentuk kartu produk di store.
  */
-#[Fillable(['server_id', 'name', 'slug', 'icon', 'display_type', 'description', 'duration_options', 'sort_order', 'is_active'])]
+#[Fillable(['server_id', 'name', 'slug', 'icon', 'display_type', 'description', 'duration_options', 'upgrade_enabled', 'upgrade_owned_price', 'sort_order', 'is_active'])]
 class ProductCategory extends Model
 {
     /** @use HasFactory<ProductCategoryFactory> */
@@ -46,6 +47,8 @@ class ProductCategory extends Model
         return [
             'display_type' => ProductDisplayType::class,
             'duration_options' => 'array',
+            'upgrade_enabled' => 'boolean',
+            'upgrade_owned_price' => UpgradeOwnedPrice::class,
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
@@ -77,6 +80,14 @@ class ProductCategory extends Model
         sort($days);
 
         return $hasPermanent ? [...$days, null] : $days;
+    }
+
+    /**
+     * Kategori Rank dengan upgrade bayar selisih yang dinyalakan admin.
+     */
+    public function usesRankUpgrade(): bool
+    {
+        return $this->upgrade_enabled && $this->display_type === ProductDisplayType::Rank;
     }
 
     public function hasDurationOptions(): bool

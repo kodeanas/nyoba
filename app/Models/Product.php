@@ -229,6 +229,29 @@ class Product extends Model
     }
 
     /**
+     * Tingkat rank (urutan upgrade). 0 bila bukan rank / belum diisi.
+     */
+    public function rankTier(): int
+    {
+        return (int) ($this->type_attributes['tier'] ?? 0);
+    }
+
+    /**
+     * Grup LuckPerms yang dianggap rank ini: grup utama + grup lain yang setara (huruf kecil).
+     *
+     * @return list<string>
+     */
+    public function luckPermsGroups(): array
+    {
+        $groups = [$this->type_attributes['luckperms_group'] ?? null, ...(array) ($this->type_attributes['equivalent_groups'] ?? [])];
+
+        return array_values(array_unique(array_filter(
+            array_map(fn (mixed $group): string => is_string($group) ? mb_strtolower(trim($group)) : '', $groups),
+            fn (string $group): bool => $group !== '',
+        )));
+    }
+
+    /**
      * Durasi yang dijual produk ini, mis. "30 hari · 60 hari · Permanen".
      */
     public function purchaseOptionsSummary(): string

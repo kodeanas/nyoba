@@ -1,20 +1,26 @@
-@props(['product', 'detailUrl' => null])
+@props(['product', 'detailUrl' => null, 'quotes' => null])
 
 {{--
     Kartu rank: ikon + prefix (type_attributes rank), harga dalam Coin. Warna rank lewat CSS var --rank.
     Tidak ada keranjang: "Beli" langsung (konfirmasi potong saldo Coin), benefit lengkap ada di halaman detail.
     @var \App\Models\Product $product
+    @var list<\App\PurchaseQuote>|null $quotes  harga untuk pemain yang sedang masuk store (upgrade / sudah dimiliki); null = harga biasa
 --}}
 @php
+    use App\PurchaseQuote;
+
     $detailUrl ??= $product->storeUrl();
     $rank = $product->type_attributes ?? [];
     $color = $rank['color'] ?? '#f2c14e';
     $iconUrl = $product->typeImageUrl('icon_path');
     $prefixUrl = $product->typeImageUrl('prefix_path');
-    $cheapestOption = $product->cheapestOption();
-    $optionCount = count($product->purchaseOptions());
-    /** Label diskon kartu: diskon terbesar di antara pilihan durasi. */
-    $discountedOption = collect($product->purchaseOptions())->filter->hasDiscount()->sortByDesc(fn ($option) => $option->discountPercent())->first();
+    $quotes = collect($quotes ?? array_map(PurchaseQuote::fullPrice(...), $product->purchaseOptions()));
+    $availableQuotes = $quotes->filter->isAvailable();
+    $isOwned = $availableQuotes->isEmpty();
+    $cheapestQuote = $availableQuotes->sortBy(fn (PurchaseQuote $quote): int => $quote->priceCoins)->first();
+    $upgradeQuote = $availableQuotes->first(fn (PurchaseQuote $quote): bool => $quote->isUpgrade());
+    /** Label diskon kartu: diskon terbesar di antara pilihan durasi yang masih bisa dibeli. */
+    $discountedOption = $availableQuotes->map(fn (PurchaseQuote $quote) => $quote->option)->filter->hasDiscount()->sortByDesc(fn ($option) => $option->discountPercent())->first();
 @endphp
 
 <div {{ $attributes->merge(['class' => 'card group relative flex flex-col overflow-hidden p-5 transition hover:-translate-y-1']) }} style="--rank: {{ $color }}">
@@ -51,9 +57,20 @@
         <p class="relative mt-3 mb-4 text-center font-mono text-lg font-bold text-(--rank)">[{{ strtoupper($product->name) }}]</p>
     @endif
 
-    <x-coin-price :amount="$cheapestOption->finalPriceCoins()" :old="$cheapestOption->hasDiscount() ? $cheapestOption->priceCoins : null" :from="$optionCount > 1" class="relative" />
-    @if ($cheapestOption->isDurationOption)
-        <p class="relative mt-1 flex items-center gap-1 text-xs text-iron-400"><x-icon name="clock" class="size-3.5" /> {{ $product->purchaseOptionsSummary() }}</p>
+    @if ($isOwned)
+        <p class="relative flex items-center gap-1.5 text-sm font-bold text-emerald-400"><x-icon name="check" class="size-4" /> Sudah dimiliki</p>
+    @else
+        <x-coin-price :amount="$cheapestQuote->priceCoins"
+            :old="$cheapestQuote->isUpgrade() ? $cheapestQuote->option->finalPriceCoins() : ($cheapestQuote->option->hasDiscount() ? $cheapestQuote->option->priceCoins : null)"
+            :from="$availableQuotes->count() > 1" class="relative" />
+        @if ($upgradeQuote)
+            <p class="relative mt-1 flex items-center gap-1 text-xs font-semibold text-gold-200">
+                <x-icon name="arrow-right" class="size-3.5 -rotate-90" /> Upgrade permanen {{ number_format($upgradeQuote->priceCoins, 0, ',', '.') }} Coin
+            </p>
+        @endif
+        @if ($cheapestQuote->option->isDurationOption)
+            <p class="relative mt-1 flex items-center gap-1 text-xs text-iron-400"><x-icon name="clock" class="size-3.5" /> {{ $product->purchaseOptionsSummary() }}</p>
+        @endif
     @endif
 
     <div class="relative mt-auto grid grid-cols-[auto_1fr] gap-2 pt-3">
@@ -61,8 +78,12 @@
             aria-label="Detail rank {{ $product->name }}">
             <x-icon name="eye" /> Detail
         </a>
-        <a href="{{ $detailUrl }}#beli" class="btn-block bg-gold-400 text-ink-950">
-            <x-icon name="cart" /> Beli
-        </a>
+        @if ($isOwned)
+            <span class="btn-block cursor-not-allowed bg-white/5 text-iron-400" aria-disabled="true">Sudah dimiliki</span>
+        @else
+            <a href="{{ $detailUrl }}#beli" class="btn-block bg-gold-400 text-ink-950">
+                <x-icon name="cart" /> Beli
+            </a>
+        @endif
     </div>
 </div>

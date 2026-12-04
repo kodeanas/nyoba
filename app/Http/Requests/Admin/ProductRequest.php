@@ -24,6 +24,8 @@ class ProductRequest extends FormRequest
 {
     private const HEX_COLOR = 'regex:/^#[0-9a-fA-F]{6}$/';
 
+    private const LUCKPERMS_GROUP = 'regex:/^[a-z0-9_.-]+$/';
+
     private const MAX_IMAGE_KILOBYTES = 2048;
 
     private const MAX_CUSTOM_FIELDS = 6;
@@ -141,6 +143,12 @@ class ProductRequest extends FormRequest
             ProductDisplayType::Rank => [
                 'type_attributes.tier' => ['required', 'integer', 'min:1', 'max:99'],
                 'type_attributes.color' => ['required', self::HEX_COLOR],
+                'type_attributes.luckperms_group' => [
+                    $this->selectedCategory()?->usesRankUpgrade() ? 'required' : 'nullable',
+                    'string', 'max:64', self::LUCKPERMS_GROUP,
+                ],
+                'type_attributes.equivalent_groups' => ['array', 'max:10'],
+                'type_attributes.equivalent_groups.*' => ['string', 'max:64', 'distinct', self::LUCKPERMS_GROUP],
             ],
             ProductDisplayType::Item => [
                 'type_attributes.rarity' => ['required', Rule::in(Product::RARITIES)],
@@ -205,6 +213,9 @@ class ProductRequest extends FormRequest
             'type_attributes.amount' => 'jumlah Balance',
             'type_attributes.tier' => 'tingkat rank',
             'type_attributes.color' => 'warna',
+            'type_attributes.luckperms_group' => 'grup LuckPerms',
+            'type_attributes.equivalent_groups' => 'grup setara',
+            'type_attributes.equivalent_groups.*' => 'grup setara',
             'images.icon_path' => 'ikon rank',
             'images.prefix_path' => 'gambar prefix',
             'type_attributes.rarity' => 'kelangkaan',
@@ -233,6 +244,10 @@ class ProductRequest extends FormRequest
             'custom_fields.*.label.distinct' => 'Nama isian tidak boleh sama.',
             'custom_fields.max' => 'Maksimal '.self::MAX_CUSTOM_FIELDS.' isian form.',
             'type_attributes.color.regex' => 'Warna harus format hex, mis. #f8d045.',
+            'type_attributes.luckperms_group.required' => 'Kategori ini memakai upgrade bayar selisih, jadi grup LuckPerms wajib diisi.',
+            'type_attributes.luckperms_group.regex' => 'Nama grup hanya huruf kecil, angka, titik, strip, dan underscore.',
+            'type_attributes.equivalent_groups.*.regex' => 'Nama grup hanya huruf kecil, angka, titik, strip, dan underscore.',
+            'type_attributes.equivalent_groups.*.distinct' => 'Ada grup setara yang ditulis dua kali.',
             'images.*.image' => 'File harus berupa gambar.',
             'images.*.mimes' => 'Gambar harus PNG, JPG, WEBP, atau GIF.',
             'images.*.max' => 'Ukuran gambar maksimal 2 MB.',
@@ -245,6 +260,14 @@ class ProductRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $typeAttributes = (array) $this->input('type_attributes', []);
+
+        if (array_key_exists('luckperms_group', $typeAttributes)) {
+            $typeAttributes['luckperms_group'] = filled($typeAttributes['luckperms_group']) ? mb_strtolower(trim((string) $typeAttributes['luckperms_group'])) : null;
+        }
+
+        if (array_key_exists('equivalent_groups', $typeAttributes)) {
+            $typeAttributes['equivalent_groups'] = array_map(mb_strtolower(...), $this->splitLines($typeAttributes['equivalent_groups']));
+        }
 
         if (array_key_exists('enchantments', $typeAttributes)) {
             $typeAttributes['enchantments'] = $this->splitLines($typeAttributes['enchantments']);
@@ -299,6 +322,9 @@ class ProductRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
+                $this->validateRankUpgradeIdentity($validator);
+            },
+            function (Validator $validator): void {
                 if ($this->usesDurationOptions()) {
                     $this->validateDurationPrices($validator);
 
@@ -324,6 +350,36 @@ class ProductRequest extends FormRequest
      * Minimal satu durasi diberi harga; diskon tidak boleh menghabiskan harga; produk otomatis wajib punya command
      * di setiap durasi yang dijual.
      */
+    private function validateRankUpgradeIdentity(Validator $validator): void
+    {
+        $category = $this->selectedCategory();
+
+        if ($category === null || ! $category->usesRankUpgrade() || $validator->errors()->has('type_attributes*')) {
+            return;
+        }
+
+        /** @var Product|null $product */
+        $product = $this->route('product');
+        $otherRanks = $category->products()->when($product !== null, fn ($query) => $query->whereKeyNot($product->id))->get();
+        $tier = $this->integer('type_attributes.tier');
+
+        $sameTier = $otherRanks->first(fn (Product $other): bool => $other->rankTier() === $tier);
+        if ($sameTier !== null) {
+            $validator->errors()->add('type_attributes.tier', "Tingkat {$tier} sudah dipakai rank {$sameTier->name}. Upgrade butuh tingkat yang berbeda tiap rank.");
+        }
+
+        $groups = array_filter([$this->input('type_attributes.luckperms_group'), ...(array) $this->input('type_attributes.equivalent_groups', [])]);
+        foreach ($otherRanks as $other) {
+            $sharedGroups = array_intersect($groups, $other->luckPermsGroups());
+
+            if ($sharedGroups !== []) {
+                $validator->errors()->add('type_attributes.luckperms_group', 'Grup '.reset($sharedGroups)." sudah dipakai rank {$other->name}.");
+
+                return;
+            }
+        }
+    }
+
     private function validateDurationPrices(Validator $validator): void
     {
         $isAutomatic = $this->input('fulfillment_mode') === FulfillmentMode::Automatic->value;

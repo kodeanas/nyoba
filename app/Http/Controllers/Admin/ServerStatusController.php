@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\DeliveryStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\WebBridgeDeliveryController;
+use App\Models\MinecraftPlayer;
 use App\Models\OrderDelivery;
 use App\Services\MinecraftPlayerDirectory;
+use App\Services\RankUpgrade;
 use App\Services\ServerStatus;
 use Illuminate\View\View;
 
@@ -16,7 +18,7 @@ use Illuminate\View\View;
  */
 class ServerStatusController extends Controller
 {
-    public function __invoke(ServerStatus $serverStatus, MinecraftPlayerDirectory $directory): View
+    public function __invoke(ServerStatus $serverStatus, MinecraftPlayerDirectory $directory, RankUpgrade $rankUpgrade): View
     {
         $waitingDeliveries = OrderDelivery::query()->whereIn('status', [DeliveryStatus::Waiting, DeliveryStatus::Sent]);
 
@@ -32,6 +34,10 @@ class ServerStatusController extends Controller
                 'knownCount' => $directory->knownPlayerCount(),
                 'lastFullSyncAt' => $directory->lastFullSyncAt(),
                 'isEnforcing' => $directory->isEnforcing(),
+            ],
+            'rankSync' => [
+                'lastSyncAt' => $rankUpgrade->lastSyncAt(),
+                'playersWithGroups' => MinecraftPlayer::query()->whereNotNull('groups_reported_at')->whereNotNull('permanent_groups')->where('permanent_groups', '!=', '[]')->count(),
             ],
             'deliveryQueue' => [
                 'waitingCount' => (clone $waitingDeliveries)->count(),

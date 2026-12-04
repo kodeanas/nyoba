@@ -8,6 +8,7 @@
 @php
     use App\Models\ProductCategory;
     use App\ProductDisplayType;
+    use App\UpgradeOwnedPrice;
 
     $selectedIcon = old('icon', $category->icon);
     $selectedType = old('display_type', $category->display_type?->value);
@@ -15,6 +16,7 @@
     $savedDurationDays = $category->durationOptionDays();
     $durationDaysList = old('duration_days_list', implode(', ', array_filter($savedDurationDays, fn (?int $days): bool => $days !== null)));
     $hasPermanentOption = (bool) old('has_permanent_option', in_array(null, $savedDurationDays, true));
+    $selectedOwnedPrice = old('upgrade_owned_price', ($category->upgrade_owned_price ?? UpgradeOwnedPrice::Normal)->value);
 @endphp
 
 <form method="POST" action="{{ $action }}" class="grid gap-6 xl:grid-cols-[1fr_22rem]" novalidate>
@@ -121,6 +123,44 @@
                 <input type="checkbox" name="has_permanent_option" value="1" class="peer sr-only" @checked($hasPermanentOption)>
                 <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
             </label>
+        </section>
+
+        {{-- Upgrade rank --}}
+        <section class="card space-y-4 p-5 sm:p-6">
+            <div>
+                <h2 class="font-display text-xl text-white">Upgrade rank</h2>
+                <p class="mt-1 text-sm text-iron-400">
+                    Khusus tipe Rank. Pemain yang sudah punya rank permanen cukup bayar selisih saat membeli rank permanen yang lebih tinggi,
+                    dan rank yang sama atau lebih rendah ditutup. Rank pemain dibaca dari grup LuckPerms yang dilaporkan plugin.
+                </p>
+            </div>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                <span>
+                    <span class="block text-sm font-semibold text-white">Upgrade bayar selisih</span>
+                    <span class="block text-xs text-iron-400">Tiap rank wajib punya level dan grup LuckPerms yang berbeda.</span>
+                </span>
+                <input type="checkbox" name="upgrade_enabled" value="1" class="peer sr-only" @checked(old('upgrade_enabled', $category->upgrade_enabled))>
+                <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+            </label>
+            @error('upgrade_enabled') <p class="admin-error">{{ $message }}</p> @enderror
+
+            <fieldset>
+                <legend class="admin-label">Harga rank lama dihitung dari</legend>
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                    @foreach (UpgradeOwnedPrice::cases() as $ownedPrice)
+                        <label class="group flex cursor-pointer gap-3 rounded-xl border-2 border-white/10 bg-ink-950/50 p-3 transition hover:border-white/25 has-checked:border-gold-400 has-checked:bg-gold-400/10 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
+                            <input type="radio" name="upgrade_owned_price" value="{{ $ownedPrice->value }}" class="sr-only" @checked($selectedOwnedPrice === $ownedPrice->value)>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-bold text-white">{{ $ownedPrice->label() }}</span>
+                                <span class="mt-0.5 block text-xs text-iron-400">{{ $ownedPrice->description() }}</span>
+                            </span>
+                            <x-icon name="check" class="hidden size-5 shrink-0 text-gold-300 group-has-checked:block" />
+                        </label>
+                    @endforeach
+                </div>
+                @error('upgrade_owned_price') <p class="admin-error">{{ $message }}</p> @enderror
+            </fieldset>
         </section>
     </div>
 

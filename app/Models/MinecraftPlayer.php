@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Pemain yang pernah join EvertaleMC menurut plugin. Dipakai untuk memastikan nickname di store benar-benar ada di server.
  */
-#[Fillable(['uuid', 'name', 'name_lower', 'is_bedrock', 'first_join_at', 'last_seen_at'])]
+#[Fillable(['uuid', 'name', 'name_lower', 'is_bedrock', 'permanent_groups', 'groups_reported_at', 'first_join_at', 'last_seen_at'])]
 class MinecraftPlayer extends Model
 {
     /** @use HasFactory<MinecraftPlayerFactory> */
@@ -25,6 +25,8 @@ class MinecraftPlayer extends Model
     {
         return [
             'is_bedrock' => 'boolean',
+            'permanent_groups' => 'array',
+            'groups_reported_at' => 'datetime',
             'first_join_at' => 'datetime',
             'last_seen_at' => 'datetime',
         ];
@@ -48,7 +50,9 @@ class MinecraftPlayer extends Model
      * Simpan banyak pemain sekaligus (satu query upsert). Kiriman ulang hanya memperbarui baris yang ada, tidak pernah duplikat.
      * Nama yang kini dipakai UUID lain dilepas dari UUID lamanya (ganti nick, atau UUID pemain crack yang dihitung dari nama).
      *
-     * @param  iterable<mixed>  $entries  item dari plugin: uuid, name, bedrock, firstJoin?, lastSeen?
+     * Item yang membawa `groups` (grup LuckPerms permanen) ikut memperbarui permanent_groups; item tanpa `groups` tidak mengubahnya.
+     *
+     * @param  iterable<mixed>  $entries  item dari plugin: uuid, name, bedrock, firstJoin?, lastSeen?, groups?
      * @param  bool  $isFullSync  true = sinkron penuh (first_join_at ikut diperbarui); false = dari status (pemain sedang online)
      * @return int jumlah pemain valid yang disimpan
      */
@@ -82,21 +86,26 @@ class MinecraftPlayer extends Model
             return 0;
         }
 
-        $rows = array_values($rows);
         $updateColumns = ['name', 'name_lower', 'is_bedrock', 'last_seen_at', 'updated_at'];
 
         if ($isFullSync) {
             $updateColumns[] = 'first_join_at';
         }
 
-        DB::transaction(function () use ($rows, $updateColumns): void {
-            foreach (array_chunk($rows, 500) as $chunk) {
-                static::query()
-                    ->whereIn('name_lower', array_column($chunk, 'name_lower'))
-                    ->whereNotIn('uuid', array_column($chunk, 'uuid'))
-                    ->update(['name_lower' => null]);
+        // Baris dengan & tanpa grup di-upsert terpisah supaya pemain tanpa `groups` tidak kehilangan data grupnya.
+        $rowsWithGroups = array_values(array_filter($rows, fn (array $row): bool => array_key_exists('permanent_groups', $row)));
+        $rowsWithoutGroups = array_values(array_filter($rows, fn (array $row): bool => ! array_key_exists('permanent_groups', $row)));
 
-                static::query()->upsert($chunk, ['uuid'], $updateColumns);
+        DB::transaction(function () use ($rowsWithGroups, $rowsWithoutGroups, $updateColumns): void {
+            foreach ([[$rowsWithoutGroups, $updateColumns], [$rowsWithGroups, [...$updateColumns, 'permanent_groups', 'groups_reported_at']]] as [$groupRows, $columns]) {
+                foreach (array_chunk($groupRows, 500) as $chunk) {
+                    static::query()
+                        ->whereIn('name_lower', array_column($chunk, 'name_lower'))
+                        ->whereNotIn('uuid', array_column($chunk, 'uuid'))
+                        ->update(['name_lower' => null]);
+
+                    static::query()->upsert($chunk, ['uuid'], $columns);
+                }
             }
         });
 
@@ -104,7 +113,17 @@ class MinecraftPlayer extends Model
     }
 
     /**
-     * @return array{uuid: string, name: string, name_lower: string, is_bedrock: bool, first_join_at: ?Carbon, last_seen_at: ?Carbon, created_at: Carbon, updated_at: Carbon}|null
+     * Grup LuckPerms permanen (huruf kecil). Kosong bila plugin belum pernah melaporkan.
+     *
+     * @return list<string>
+     */
+    public function permanentGroups(): array
+    {
+        return array_values(array_filter($this->permanent_groups ?? [], is_string(...)));
+    }
+
+    /**
+     * @return array{uuid: string, name: string, name_lower: string, is_bedrock: bool, first_join_at: ?Carbon, last_seen_at: ?Carbon, created_at: Carbon, updated_at: Carbon, permanent_groups?: string, groups_reported_at?: Carbon}|null
      */
     private static function normalizeEntry(mixed $entry, bool $isFullSync, Carbon $now): ?array
     {
@@ -119,7 +138,7 @@ class MinecraftPlayer extends Model
             return null;
         }
 
-        return [
+        $row = [
             'uuid' => $uuid,
             'name' => $name,
             'name_lower' => mb_strtolower($name),
@@ -129,6 +148,34 @@ class MinecraftPlayer extends Model
             'created_at' => $now,
             'updated_at' => $now,
         ];
+
+        if (array_key_exists('groups', $entry) && is_array($entry['groups'])) {
+            $row['permanent_groups'] = json_encode(self::normalizeGroups($entry['groups']));
+            $row['groups_reported_at'] = $now;
+        }
+
+        return $row;
+    }
+
+    /**
+     * Nama grup huruf kecil, unik, maks 50 grup × 64 karakter.
+     *
+     * @param  array<mixed>  $groups
+     * @return list<string>
+     */
+    private static function normalizeGroups(array $groups): array
+    {
+        $names = [];
+
+        foreach ($groups as $group) {
+            $name = is_string($group) ? mb_strtolower(trim($group)) : '';
+
+            if ($name !== '' && mb_strlen($name) <= 64) {
+                $names[$name] = true;
+            }
+        }
+
+        return array_slice(array_keys($names), 0, 50);
     }
 
     private static function timestampOrNull(mixed $value): ?Carbon

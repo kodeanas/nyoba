@@ -6,6 +6,7 @@ use App\Http\Middleware\VerifyWebBridgeSignature;
 use App\Models\MinecraftPlayer;
 use App\Models\WebBridgeSnapshot;
 use App\Services\MinecraftPlayerDirectory;
+use App\Services\RankUpgrade;
 use App\Services\ServerStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,8 +57,9 @@ class WebBridgeController extends Controller
     /**
      * Sinkron penuh pemain yang pernah join, dikirim per batch (maks 1000). Batch terakhir menandai sinkron selesai;
      * sejak sinkron pertama selesai, nickname store wajib ada di data ini.
+     * Mode "update" = laporan satuan saat rank pemain berubah. Sinkron penuh dengan groupsIncluded mengaktifkan upgrade rank.
      */
-    public function players(Request $request, MinecraftPlayerDirectory $directory): JsonResponse
+    public function players(Request $request, MinecraftPlayerDirectory $directory, RankUpgrade $rankUpgrade): JsonResponse
     {
         $type = 'players';
         $payload = $this->payload($request);
@@ -67,10 +69,11 @@ class WebBridgeController extends Controller
         }
 
         $validator = Validator::make($payload, [
-            'mode' => ['required', 'in:full'],
-            'batch' => ['required', 'array'],
-            'batch.index' => ['required', 'integer', 'min:1'],
-            'batch.total' => ['required', 'integer', 'min:1', 'gte:batch.index'],
+            'mode' => ['required', 'in:full,update'],
+            'batch' => ['required_if:mode,full', 'array'],
+            'batch.index' => ['required_if:mode,full', 'integer', 'min:1'],
+            'batch.total' => ['required_if:mode,full', 'integer', 'min:1', 'gte:batch.index'],
+            'groupsIncluded' => ['sometimes', 'boolean'],
             'players' => ['present', 'array', 'max:'.self::MAX_PLAYERS_PER_BATCH],
         ]);
 
@@ -78,11 +81,17 @@ class WebBridgeController extends Controller
             return $this->reject($type, $validator->errors()->first());
         }
 
+        // Mode update (rank pemain berubah) membawa firstJoin/lastSeen lengkap seperti sinkron penuh, tapi tidak menandai sinkron selesai.
+        $isFullSync = $payload['mode'] === 'full';
         $received = MinecraftPlayer::upsertFromPlugin($payload['players'], isFullSync: true);
-        $isSyncComplete = (int) $payload['batch']['index'] === (int) $payload['batch']['total'];
+        $isSyncComplete = $isFullSync && (int) $payload['batch']['index'] === (int) $payload['batch']['total'];
 
         if ($isSyncComplete) {
             $directory->markFullSyncComplete();
+
+            if (($payload['groupsIncluded'] ?? false) === true) {
+                $rankUpgrade->markSynced();
+            }
         }
 
         return response()->json(['ok' => true, 'received' => $received, 'syncComplete' => $isSyncComplete]);

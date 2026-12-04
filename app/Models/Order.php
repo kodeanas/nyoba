@@ -6,7 +6,8 @@ use App\CoinTransactionType;
 use App\DeliveryStatus;
 use App\FulfillmentMode;
 use App\OrderStatus;
-use App\ProductOption;
+use App\PurchaseQuote;
+use App\Services\RankUpgrade;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,7 +23,7 @@ use LogicException;
  * Pesanan store, dibayar dengan Coin. Produk custom diproses admin: pemain mengirim kode ke WhatsApp admin.
  */
 #[Fillable([
-    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'option_label', 'price_coins',
+    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'option_label', 'grants_permanent_rank', 'upgrade_from_product_id', 'upgrade_from_name', 'upgrade_credit_coins', 'price_coins',
     'fulfillment_mode', 'custom_inputs', 'status', 'admin_note', 'processed_at',
 ])]
 class Order extends Model
@@ -44,6 +45,8 @@ class Order extends Model
     {
         return [
             'price_coins' => 'integer',
+            'grants_permanent_rank' => 'boolean',
+            'upgrade_credit_coins' => 'integer',
             'fulfillment_mode' => FulfillmentMode::class,
             'custom_inputs' => 'array',
             'status' => OrderStatus::class,
@@ -54,18 +57,25 @@ class Order extends Model
     /**
      * Beli produk: potong saldo Coin dan catat pesanan dalam satu transaksi (saldo dikunci supaya tidak bisa minus).
      *
-     * @param  list<array{label: string, type: string, value: string}>  $customInputs
+     * Kategori Rank berfitur upgrade: harga dihitung ulang setelah saldo dikunci, supaya dua pembelian bersamaan
+     * tidak sama-sama mendapat potongan dari rank yang sama.
      *
-     * @throws ValidationException saldo tidak cukup
+     * @param  list<array{label: string, type: string, value: string}>  $customInputs
+     * @param  PurchaseQuote|null  $quote  harga yang dilihat pemain; null = pilihan pertama dengan harga penuh
+     *
+     * @throws ValidationException saldo tidak cukup, rank sudah dimiliki, atau harga berubah
      */
-    public static function place(Player $player, Product $product, array $customInputs = [], ?ProductOption $option = null): self
+    public static function place(Player $player, Product $product, array $customInputs = [], ?PurchaseQuote $quote = null): self
     {
-        $option ??= $product->purchaseOptions()[0];
+        $quote ??= PurchaseQuote::fullPrice($product->purchaseOptions()[0]);
 
-        return DB::transaction(function () use ($player, $product, $customInputs, $option): self {
+        return DB::transaction(function () use ($player, $product, $customInputs, $quote): self {
             $wallet = Player::lockWallet($player->id);
-            $price = $option->finalPriceCoins();
+            $quote = self::confirmRankQuote($wallet, $product, $quote);
+            $option = $quote->option;
+            $price = $quote->priceCoins;
             $productName = $option->isDurationOption ? "{$product->name} ({$option->label()})" : $product->name;
+            $description = $quote->isUpgrade() ? "{$productName}, upgrade dari {$quote->upgradeFrom->name}" : $productName;
 
             if ($wallet->coin_balance < $price) {
                 throw ValidationException::withMessages(['coins' => 'Saldo Coin kamu tidak cukup untuk membeli produk ini.']);
@@ -79,19 +89,56 @@ class Order extends Model
                 'product_name' => $productName,
                 'category_name' => $product->category->name,
                 'option_label' => $option->isDurationOption ? $option->label() : null,
+                'grants_permanent_rank' => $quote->grantsPermanentRank,
+                'upgrade_from_product_id' => $quote->upgradeFrom?->id,
+                'upgrade_from_name' => $quote->upgradeFrom?->name,
+                'upgrade_credit_coins' => $quote->isUpgrade() ? $quote->creditCoins : null,
                 'price_coins' => $price,
                 'fulfillment_mode' => $product->fulfillment_mode,
                 'custom_inputs' => $customInputs === [] ? null : $customInputs,
                 'status' => OrderStatus::Pending,
             ]);
 
-            $wallet->applyCoinChange(-$price, CoinTransactionType::Purchase, "Beli {$productName} ({$order->code})", $order);
+            $wallet->applyCoinChange(-$price, CoinTransactionType::Purchase, "Beli {$description} ({$order->code})", $order);
             $player->setAttribute('coin_balance', $wallet->coin_balance);
 
-            OrderDelivery::createFor($order, $wallet, $product, $option);
+            OrderDelivery::createFor($order, $wallet, $product, $quote->deliveryCommands());
 
             return $order;
         });
+    }
+
+    /**
+     * Hitung ulang harga rank dengan data terbaru (pesanan sebelumnya mungkin baru saja masuk).
+     *
+     * @throws ValidationException rank sudah dimiliki atau harganya berubah
+     */
+    private static function confirmRankQuote(Player $wallet, Product $product, PurchaseQuote $quote): PurchaseQuote
+    {
+        if (! $product->category->usesRankUpgrade()) {
+            return $quote;
+        }
+
+        $rankUpgrade = app(RankUpgrade::class);
+        $freshQuote = $rankUpgrade->quote($product, $quote->option, $rankUpgrade->standingFor($product->category, $wallet));
+
+        if ($freshQuote->isOwned) {
+            throw ValidationException::withMessages(['option' => 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
+        }
+
+        if ($freshQuote->priceCoins !== $quote->priceCoins) {
+            throw ValidationException::withMessages(['price' => 'Harga berubah karena rank-mu baru diperbarui. Cek lagi sebelum membayar.']);
+        }
+
+        return $freshQuote;
+    }
+
+    /**
+     * @return BelongsTo<Product, $this>
+     */
+    public function upgradeFrom(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'upgrade_from_product_id');
     }
 
     /**

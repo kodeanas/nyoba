@@ -49,6 +49,9 @@
                     <div>
                         <dt class="text-xs font-bold uppercase tracking-wider text-iron-500">Produk</dt>
                         <dd class="mt-1 text-white">{{ $order->product_name }} <span class="text-iron-400">· {{ $order->category_name }}</span></dd>
+                        @if ($order->upgrade_from_name)
+                            <dd class="mt-0.5 text-xs text-gold-200">Upgrade dari {{ $order->upgrade_from_name }} · potongan {{ number_format($order->upgrade_credit_coins, 0, ',', '.') }} Coin</dd>
+                        @endif
                     </div>
                     <div>
                         <dt class="text-xs font-bold uppercase tracking-wider text-iron-500">Dibayar</dt>

@@ -6,6 +6,8 @@
     @var int $coinBalance  saldo Coin pemain (masih dummy)
     @var \App\Models\ProductCategory|null $selectedCategory
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $products
+    @var \App\RankStanding $standing  rank permanen pemain di kategori ini (upgrade bayar selisih)
+    @var array<int, list<\App\PurchaseQuote>> $cardQuotes  harga tiap produk untuk pemain ini
 --}}
 @php
     use App\ProductDisplayType;
@@ -246,6 +248,9 @@
                             @if ($selectedCategory->description)
                                 <p class="mt-1 max-w-xl text-sm text-iron-400">{{ $selectedCategory->description }}</p>
                             @endif
+                            @if ($standing->hasRank())
+                                <p class="mt-2 text-sm text-iron-300">Rank permanen kamu: <span class="font-bold text-white">{{ $standing->ownedProduct->name }}</span>. Upgrade cukup bayar selisihnya.</p>
+                            @endif
                         </div>
                         @if ($biggestDiscountPercent > 0)
                             <span class="flex items-center gap-1.5 rounded-lg bg-red-600/15 px-3 py-1.5 text-xs font-bold text-red-300">
@@ -264,7 +269,7 @@
                         <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                             @foreach ($products as $product)
                                 @if ($selectedCategory->display_type === ProductDisplayType::Rank)
-                                    <x-rank-card :product="$product" />
+                                    <x-rank-card :product="$product" :quotes="$cardQuotes[$product->id] ?? null" />
                                 @else
                                     <x-product-card :product="$product" />
                                 @endif

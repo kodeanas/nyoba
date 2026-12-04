@@ -3,9 +3,11 @@
 namespace App\Http\Requests\Admin;
 
 use App\Http\Middleware\ResolveAdminServer;
+use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
 use App\ProductDisplayType;
+use App\UpgradeOwnedPrice;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -43,6 +45,8 @@ class ProductCategoryRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:300'],
             'duration_options' => ['nullable', 'array', 'max:'.ProductCategory::MAX_DURATION_OPTIONS],
             'duration_options.*' => ['nullable', 'integer', 'min:1', 'max:3650', 'distinct'],
+            'upgrade_enabled' => ['boolean'],
+            'upgrade_owned_price' => ['required', Rule::enum(UpgradeOwnedPrice::class)],
             'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
         ];
@@ -63,7 +67,43 @@ class ProductCategoryRequest extends FormRequest
                     $validator->errors()->add('duration_options', 'Isi minimal 2 pilihan durasi, atau kosongkan semuanya untuk mematikan.');
                 }
             },
+            function (Validator $validator): void {
+                if ($this->boolean('upgrade_enabled') && ($message = $this->rankUpgradeProblem()) !== null) {
+                    $validator->errors()->add('upgrade_enabled', $message);
+                }
+            },
         ];
+    }
+
+    /**
+     * Upgrade bayar selisih butuh tipe Rank, dan tiap rank di kategori ini punya level unik serta grup LuckPerms unik,
+     * supaya rank milik pemain bisa dikenali dari laporan plugin.
+     */
+    private function rankUpgradeProblem(): ?string
+    {
+        if ($this->input('display_type') !== ProductDisplayType::Rank->value) {
+            return 'Upgrade bayar selisih hanya untuk kategori bertipe Rank.';
+        }
+
+        /** @var ProductCategory|null $category */
+        $category = $this->route('productCategory');
+        $products = $category?->products()->get() ?? collect();
+
+        $missingGroup = $products->first(fn (Product $product): bool => ($product->type_attributes['luckperms_group'] ?? '') === '');
+        if ($missingGroup !== null) {
+            return "Isi grup LuckPerms rank {$missingGroup->name} dulu sebelum menyalakan upgrade.";
+        }
+
+        if ($products->map(fn (Product $product): int => $product->rankTier())->duplicates()->isNotEmpty()) {
+            return 'Ada rank dengan level yang sama. Beri tiap rank level berbeda sebelum menyalakan upgrade.';
+        }
+
+        $groups = $products->flatMap(fn (Product $product): array => $product->luckPermsGroups());
+        if ($groups->duplicates()->isNotEmpty()) {
+            return 'Grup LuckPerms '.$groups->duplicates()->first().' dipakai lebih dari satu rank.';
+        }
+
+        return null;
     }
 
     /**
@@ -106,6 +146,8 @@ class ProductCategoryRequest extends FormRequest
         $this->merge([
             'slug' => Str::slug((string) ($this->input('slug') ?: $this->input('name'))),
             'is_active' => $this->boolean('is_active'),
+            'upgrade_enabled' => $this->boolean('upgrade_enabled'),
+            'upgrade_owned_price' => $this->input('upgrade_owned_price', UpgradeOwnedPrice::Normal->value),
             'duration_options' => $this->durationOptionsFromForm(),
         ]);
     }

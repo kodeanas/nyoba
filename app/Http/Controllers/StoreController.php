@@ -6,6 +6,9 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
 use App\Models\Setting;
+use App\PurchaseQuote;
+use App\RankStanding;
+use App\Services\RankUpgrade;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,24 +28,24 @@ class StoreController extends Controller
     /**
      * Store tanpa kategori di URL: tampilkan kategori pertama.
      */
-    public function index(Request $request): View
+    public function index(Request $request, RankUpgrade $rankUpgrade): View
     {
-        return $this->render($request, null);
+        return $this->render($request, $rankUpgrade, null);
     }
 
     /**
      * Store dengan kategori terpilih, mis. /evertalemc/store/rank.
      */
-    public function show(Request $request, string $categorySlug): View
+    public function show(Request $request, RankUpgrade $rankUpgrade, string $categorySlug): View
     {
-        return $this->render($request, $categorySlug);
+        return $this->render($request, $rankUpgrade, $categorySlug);
     }
 
     /**
      * Halaman detail produk, mis. /evertalemc/store/rank/lunaris. Belum masuk nickname = diarahkan ke form dulu,
      * lalu kembali ke produk ini setelah masuk.
      */
-    public function product(Request $request, string $categorySlug, string $productSlug): View|RedirectResponse
+    public function product(Request $request, RankUpgrade $rankUpgrade, string $categorySlug, string $productSlug): View|RedirectResponse
     {
         $server = $this->server();
 
@@ -55,6 +58,8 @@ class StoreController extends Controller
         }
 
         $categoryProducts = $this->productsOf($category);
+        $standing = $rankUpgrade->standingFor($category, $player);
+        $relatedProducts = $categoryProducts->reject(fn (Product $other): bool => $other->is($product))->take(self::RELATED_PRODUCT_LIMIT)->values();
 
         return view('store-product', [
             'server' => $server,
@@ -63,8 +68,11 @@ class StoreController extends Controller
             'whatsappAvailable' => filled(Setting::get(Setting::WHATSAPP_ADMIN_NUMBER)),
             'category' => $category,
             'product' => $product,
+            'standing' => $standing,
+            'quotes' => $rankUpgrade->quotesFor($product, $standing),
             'categoryProductCount' => $categoryProducts->count(),
-            'relatedProducts' => $categoryProducts->reject(fn (Product $other): bool => $other->is($product))->take(self::RELATED_PRODUCT_LIMIT)->values(),
+            'relatedProducts' => $relatedProducts,
+            'cardQuotes' => $this->quotesByProduct($rankUpgrade, $relatedProducts, $standing),
         ]);
     }
 
@@ -73,7 +81,7 @@ class StoreController extends Controller
         return Server::query()->where('slug', self::SERVER_SLUG)->firstOrFail();
     }
 
-    private function render(Request $request, ?string $categorySlug): View
+    private function render(Request $request, RankUpgrade $rankUpgrade, ?string $categorySlug): View
     {
         $server = $this->server();
         $player = StoreAccessController::currentPlayer($request);
@@ -90,14 +98,30 @@ class StoreController extends Controller
 
         abort_if($categorySlug !== null && $selectedCategory === null, 404);
 
+        $products = $player && $selectedCategory ? $this->productsOf($selectedCategory) : new Collection;
+        $standing = $player && $selectedCategory ? $rankUpgrade->standingFor($selectedCategory, $player) : RankStanding::none();
+
         return view('store', [
             'server' => $server,
             'player' => $player,
             'coinBalance' => $player?->coin_balance ?? 0,
             'categories' => $categories,
             'selectedCategory' => $selectedCategory,
-            'products' => $player && $selectedCategory ? $this->productsOf($selectedCategory) : new Collection,
+            'products' => $products,
+            'standing' => $standing,
+            'cardQuotes' => $this->quotesByProduct($rankUpgrade, $products, $standing),
         ]);
+    }
+
+    /**
+     * Harga tiap produk untuk kartu store, sesuai rank yang dimiliki pemain.
+     *
+     * @param  Collection<int, Product>  $products
+     * @return array<int, non-empty-list<PurchaseQuote>>
+     */
+    private function quotesByProduct(RankUpgrade $rankUpgrade, Collection $products, RankStanding $standing): array
+    {
+        return $products->mapWithKeys(fn (Product $product): array => [$product->id => $rankUpgrade->quotesFor($product, $standing)])->all();
     }
 
     /**

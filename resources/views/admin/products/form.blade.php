@@ -123,6 +123,29 @@
                             @include('admin.products.color-field', ['id' => 'rank_color', 'value' => $attribute('color', '#f8d045')])
                         </div>
                         <div class="grid gap-5 sm:grid-cols-2">
+                            <div>
+                                <label for="rank_luckperms_group" class="admin-label">Grup LuckPerms</label>
+                                <input id="rank_luckperms_group" name="type_attributes[luckperms_group]" type="text" maxlength="64" value="{{ $attribute('luckperms_group') }}"
+                                    class="admin-input font-mono" placeholder="mis. crescent" autocomplete="off" spellcheck="false"
+                                    @error('type_attributes.luckperms_group') aria-invalid="true" @enderror>
+                                @error('type_attributes.luckperms_group')
+                                    <p class="admin-error">{{ $message }}</p>
+                                @else
+                                    <p class="admin-hint">Nama grup di server. Dipakai untuk mengenali rank permanen pemain saat upgrade.</p>
+                                @enderror
+                            </div>
+                            <div>
+                                <label for="rank_equivalent_groups" class="admin-label">Grup setara <span class="font-normal normal-case tracking-normal text-iron-500">(opsional)</span></label>
+                                <textarea id="rank_equivalent_groups" name="type_attributes[equivalent_groups]" rows="2" class="admin-input font-mono" spellcheck="false"
+                                    placeholder="satu grup per baris" @error('type_attributes.equivalent_groups*') aria-invalid="true" @enderror>{{ $lines($attribute('equivalent_groups', [])) }}</textarea>
+                                @error('type_attributes.equivalent_groups*')
+                                    <p class="admin-error">{{ $message }}</p>
+                                @else
+                                    <p class="admin-hint">Grup lama atau grup lain yang dianggap sama dengan rank ini.</p>
+                                @enderror
+                            </div>
+                        </div>
+                        <div class="grid gap-5 sm:grid-cols-2">
                             @include('admin.products.image-upload-field', ['key' => 'icon_path', 'label' => 'Ikon rank', 'hint' => 'PNG persegi, mis. 64×64 px.'])
                             @include('admin.products.image-upload-field', ['key' => 'prefix_path', 'label' => 'Gambar prefix', 'hint' => 'PNG prefix chat, latar transparan.'])
                         </div>

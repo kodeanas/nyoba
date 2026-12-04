@@ -131,6 +131,32 @@
             @unless ($playerSync['isEnforcing'])
                 <p class="mt-4 text-xs text-iron-500">Sampai sinkron pertama diterima, semua nickname yang formatnya benar tetap bisa belanja.</p>
             @endunless
+
+            <h3 class="mt-6 border-t border-white/5 pt-4 text-sm font-bold text-white">Data rank pemain</h3>
+            <p class="mt-1 text-xs text-iron-400">Grup LuckPerms permanen pemain, dipakai untuk upgrade rank bayar selisih.</p>
+            <dl class="mt-3 space-y-2 text-sm">
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Status</dt>
+                    <dd>
+                        @if ($rankSync['lastSyncAt'])
+                            <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-400">Aktif</span>
+                        @else
+                            <span class="rounded-full bg-gold-500/15 px-2.5 py-0.5 text-xs font-bold text-gold-300">Menunggu laporan pertama</span>
+                        @endif
+                    </dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Pemain dengan rank permanen</dt>
+                    <dd class="text-iron-200">{{ number_format($rankSync['playersWithGroups'], 0, ',', '.') }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-iron-400">Laporan rank penuh terakhir</dt>
+                    <dd class="text-iron-200">{{ $rankSync['lastSyncAt']?->format('d M Y H:i') ?? 'Belum pernah' }}</dd>
+                </div>
+            </dl>
+            @unless ($rankSync['lastSyncAt'])
+                <p class="mt-4 text-xs text-iron-500">Sampai laporan pertama diterima, semua rank dijual harga penuh dan tidak ada yang ditutup.</p>
+            @endunless
         </section>
 
         <section class="card p-5 sm:p-6" aria-labelledby="antrean-pengiriman">

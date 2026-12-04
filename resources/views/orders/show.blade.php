@@ -99,6 +99,12 @@
                     <dt class="text-iron-400">Produk</dt>
                     <dd class="text-right text-white">{{ $order->product_name }} <span class="text-iron-400">· {{ $order->category_name }}</span></dd>
                 </div>
+                @if ($order->upgrade_from_name)
+                    <div class="flex justify-between gap-4 py-2.5">
+                        <dt class="text-iron-400">Upgrade dari</dt>
+                        <dd class="text-right text-white">{{ $order->upgrade_from_name }} <span class="text-emerald-400">· potongan {{ number_format($order->upgrade_credit_coins, 0, ',', '.') }} Coin</span></dd>
+                    </div>
+                @endif
                 <div class="flex justify-between gap-4 py-2.5">
                     <dt class="text-iron-400">Akun</dt>
                     <dd class="text-right text-white">{{ $player->name }} <span class="text-iron-400">· {{ $player->editionLabel() }}</span></dd>

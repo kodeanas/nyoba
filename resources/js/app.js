@@ -210,6 +210,12 @@ document.querySelectorAll('[data-purchase-form]').forEach((form) => {
         });
         form.dataset.confirmDetails = selected.dataset.confirmDetails;
         form.dataset.confirmLabel = selected.dataset.confirmLabel;
+
+        /** Harga yang dilihat pemain ikut dikirim; server menolak kalau harga upgrade berubah sebelum bayar. */
+        const expectedPrice = form.querySelector('[data-expected-price]:not([data-purchase-option])');
+        if (expectedPrice && selected.dataset.expectedPrice !== undefined) {
+            expectedPrice.value = selected.dataset.expectedPrice;
+        }
     };
 
     optionInputs.forEach((input) => input.addEventListener('change', showSelectedOption));

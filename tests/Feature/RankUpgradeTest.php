@@ -1,0 +1,421 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\StoreAccessController;
+use App\Models\MinecraftPlayer;
+use App\Models\Order;
+use App\Models\Player;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Server;
+use App\Models\User;
+use App\ProductDisplayType;
+use App\PurchaseQuote;
+use App\Services\RankUpgrade;
+use App\UpgradeOwnedPrice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SendsWebBridgeRequests;
+use Tests\TestCase;
+
+/**
+ * Upgrade rank bayar selisih: rank permanen pemain dari laporan grup LuckPerms plugin + pesanan web yang belum dilaporkan.
+ */
+class RankUpgradeTest extends TestCase
+{
+    use RefreshDatabase;
+    use SendsWebBridgeRequests;
+
+    private const PLAYER_UUID = 'aaaa-1111';
+
+    private ProductCategory $rankCategory;
+
+    private Product $noctis;
+
+    private Product $crescent;
+
+    private Player $player;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->configureWebBridgeSecret();
+
+        $server = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc', 'sort_order' => 1]);
+        $this->rankCategory = ProductCategory::factory()->for($server)->ofType(ProductDisplayType::Rank)
+            ->withDurationOptions([30, null])
+            ->create(['name' => 'Rank', 'slug' => 'rank', 'upgrade_enabled' => true]);
+
+        $this->noctis = $this->rankProduct('Noctis', tier: 1, prices: ['30' => 10, 'permanen' => 23]);
+        $this->crescent = $this->rankProduct('Crescent', tier: 2, prices: ['30' => 20, 'permanen' => 56], equivalentGroups: ['crescent_lama']);
+
+        $this->player = Player::factory()->withCoins(300)->create(['name' => 'NalaBlu', 'edition' => 'java', 'minecraft_uuid' => self::PLAYER_UUID]);
+    }
+
+    public function test_full_sync_with_groups_stores_permanent_groups_and_activates_upgrade(): void
+    {
+        $this->assertFalse(app(RankUpgrade::class)->isActive());
+
+        $this->sendToWebBridge('players', $this->playersPayload([
+            ['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'bedrock' => false, 'groups' => ['Noctis', 'default', 'noctis']],
+        ]))->assertOk()->assertJson(['syncComplete' => true]);
+
+        $this->assertTrue(app(RankUpgrade::class)->isActive());
+        $this->assertSame(['noctis', 'default'], $this->minecraftPlayer()->permanentGroups());
+        $this->assertNotNull($this->minecraftPlayer()->groups_reported_at);
+    }
+
+    public function test_full_sync_without_groups_included_does_not_activate_upgrade(): void
+    {
+        $this->sendToWebBridge('players', $this->playersPayload([
+            ['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'bedrock' => false],
+        ], groupsIncluded: false))->assertOk();
+
+        $this->assertFalse(app(RankUpgrade::class)->isActive());
+    }
+
+    public function test_reports_without_groups_keep_the_last_reported_groups(): void
+    {
+        $this->reportGroups(['noctis']);
+
+        $this->sendToWebBridge('players', $this->playersPayload([
+            ['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'bedrock' => false],
+        ], groupsIncluded: false))->assertOk();
+        $this->sendToWebBridge('status', [
+            'version' => 1, 'type' => 'status', 'timestamp' => time(), 'online' => 1,
+            'players' => [['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu']],
+        ])->assertOk();
+
+        $this->assertSame(['noctis'], $this->minecraftPlayer()->permanentGroups());
+    }
+
+    public function test_update_mode_replaces_the_groups_of_one_player_without_completing_a_sync(): void
+    {
+        $this->reportGroups(['noctis']);
+
+        $this->sendToWebBridge('players', [
+            'version' => 1, 'type' => 'players', 'timestamp' => time(), 'mode' => 'update',
+            'players' => [['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'bedrock' => false, 'groups' => ['crescent']]],
+        ])->assertOk()->assertJson(['received' => 1, 'syncComplete' => false]);
+
+        $this->assertSame(['crescent'], $this->minecraftPlayer()->permanentGroups());
+    }
+
+    public function test_everything_sells_at_full_price_before_the_first_rank_report(): void
+    {
+        MinecraftPlayer::factory()->create(['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'permanent_groups' => ['crescent']]);
+
+        $this->actingAsPlayer()->get($this->crescent->storeUrl())
+            ->assertOk()
+            ->assertSee('data-expected-price="56"', false)
+            ->assertDontSee('Sudah dimiliki');
+    }
+
+    public function test_owner_of_a_lower_permanent_rank_pays_the_difference(): void
+    {
+        $this->reportGroups(['noctis']);
+
+        $this->actingAsPlayer()->get($this->crescent->storeUrl())
+            ->assertOk()
+            ->assertSee('Potongan Noctis')
+            ->assertSee('data-expected-price="33"', false)
+            ->assertSee('data-expected-price="20"', false);
+
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33])
+            ->assertSessionHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertSame(267, $this->player->refresh()->coin_balance);
+        $this->assertSame([33, 23, 'Noctis', true], [$order->price_coins, $order->upgrade_credit_coins, $order->upgrade_from_name, $order->grants_permanent_rank]);
+        $this->assertTrue($order->upgradeFrom->is($this->noctis));
+        $this->assertSame(['lp user NalaBlu parent set vip', 'lp user NalaBlu parent remove noctis'], $order->delivery->commands);
+        $this->assertDatabaseHas('coin_transactions', ['description' => "Beli Crescent (Permanen), upgrade dari Noctis ({$order->code})"]);
+    }
+
+    public function test_a_higher_temporary_rank_sells_at_full_price_without_removing_anything(): void
+    {
+        $this->reportGroups(['noctis']);
+
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => '30', 'expected_price' => 20])
+            ->assertSessionHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertSame([20, null, false], [$order->price_coins, $order->upgrade_from_name, $order->grants_permanent_rank]);
+        $this->assertSame(['lp user NalaBlu parent addtemp vip 30d accumulate'], $order->delivery->commands);
+    }
+
+    public function test_owned_price_follows_the_category_setting(): void
+    {
+        $this->noctis->update(['duration_prices' => [
+            ...$this->noctis->duration_prices,
+            'permanen' => [...$this->noctis->duration_prices['permanen'], 'discount_type' => 'fixed', 'discount_value' => 10],
+        ]]);
+        $this->reportGroups(['noctis']);
+
+        $this->assertSame(33, $this->permanentQuoteFor($this->crescent)->priceCoins);
+
+        $this->rankCategory->update(['upgrade_owned_price' => UpgradeOwnedPrice::Current]);
+
+        $this->assertSame(43, $this->permanentQuoteFor($this->crescent)->priceCoins);
+    }
+
+    public function test_upgrade_never_costs_less_than_one_coin(): void
+    {
+        $this->crescent->update(['duration_prices' => [
+            ...$this->crescent->duration_prices,
+            'permanen' => [...$this->crescent->duration_prices['permanen'], 'discount_type' => 'fixed', 'discount_value' => 40],
+        ]]);
+        $this->reportGroups(['noctis']);
+
+        $quote = $this->permanentQuoteFor($this->crescent);
+        $this->assertSame([RankUpgrade::MINIMUM_UPGRADE_PRICE, 15], [$quote->priceCoins, $quote->creditCoins]);
+    }
+
+    public function test_highest_permanent_rank_closes_every_rank_and_purchases_are_refused(): void
+    {
+        $this->reportGroups(['crescent']);
+
+        $this->actingAsPlayer()->get($this->noctis->storeUrl())
+            ->assertOk()
+            ->assertSee('Kamu sudah punya Crescent permanen, yang lebih tinggi dari Noctis.')
+            ->assertDontSee('data-purchase-form', false);
+        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))
+            ->assertOk()
+            ->assertSee('Sudah dimiliki');
+
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => '30'])
+            ->assertSessionHasErrors(['option' => 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(300, $this->player->refresh()->coin_balance);
+    }
+
+    public function test_equivalent_group_counts_as_the_rank(): void
+    {
+        $this->reportGroups(['crescent_lama']);
+
+        $this->assertTrue(app(RankUpgrade::class)->standingFor($this->rankCategory, $this->player)->ownedProduct->is($this->crescent));
+    }
+
+    public function test_web_orders_count_until_the_plugin_reports_after_them(): void
+    {
+        $this->reportGroups([]);
+
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(33, $this->permanentQuoteFor($this->crescent)->priceCoins, 'pesanan menunggu dihitung milik pemain');
+
+        $order = Order::query()->sole();
+        $order->complete('Dikirim otomatis oleh server.');
+        $this->minecraftPlayer()->update(['groups_reported_at' => now()->subMinute()]);
+        $this->assertSame(33, $this->permanentQuoteFor($this->crescent)->priceCoins, 'selesai, plugin belum melapor');
+
+        $this->reportGroups([]);
+        $order->update(['processed_at' => now()->subMinute()]);
+        $this->assertSame(56, $this->permanentQuoteFor($this->crescent)->priceCoins, 'plugin melapor rank sudah tidak ada');
+    }
+
+    public function test_purchase_is_refused_when_the_price_changed_since_the_page_was_opened(): void
+    {
+        $this->reportGroups(['noctis']);
+
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 56])
+            ->assertSessionHasErrors('price');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(300, $this->player->refresh()->coin_balance);
+    }
+
+    public function test_rejecting_an_upgrade_order_refunds_what_was_paid(): void
+    {
+        $this->reportGroups(['noctis']);
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33]);
+
+        Order::query()->sole()->reject('Salah beli.');
+
+        $this->assertSame(300, $this->player->refresh()->coin_balance);
+    }
+
+    public function test_categories_without_upgrade_sell_at_full_price(): void
+    {
+        $this->rankCategory->update(['upgrade_enabled' => false]);
+        $this->reportGroups(['crescent']);
+
+        $quote = $this->permanentQuoteFor($this->crescent);
+        $this->assertSame([56, false, []], [$quote->priceCoins, $quote->isOwned, $quote->extraCommands]);
+    }
+
+    public function test_admin_can_only_enable_upgrade_when_every_rank_has_a_unique_group_and_tier(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->rankCategory->update(['upgrade_enabled' => false]);
+
+        $this->noctis->update(['type_attributes' => ['tier' => 2, 'color' => '#ffffff', 'luckperms_group' => 'noctis']]);
+        $this->put(route('admin.product-categories.update', $this->rankCategory), $this->categoryPayload())
+            ->assertSessionHasErrors('upgrade_enabled');
+
+        $this->noctis->update(['type_attributes' => ['tier' => 1, 'color' => '#ffffff', 'luckperms_group' => '']]);
+        $this->put(route('admin.product-categories.update', $this->rankCategory), $this->categoryPayload())
+            ->assertSessionHasErrors(['upgrade_enabled' => 'Isi grup LuckPerms rank Noctis dulu sebelum menyalakan upgrade.']);
+
+        $this->put(route('admin.product-categories.update', $this->rankCategory), $this->categoryPayload(['display_type' => 'item']))
+            ->assertSessionHasErrors('upgrade_enabled');
+
+        $this->noctis->update(['type_attributes' => ['tier' => 1, 'color' => '#ffffff', 'luckperms_group' => 'noctis']]);
+        $this->put(route('admin.product-categories.update', $this->rankCategory), $this->categoryPayload(['upgrade_owned_price' => 'current']))
+            ->assertSessionHasNoErrors();
+
+        $category = $this->rankCategory->refresh();
+        $this->assertTrue($category->usesRankUpgrade());
+        $this->assertSame(UpgradeOwnedPrice::Current, $category->upgrade_owned_price);
+    }
+
+    public function test_rank_product_needs_a_unique_luckperms_group_and_tier_when_upgrade_is_enabled(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('admin.products.store'), $this->productPayload(['type_attributes' => ['tier' => 3, 'color' => '#f8d045', 'luckperms_group' => '']]))
+            ->assertSessionHasErrors('type_attributes.luckperms_group');
+        $this->post(route('admin.products.store'), $this->productPayload(['type_attributes' => ['tier' => 2, 'color' => '#f8d045', 'luckperms_group' => 'eclipse']]))
+            ->assertSessionHasErrors('type_attributes.tier');
+        $this->post(route('admin.products.store'), $this->productPayload(['type_attributes' => ['tier' => 3, 'color' => '#f8d045', 'luckperms_group' => 'eclipse', 'equivalent_groups' => "crescent_lama\n"]]))
+            ->assertSessionHasErrors('type_attributes.luckperms_group');
+        $this->post(route('admin.products.store'), $this->productPayload(['type_attributes' => ['tier' => 3, 'color' => '#f8d045', 'luckperms_group' => 'Eclipse Rank']]))
+            ->assertSessionHasErrors('type_attributes.luckperms_group');
+
+        $this->post(route('admin.products.store'), $this->productPayload(['type_attributes' => ['tier' => 3, 'color' => '#f8d045', 'luckperms_group' => ' Eclipse ', 'equivalent_groups' => "Eclipse_Old\n\n"]]))
+            ->assertSessionHasNoErrors();
+
+        $eclipse = Product::query()->where('slug', 'eclipse')->sole();
+        $this->assertSame(['eclipse', 'eclipse_old'], $eclipse->luckPermsGroups());
+        $this->assertSame(['lp user {player} parent remove noctis', 'lp user {player} parent remove crescent', 'lp user {player} parent remove crescent_lama'], app(RankUpgrade::class)->removalCommandsFor($eclipse));
+    }
+
+    public function test_admin_status_page_shows_rank_report_state(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.server-status'))
+            ->assertOk()
+            ->assertSee('Menunggu laporan pertama');
+
+        $this->reportGroups(['noctis']);
+
+        $this->get(route('admin.server-status'))
+            ->assertOk()
+            ->assertSee('Data rank pemain')
+            ->assertDontSee('Menunggu laporan pertama');
+    }
+
+    /**
+     * @param  array<string, int>  $prices
+     * @param  list<string>  $equivalentGroups
+     */
+    private function rankProduct(string $name, int $tier, array $prices, array $equivalentGroups = []): Product
+    {
+        return Product::factory()->for($this->rankCategory, 'category')->withDurationPrices($prices)->create([
+            'name' => $name,
+            'slug' => strtolower($name),
+            'price_coins' => min($prices),
+            'type_attributes' => ['tier' => $tier, 'color' => '#ffffff', 'luckperms_group' => strtolower($name), 'equivalent_groups' => $equivalentGroups],
+        ]);
+    }
+
+    /**
+     * Sinkron penuh dari plugin dengan grup permanen pemain.
+     *
+     * @param  list<string>  $groups
+     */
+    private function reportGroups(array $groups): void
+    {
+        $this->sendToWebBridge('players', $this->playersPayload([
+            ['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'bedrock' => false, 'groups' => $groups],
+        ]))->assertOk();
+    }
+
+    private function permanentQuoteFor(Product $product): PurchaseQuote
+    {
+        $rankUpgrade = app(RankUpgrade::class);
+        $product = $product->fresh();
+
+        return $rankUpgrade->quote($product, $product->findPurchaseOption('permanen'), $rankUpgrade->standingFor($product->category, $this->player));
+    }
+
+    private function minecraftPlayer(): MinecraftPlayer
+    {
+        return MinecraftPlayer::query()->where('uuid', self::PLAYER_UUID)->sole();
+    }
+
+    private function actingAsPlayer(): static
+    {
+        return $this->withSession([StoreAccessController::SESSION_KEY => ['name' => $this->player->name, 'edition' => 'java']]);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $players
+     * @return array<string, mixed>
+     */
+    private function playersPayload(array $players, bool $groupsIncluded = true): array
+    {
+        return [
+            'version' => 1,
+            'type' => 'players',
+            'timestamp' => time(),
+            'mode' => 'full',
+            'syncId' => 'sync-'.uniqid(),
+            'batch' => ['index' => 1, 'total' => 1],
+            'groupsIncluded' => $groupsIncluded,
+            'players' => $players,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function categoryPayload(array $overrides = []): array
+    {
+        return [
+            'name' => 'Rank',
+            'slug' => 'rank',
+            'icon' => 'crown',
+            'display_type' => 'rank',
+            'description' => '',
+            'sort_order' => 1,
+            'is_active' => '1',
+            'duration_days_list' => '30',
+            'has_permanent_option' => '1',
+            'upgrade_enabled' => '1',
+            'upgrade_owned_price' => 'normal',
+            ...$overrides,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function productPayload(array $overrides = []): array
+    {
+        return [
+            'product_category_id' => $this->rankCategory->id,
+            'name' => 'Eclipse',
+            'slug' => '',
+            'benefits' => 'Prefix [ECLIPSE]',
+            'fulfillment_mode' => 'automatic',
+            'sort_order' => 3,
+            'is_active' => '1',
+            'duration_prices' => [
+                '30' => ['price_coins' => '40', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => 'lp user {player} parent addtemp eclipse 30d accumulate'],
+                'permanen' => ['price_coins' => '120', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => 'lp user {player} parent add eclipse'],
+            ],
+            ...$overrides,
+        ];
+    }
+}

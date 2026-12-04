@@ -6,9 +6,11 @@ use App\Models\Order;
 use App\Models\Server;
 use App\ProductOption;
 use App\Services\MinecraftPlayerDirectory;
+use App\Services\RankUpgrade;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -19,7 +21,7 @@ class OrderController extends Controller
     /**
      * Beli produk dari halaman detail. Produk custom wajib mengisi form-nya dulu.
      */
-    public function store(Request $request, MinecraftPlayerDirectory $directory, string $categorySlug, string $productSlug): RedirectResponse
+    public function store(Request $request, MinecraftPlayerDirectory $directory, RankUpgrade $rankUpgrade, string $categorySlug, string $productSlug): RedirectResponse
     {
         $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
         $product = $server->findActiveProduct($categorySlug, $productSlug);
@@ -40,6 +42,7 @@ class OrderController extends Controller
 
         $validated = $request->validate([
             'option' => $product->hasDurationOptions() ? ['required', 'string', Rule::in($optionKeys)] : ['nullable'],
+            'expected_price' => ['nullable', 'integer'],
             ...$product->customFieldRules(),
         ], [
             'option.required' => 'Pilih durasi dulu.',
@@ -47,8 +50,17 @@ class OrderController extends Controller
         ], $product->customFieldAttributeNames());
 
         $option = $product->findPurchaseOption($validated['option'] ?? null) ?? $product->purchaseOptions()[0];
+        $quote = $rankUpgrade->quote($product, $option, $rankUpgrade->standingFor($product->category, $player));
 
-        $order = Order::place($player, $product, $product->customInputsFrom($validated['custom'] ?? []), $option);
+        if ($quote->isOwned) {
+            throw ValidationException::withMessages(['option' => 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
+        }
+
+        if (isset($validated['expected_price']) && (int) $validated['expected_price'] !== $quote->priceCoins) {
+            throw ValidationException::withMessages(['price' => 'Harga berubah karena rank-mu baru diperbarui. Cek lagi sebelum membayar.']);
+        }
+
+        $order = Order::place($player, $product, $product->customInputsFrom($validated['custom'] ?? []), $quote);
 
         return redirect()->route('evertalemc.orders.show', $order)
             ->with('status', $product->isCustom()

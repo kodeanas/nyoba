@@ -12,6 +12,7 @@
 @php
     use App\CustomFieldType;
     use App\ProductDisplayType;
+    use App\ProductOption;
 
     $type = $category->display_type;
     $details = $product->type_attributes ?? [];
@@ -27,26 +28,31 @@
         default => '#f2c14e',
     };
     $editionLabels = ['java' => 'Java Edition', 'bedrock' => 'Bedrock Edition'];
-    $missingCoins = max($product->final_price_coins - $coinBalance, 0);
     $customFields = $product->isCustom() ? $product->customFieldDefinitions() : [];
     $formatNumber = fn (int $number): string => number_format($number, 0, ',', '.');
 
+    /** Pilihan beli: satu untuk produk biasa, satu per durasi untuk kategori berpilihan durasi. */
+    $options = $product->purchaseOptions();
+    $hasDurationOptions = $options[0]->isDurationOption;
+    $selectedOption = $product->findPurchaseOption(old('option')) ?? $options[0];
+
     /** Rincian di pop up konfirmasi beli (resources/js/dialog.js). Isian produk custom disisipkan JS setelah baris "Server". */
-    $purchaseDetails = [
+    $purchaseDetailsFor = fn (ProductOption $option): array => [
         ['label' => 'Produk', 'value' => $product->name.' ('.$category->name.')', 'style' => 'strong'],
-        ['label' => 'Masa berlaku', 'value' => $product->duration_days ? $product->duration_days.' hari' : 'Permanen'],
+        ['label' => 'Masa berlaku', 'value' => $option->durationDays ? $option->durationDays.' hari' : 'Permanen'],
         ['label' => 'Dikirim ke', 'value' => $player['name'].' · '.($editionLabels[$player['edition']] ?? $player['edition'])],
         ['label' => 'Server', 'value' => $server->name],
-        ...($product->hasDiscount() ? [
-            ['label' => 'Harga normal', 'value' => $formatNumber($product->price_coins).' Coin', 'style' => 'strike', 'divider' => true],
-            ['label' => 'Diskon '.$product->discount_label, 'value' => '−'.$formatNumber($product->discount_coins).' Coin', 'style' => 'positive'],
-            ['label' => 'Harga', 'value' => $formatNumber($product->final_price_coins).' Coin', 'style' => 'strong'],
+        ...($option->hasDiscount() ? [
+            ['label' => 'Harga normal', 'value' => $formatNumber($option->priceCoins).' Coin', 'style' => 'strike', 'divider' => true],
+            ['label' => 'Diskon '.$option->discountLabel(), 'value' => '−'.$formatNumber($option->discountCoins()).' Coin', 'style' => 'positive'],
+            ['label' => 'Harga', 'value' => $formatNumber($option->finalPriceCoins()).' Coin', 'style' => 'strong'],
         ] : [
-            ['label' => 'Harga', 'value' => $formatNumber($product->final_price_coins).' Coin', 'style' => 'strong', 'divider' => true],
+            ['label' => 'Harga', 'value' => $formatNumber($option->finalPriceCoins()).' Coin', 'style' => 'strong', 'divider' => true],
         ]),
         ['label' => 'Saldo sekarang', 'value' => $formatNumber($coinBalance).' Coin'],
-        ['label' => 'Saldo setelah beli', 'value' => $formatNumber($coinBalance - $product->final_price_coins).' Coin', 'style' => 'strong'],
+        ['label' => 'Saldo setelah beli', 'value' => $formatNumber($coinBalance - $option->finalPriceCoins()).' Coin', 'style' => 'strong'],
     ];
+    $confirmLabelFor = fn (ProductOption $option): string => 'Bayar '.$formatNumber($option->finalPriceCoins()).' Coin';
     $purchaseNote = $product->isCustom()
         ? 'Setelah bayar kamu dapat kode pesanan. Kirim kode itu ke WhatsApp admin supaya pesananmu diproses. Pembelian tidak bisa dibatalkan.'
         : 'Item dikirim otomatis ke akunmu, biasanya kurang dari 1 menit. Pastikan nickname di atas benar, karena pembelian tidak bisa dibatalkan.';
@@ -138,7 +144,7 @@
                             <div class="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 text-iron-200">
                                 <x-icon name="clock" class="size-3.5" />
                                 <dt class="sr-only">Masa berlaku</dt>
-                                <dd>{{ $product->duration_days ? 'Berlaku '.$product->duration_days.' hari' : 'Permanen' }}</dd>
+                                <dd>{{ $hasDurationOptions ? $product->purchaseOptionsSummary() : $selectedOption->validityLabel() }}</dd>
                             </div>
                             @if ($product->isCustom())
                                 <div class="flex items-center gap-1.5 rounded-full bg-amethyst-500/15 px-3 py-1 font-semibold text-amethyst-400">
@@ -155,57 +161,79 @@
                             @endif
                         </dl>
 
-                        {{-- Harga --}}
-                        <div class="mt-5 rounded-xl bg-ink-950/60 p-4 ring-1 ring-white/5">
-                            @if ($product->hasDiscount())
-                                <div class="flex items-center justify-between gap-2 text-sm">
-                                    <span class="text-iron-400">Harga normal</span>
-                                    <span class="text-red-400 line-through">{{ $formatNumber($product->price_coins) }} Coin</span>
-                                </div>
-                                <div class="mt-1 flex items-center justify-between gap-2 text-sm">
-                                    <span class="text-iron-400">Diskon</span>
-                                    <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $product->discount_label }}</span>
-                                </div>
-                                <div class="my-3 border-t border-white/8"></div>
+                        <form method="POST" action="{{ route('evertalemc.store.purchase', [$category->slug, $product->slug]) }}" novalidate data-purchase-form
+                            data-confirm-title="Konfirmasi pembelian"
+                            data-confirm="Periksa lagi rincian di bawah. Saldo Coin langsung terpotong setelah kamu bayar."
+                            data-confirm-details="{{ json_encode($purchaseDetailsFor($selectedOption)) }}" data-confirm-fields-after="4"
+                            data-confirm-note="{{ $purchaseNote }}"
+                            data-confirm-label="{{ $confirmLabelFor($selectedOption) }}">
+                            @csrf
+
+                            {{-- Pilihan durasi --}}
+                            @if ($hasDurationOptions)
+                                <fieldset class="mt-5">
+                                    <legend class="text-xs font-bold uppercase tracking-wider text-iron-400">Pilih durasi</legend>
+                                    <div class="mt-2 grid grid-cols-2 gap-2">
+                                        @foreach ($options as $option)
+                                            <label class="group relative flex cursor-pointer flex-col rounded-xl border-2 border-white/10 bg-ink-950/50 px-3 py-2.5 transition hover:border-white/25 has-checked:border-(--accent) has-checked:bg-white/5 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
+                                                <input type="radio" name="option" value="{{ $option->key }}" class="sr-only" @checked($option->key === $selectedOption->key)
+                                                    data-purchase-option
+                                                    data-confirm-details="{{ json_encode($purchaseDetailsFor($option)) }}"
+                                                    data-confirm-label="{{ $confirmLabelFor($option) }}">
+                                                <span class="flex items-center justify-between gap-2">
+                                                    <span class="text-sm font-bold text-white">{{ $option->label() }}</span>
+                                                    @if ($option->hasDiscount())
+                                                        <span class="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{{ $option->discountLabel() }}</span>
+                                                    @endif
+                                                </span>
+                                                <span class="mt-0.5 text-xs text-iron-300">{{ $formatNumber($option->finalPriceCoins()) }} Coin</span>
+                                                <x-icon name="check" class="absolute -top-2 -right-2 hidden size-5 rounded-full bg-(--accent) p-0.5 text-ink-950 group-has-checked:block" />
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('option')
+                                        <p class="admin-error">{{ $message }}</p>
+                                    @enderror
+                                </fieldset>
                             @endif
-                            <div class="flex items-end justify-between gap-2">
-                                <span class="text-xs font-bold uppercase tracking-wider text-iron-400">Harga</span>
-                                <x-coin-price :amount="$product->final_price_coins" size="lg" />
+
+                            {{-- Harga (satu panel per pilihan, yang tampil mengikuti pilihan durasi) --}}
+                            @foreach ($options as $option)
+                                <div class="mt-5 rounded-xl bg-ink-950/60 p-4 ring-1 ring-white/5" data-option-panel="{{ $option->key }}" @if ($option->key !== $selectedOption->key) hidden @endif>
+                                    @if ($option->hasDiscount())
+                                        <div class="flex items-center justify-between gap-2 text-sm">
+                                            <span class="text-iron-400">Harga normal</span>
+                                            <span class="text-red-400 line-through">{{ $formatNumber($option->priceCoins) }} Coin</span>
+                                        </div>
+                                        <div class="mt-1 flex items-center justify-between gap-2 text-sm">
+                                            <span class="text-iron-400">Diskon</span>
+                                            <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $option->discountLabel() }}</span>
+                                        </div>
+                                        <div class="my-3 border-t border-white/8"></div>
+                                    @endif
+                                    <div class="flex items-end justify-between gap-2">
+                                        <span class="text-xs font-bold uppercase tracking-wider text-iron-400">Harga{{ $hasDurationOptions ? ' · '.$option->label() : '' }}</span>
+                                        <x-coin-price :amount="$option->finalPriceCoins()" size="lg" />
+                                    </div>
+                                    @if ($option->hasDiscount())
+                                        <p class="mt-2 text-right text-xs font-semibold text-emerald-400">Hemat {{ $formatNumber($option->discountCoins()) }} Coin</p>
+                                    @endif
+                                </div>
+                            @endforeach
+
+                            {{-- Saldo + beli --}}
+                            <div class="mt-4 flex items-center justify-between gap-2 text-sm">
+                                <span class="text-iron-400">Saldo kamu</span>
+                                <x-coin-price :amount="$coinBalance" size="sm" />
                             </div>
-                            @if ($product->hasDiscount())
-                                <p class="mt-2 text-right text-xs font-semibold text-emerald-400">Hemat {{ $formatNumber($product->discount_coins) }} Coin</p>
-                            @endif
-                        </div>
 
-                        {{-- Saldo + beli --}}
-                        <div class="mt-4 flex items-center justify-between gap-2 text-sm">
-                            <span class="text-iron-400">Saldo kamu</span>
-                            <x-coin-price :amount="$coinBalance" size="sm" />
-                        </div>
+                            @error('coins')
+                                <p class="mt-3 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300" role="alert">
+                                    <x-icon name="alert" class="mt-0.5 shrink-0" /> {{ $message }}
+                                </p>
+                            @enderror
 
-                        @error('coins')
-                            <p class="mt-3 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300" role="alert">
-                                <x-icon name="alert" class="mt-0.5 shrink-0" /> {{ $message }}
-                            </p>
-                        @enderror
-
-                        @if ($missingCoins > 0)
-                            <p class="mt-3 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                                <x-icon name="alert" class="mt-0.5 shrink-0" />
-                                Saldo kurang {{ $formatNumber($missingCoins) }} Coin. Top up dulu, lalu kembali ke halaman ini.
-                            </p>
-                            <a href="{{ route('evertalemc.topups.index') }}" class="btn-block mt-3 w-full bg-gold-400 py-3 text-ink-950">
-                                <x-icon name="coins" /> Top Up Coin
-                            </a>
-                        @else
-                            <form method="POST" action="{{ route('evertalemc.store.purchase', [$category->slug, $product->slug]) }}" class="mt-4" novalidate data-purchase-form
-                                data-confirm-title="Konfirmasi pembelian"
-                                data-confirm="Periksa lagi rincian di bawah. Saldo Coin langsung terpotong setelah kamu bayar."
-                                data-confirm-details="{{ json_encode($purchaseDetails) }}" data-confirm-fields-after="4"
-                                data-confirm-note="{{ $purchaseNote }}"
-                                data-confirm-label="Bayar {{ $formatNumber($product->final_price_coins) }} Coin">
-                                @csrf
-
+                            <div class="mt-4">
                                 @if ($product->isCustom())
                                     <div class="mb-4 space-y-4 border-t border-white/8 pt-4">
                                         <p class="text-sm font-bold text-white">Isi permintaanmu</p>
@@ -243,14 +271,32 @@
                                     </div>
                                 @endif
 
-                                <button type="submit" class="btn-block w-full bg-gold-400 py-3 text-ink-950">
-                                    <x-icon name="cart" /> Beli sekarang
-                                </button>
-                                @if ($product->isCustom())
-                                    <p class="mt-2 text-center text-xs text-iron-400">Setelah bayar kamu dapat kode pesanan untuk dikirim ke WhatsApp admin.</p>
-                                @endif
-                            </form>
-                        @endif
+                                {{-- Tombol beli, atau Top Up kalau saldo kurang untuk pilihan ini --}}
+                                @foreach ($options as $option)
+                                    @php
+                                        $missingCoins = max($option->finalPriceCoins() - $coinBalance, 0);
+                                    @endphp
+                                    <div data-option-action="{{ $option->key }}" @if ($option->key !== $selectedOption->key) hidden @endif>
+                                        @if ($missingCoins > 0)
+                                            <p class="flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                                                <x-icon name="alert" class="mt-0.5 shrink-0" />
+                                                Saldo kurang {{ $formatNumber($missingCoins) }} Coin. Top up dulu, lalu kembali ke halaman ini.
+                                            </p>
+                                            <a href="{{ route('evertalemc.topups.index') }}" class="btn-block mt-3 w-full bg-gold-400 py-3 text-ink-950">
+                                                <x-icon name="coins" /> Top Up Coin
+                                            </a>
+                                        @else
+                                            <button type="submit" class="btn-block w-full bg-gold-400 py-3 text-ink-950">
+                                                <x-icon name="cart" /> Beli sekarang
+                                            </button>
+                                            @if ($product->isCustom())
+                                                <p class="mt-2 text-center text-xs text-iron-400">Setelah bayar kamu dapat kode pesanan untuk dikirim ke WhatsApp admin.</p>
+                                            @endif
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </form>
                     </div>
 
                     {{-- Akun penerima --}}

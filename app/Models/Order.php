@@ -6,6 +6,7 @@ use App\CoinTransactionType;
 use App\DeliveryStatus;
 use App\FulfillmentMode;
 use App\OrderStatus;
+use App\ProductOption;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +22,7 @@ use LogicException;
  * Pesanan store, dibayar dengan Coin. Produk custom diproses admin: pemain mengirim kode ke WhatsApp admin.
  */
 #[Fillable([
-    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'price_coins',
+    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'option_label', 'price_coins',
     'fulfillment_mode', 'custom_inputs', 'status', 'admin_note', 'processed_at',
 ])]
 class Order extends Model
@@ -57,11 +58,14 @@ class Order extends Model
      *
      * @throws ValidationException saldo tidak cukup
      */
-    public static function place(Player $player, Product $product, array $customInputs = []): self
+    public static function place(Player $player, Product $product, array $customInputs = [], ?ProductOption $option = null): self
     {
-        return DB::transaction(function () use ($player, $product, $customInputs): self {
+        $option ??= $product->purchaseOptions()[0];
+
+        return DB::transaction(function () use ($player, $product, $customInputs, $option): self {
             $wallet = Player::lockWallet($player->id);
-            $price = $product->final_price_coins;
+            $price = $option->finalPriceCoins();
+            $productName = $option->isDurationOption ? "{$product->name} ({$option->label()})" : $product->name;
 
             if ($wallet->coin_balance < $price) {
                 throw ValidationException::withMessages(['coins' => 'Saldo Coin kamu tidak cukup untuk membeli produk ini.']);
@@ -72,18 +76,19 @@ class Order extends Model
                 'server_id' => $product->category->server_id,
                 'player_id' => $player->id,
                 'product_id' => $product->id,
-                'product_name' => $product->name,
+                'product_name' => $productName,
                 'category_name' => $product->category->name,
+                'option_label' => $option->isDurationOption ? $option->label() : null,
                 'price_coins' => $price,
                 'fulfillment_mode' => $product->fulfillment_mode,
                 'custom_inputs' => $customInputs === [] ? null : $customInputs,
                 'status' => OrderStatus::Pending,
             ]);
 
-            $wallet->applyCoinChange(-$price, CoinTransactionType::Purchase, "Beli {$product->name} ({$order->code})", $order);
+            $wallet->applyCoinChange(-$price, CoinTransactionType::Purchase, "Beli {$productName} ({$order->code})", $order);
             $player->setAttribute('coin_balance', $wallet->coin_balance);
 
-            OrderDelivery::createFor($order, $wallet, $product);
+            OrderDelivery::createFor($order, $wallet, $product, $option);
 
             return $order;
         });

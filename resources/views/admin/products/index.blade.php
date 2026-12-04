@@ -114,16 +114,19 @@
                                     </div>
                                 </td>
                                 <td class="row-start-2 md:px-5 md:py-4">
+                                    @php
+                                        $cheapestOption = $product->cheapestOption();
+                                    @endphp
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <x-coin-price :amount="number_format($product->final_price_coins, 0, ',', '.')"
-                                            :old="$product->hasDiscount() ? number_format($product->price_coins, 0, ',', '.') : null" size="sm" />
-                                        @if ($product->hasDiscount())
-                                            <span class="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-black text-red-300">{{ $product->discount_label }}</span>
+                                        <x-coin-price :amount="$cheapestOption->finalPriceCoins()"
+                                            :old="$cheapestOption->hasDiscount() ? $cheapestOption->priceCoins : null" :from="$product->hasDurationOptions() && count($product->purchaseOptions()) > 1" size="sm" />
+                                        @if ($cheapestOption->hasDiscount())
+                                            <span class="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-black text-red-300">{{ $cheapestOption->discountLabel() }}</span>
                                         @endif
                                     </div>
                                 </td>
                                 <td class="hidden px-5 py-4 text-iron-300 xl:table-cell">
-                                    {{ $product->duration_days ? $product->duration_days.' hari' : 'Permanen' }}
+                                    {{ $product->hasDurationOptions() ? $product->purchaseOptionsSummary() : $cheapestOption->label() }}
                                 </td>
                                 <td class="row-start-1 col-start-2 justify-self-end md:px-5 md:py-4">
                                     @if ($product->is_active && $product->category->is_active)

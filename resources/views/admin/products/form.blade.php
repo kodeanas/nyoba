@@ -19,6 +19,7 @@
 
     $selectedCategoryId = (int) old('product_category_id', $product->product_category_id);
     $selectedType = $categories->firstWhere('id', $selectedCategoryId)?->display_type ?? $categories->first()?->display_type;
+    $usesDurations = (bool) ($categories->firstWhere('id', $selectedCategoryId) ?? $categories->first())?->hasDurationOptions();
     $attribute = fn (string $key, mixed $default = null): mixed => old("type_attributes.{$key}", $product->type_attributes[$key] ?? $default);
     $lines = fn (mixed $value): string => implode("\n", (array) $value);
     $typeTitles = [
@@ -45,7 +46,7 @@
                 <select id="product_category_id" name="product_category_id" class="admin-input" data-product-category
                     @error('product_category_id') aria-invalid="true" @enderror>
                     @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" data-display-type="{{ $category->display_type->value }}" @selected($selectedCategoryId === $category->id)>
+                        <option value="{{ $category->id }}" data-display-type="{{ $category->display_type->value }}" data-duration-options="{{ $category->hasDurationOptions() ? '1' : '' }}" @selected($selectedCategoryId === $category->id)>
                             {{ $category->name }} — {{ $category->display_type->label() }}{{ $category->is_active ? '' : ' (disembunyikan)' }}
                         </option>
                     @endforeach
@@ -194,11 +195,21 @@
         </section>
 
         {{-- Pengiriman: otomatis (command) atau custom (isian + kode WhatsApp) --}}
-        @include('admin.products.fulfillment-section', ['lines' => $lines])
+        @include('admin.products.fulfillment-section', ['lines' => $lines, 'usesDurations' => $usesDurations])
+
+        {{-- Harga & command per durasi (kategori berpilihan durasi). Satu panel per kategori, yang tampil mengikuti kategori terpilih. --}}
+        @foreach ($categories->filter->hasDurationOptions() as $durationCategory)
+            @include('admin.products.duration-prices', [
+                'durationCategory' => $durationCategory,
+                'isSelected' => $durationCategory->id === ($selectedCategoryId ?: $categories->first()?->id),
+                'lines' => $lines,
+            ])
+        @endforeach
     </div>
 
     <div class="space-y-6">
         {{-- Harga --}}
+        <fieldset class="min-w-0" data-pricing-single @if ($usesDurations) hidden disabled @endif>
         <section class="card space-y-5 p-5 sm:p-6" data-discount>
             <h2 class="font-display text-xl text-white">Harga</h2>
 
@@ -255,6 +266,7 @@
                 @enderror
             </div>
         </section>
+        </fieldset>
 
         {{-- Tampilan di store --}}
         <section class="card space-y-5 p-5 sm:p-6">

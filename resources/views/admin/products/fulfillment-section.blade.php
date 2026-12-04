@@ -33,14 +33,19 @@
     {{-- Otomatis: command server --}}
     <fieldset class="mt-5" data-fulfillment-panel="{{ FulfillmentMode::Automatic->value }}"
         @if ($selectedMode !== FulfillmentMode::Automatic->value) hidden disabled @endif>
-        <label for="delivery_commands" class="admin-label">Command pengiriman</label>
-        <textarea id="delivery_commands" name="delivery_commands" rows="3" class="admin-input font-mono" placeholder="lp user {player} parent set lunaris"
-            @error('delivery_commands*') aria-invalid="true" @enderror>{{ $lines(old('delivery_commands', $product->delivery_commands ?? [])) }}</textarea>
-        @error('delivery_commands*')
-            <p class="admin-error">{{ $message }}</p>
-        @else
-            <p class="admin-hint">Dijalankan console server, satu per baris tanpa <code class="text-iron-300">/</code>. <code class="text-iron-300">{player}</code> diganti nickname pembeli, <code class="text-iron-300">{uuid}</code> dengan UUID-nya.</p>
-        @enderror
+        <fieldset class="min-w-0" data-pricing-single @if ($usesDurations ?? false) hidden disabled @endif>
+            <label for="delivery_commands" class="admin-label">Command pengiriman</label>
+            <textarea id="delivery_commands" name="delivery_commands" rows="3" class="admin-input font-mono" placeholder="lp user {player} parent set lunaris"
+                @error('delivery_commands*') aria-invalid="true" @enderror>{{ $lines(old('delivery_commands', $product->delivery_commands ?? [])) }}</textarea>
+            @error('delivery_commands*')
+                <p class="admin-error">{{ $message }}</p>
+            @else
+                <p class="admin-hint">Dijalankan console server, satu per baris tanpa <code class="text-iron-300">/</code>. <code class="text-iron-300">{player}</code> diganti nickname pembeli, <code class="text-iron-300">{uuid}</code> dengan UUID-nya.</p>
+            @enderror
+        </fieldset>
+        <p class="admin-hint" data-pricing-durations-note @unless ($usesDurations ?? false) hidden @endunless>
+            Command diisi per durasi di bagian <span class="text-iron-200">Harga per durasi</span>.
+        </p>
 
         <label class="mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
             <span>

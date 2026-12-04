@@ -10,6 +10,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ProductCategoryRequest extends FormRequest
 {
@@ -40,8 +41,28 @@ class ProductCategoryRequest extends FormRequest
             'icon' => ['required', 'string', Rule::in(array_keys(ProductCategory::ICONS))],
             'display_type' => ['required', Rule::enum(ProductDisplayType::class)->only(ProductDisplayType::available())],
             'description' => ['nullable', 'string', 'max:300'],
+            'duration_options' => ['nullable', 'array', 'max:'.ProductCategory::MAX_DURATION_OPTIONS],
+            'duration_options.*' => ['nullable', 'integer', 'min:1', 'max:3650', 'distinct'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
+        ];
+    }
+
+    /**
+     * Pilihan durasi harus minimal 2 (mis. 30 hari + Permanen). Satu pilihan saja sama dengan produk biasa.
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $options = (array) $this->input('duration_options', []);
+
+                if (count($options) === 1 && ! $validator->errors()->has('duration_options*')) {
+                    $validator->errors()->add('duration_options', 'Isi minimal 2 pilihan durasi, atau kosongkan semuanya untuk mematikan.');
+                }
+            },
         ];
     }
 
@@ -68,6 +89,11 @@ class ProductCategoryRequest extends FormRequest
         return [
             'slug.unique' => 'Slug ini sudah dipakai kategori lain di server yang sama.',
             'slug.alpha_dash' => 'Slug hanya boleh huruf, angka, strip (-), dan underscore (_).',
+            'duration_options.max' => 'Maksimal '.ProductCategory::MAX_DURATION_OPTIONS.' pilihan durasi.',
+            'duration_options.*.integer' => 'Durasi harus berupa angka hari, dipisah koma. Contoh: 30, 60, 90.',
+            'duration_options.*.min' => 'Durasi minimal 1 hari.',
+            'duration_options.*.max' => 'Durasi maksimal 3650 hari.',
+            'duration_options.*.distinct' => 'Ada durasi yang ditulis dua kali.',
             'display_type.enum' => 'Pilih tipe tampilan yang tersedia.',
         ];
     }
@@ -80,6 +106,24 @@ class ProductCategoryRequest extends FormRequest
         $this->merge([
             'slug' => Str::slug((string) ($this->input('slug') ?: $this->input('name'))),
             'is_active' => $this->boolean('is_active'),
+            'duration_options' => $this->durationOptionsFromForm(),
         ]);
+    }
+
+    /**
+     * Form: daftar hari dipisah koma ("30, 60") + centang "Permanen". Disimpan sebagai [30, 60, null], atau null bila kosong.
+     *
+     * @return list<int|string|null>|null
+     */
+    private function durationOptionsFromForm(): ?array
+    {
+        $tokens = preg_split('/[\s,;]+/', trim((string) $this->input('duration_days_list')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $options = array_map(fn (string $token): int|string => ctype_digit($token) ? (int) $token : $token, $tokens);
+
+        if ($this->boolean('has_permanent_option')) {
+            $options[] = null;
+        }
+
+        return $options === [] ? null : $options;
     }
 }

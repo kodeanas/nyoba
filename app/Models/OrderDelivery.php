@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\DeliveryStatus;
 use App\FulfillmentMode;
+use App\ProductOption;
 use Database\Factories\OrderDeliveryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,9 +58,10 @@ class OrderDelivery extends Model
      * Buat pengiriman untuk pesanan produk otomatis. {player} di command diganti nama pemain, {uuid} dengan UUID-nya.
      * Produk custom (diproses admin lewat WhatsApp) atau tanpa command tidak membuat pengiriman.
      */
-    public static function createFor(Order $order, Player $player, Product $product): ?self
+    public static function createFor(Order $order, Player $player, Product $product, ?ProductOption $option = null): ?self
     {
-        $commands = array_values(array_filter(array_map('trim', $product->delivery_commands ?? []), fn (string $command): bool => $command !== ''));
+        $option ??= $product->purchaseOptions()[0];
+        $commands = array_values(array_filter(array_map('trim', $option->deliveryCommands), fn (string $command): bool => $command !== ''));
 
         if ($product->fulfillment_mode !== FulfillmentMode::Automatic || $commands === []) {
             return null;

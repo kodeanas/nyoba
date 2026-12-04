@@ -18,8 +18,8 @@
 
     /** Diskon persen terbesar di kategori ini, untuk label promo di header. */
     $biggestDiscountPercent = (int) $products
-        ->filter->hasDiscount()
-        ->map(fn ($product) => (int) round($product->discount_coins / max($product->price_coins, 1) * 100))
+        ->flatMap(fn ($product) => $product->purchaseOptions())
+        ->map(fn ($option) => $option->discountPercent())
         ->max();
 
     /** Data contoh — nanti dari riwayat transaksi. */

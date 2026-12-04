@@ -15,6 +15,10 @@ export default defineConfig({
                 bunny('Lilita One', {
                     weights: [400],
                 }),
+                /* Font pixel untuk tagline beranda (lisensi OFL). */
+                bunny('Pixelify Sans', {
+                    weights: [400, 600],
+                }),
             ],
         }),
         tailwindcss(),

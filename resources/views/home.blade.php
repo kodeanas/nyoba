@@ -51,10 +51,10 @@
             {{-- Logo server --}}
             @if ($server->logoUrl())
                 <img src="{{ $server->logoUrl() }}" alt="{{ $server->name }}"
-                    class="logo-outline-strong w-[min(46rem,86vw)] max-h-[26vh] object-contain sm:max-h-[34vh] short:max-h-[27vh]">
+                    class="logo-outline-strong logo-float w-[min(46rem,86vw)] max-h-[26vh] object-contain sm:max-h-[34vh] short:max-h-[27vh]">
             @endif
 
-            <h1 class="mt-4 font-display text-[1.75rem]/tight text-balance text-white sm:mt-5 sm:text-5xl lg:text-[3.5rem] short:mt-3 short:lg:text-5xl">{{ $server->tagline ?: $server->name }}</h1>
+            <h1 class="mt-4 font-pixel text-[1.75rem]/tight font-semibold text-balance text-white sm:mt-5 sm:text-5xl lg:text-[3.5rem] short:mt-3 short:lg:text-5xl" data-typewriter>{{ $server->tagline ?: $server->name }}</h1>
             @if ($server->subtitle)
                 <p class="mx-auto mt-2 max-w-2xl text-sm text-balance text-iron-200 sm:mt-3 sm:text-lg">{{ $server->subtitle }}</p>
             @endif
@@ -131,7 +131,7 @@
     {{-- ============ BANNER PROMO (CAROUSEL) ============ --}}
     {{-- Diatur di admin (Promo Banner). Geser manual (swipe/scroll-snap) tetap jalan tanpa JS; JS di app.js menambah autoplay, panah, dan dot. --}}
     @if ($promoBanners->isNotEmpty())
-    <section id="banner" class="mx-auto mt-10 max-w-6xl scroll-mt-6 px-4" data-carousel aria-roledescription="carousel" aria-label="Banner promo">
+    <section id="banner" class="mx-auto mt-10 max-w-6xl scroll-mt-6 px-4" data-reveal data-carousel aria-roledescription="carousel" aria-label="Banner promo">
         <div class="group/carousel relative">
             <div data-carousel-track class="relative flex snap-x snap-mandatory overflow-x-auto scroll-smooth rounded-2xl border border-white/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 @foreach ($promoBanners as $banner)
@@ -166,12 +166,12 @@
 
     {{-- ============ DOLAR IN-GAME ============ --}}
     @if ($balanceCategory && $balancePackages->isNotEmpty())
-        <x-balance-topup-grid :category="$balanceCategory" :packages="$balancePackages" id="promo" class="mt-16 scroll-mt-6" />
+        <x-balance-topup-grid :category="$balanceCategory" :packages="$balancePackages" id="promo" class="mt-16 scroll-mt-6" data-reveal />
     @endif
 
     {{-- ============ RANK POPULER ============ --}}
     @if ($rankCategory && $featuredRanks->isNotEmpty())
-    <section id="rank" class="mx-auto mt-16 max-w-6xl scroll-mt-6 px-4" data-carousel data-carousel-autoplay="false" aria-label="Rank populer">
+    <section id="rank" class="mx-auto mt-16 max-w-6xl scroll-mt-6 px-4" data-reveal data-carousel data-carousel-autoplay="false" aria-label="Rank populer">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <p class="text-xs font-bold uppercase tracking-[0.25em] text-amethyst-400">Store » Rank</p>
@@ -199,7 +199,7 @@
     @endif
 
     {{-- ============ BERITA + SIDEBAR ============ --}}
-    <section class="mx-auto mt-16 grid max-w-6xl gap-6 px-4 lg:grid-cols-[1fr_20rem]">
+    <section class="mx-auto mt-16 grid max-w-6xl gap-6 px-4 lg:grid-cols-[1fr_20rem]" data-reveal="stagger">
         <div class="space-y-4">
             <h2 class="font-display text-3xl text-white">Berita Terbaru</h2>
 
@@ -242,7 +242,7 @@
     </section>
 
     {{-- ============ LEADERBOARD + VOTE PARTY ============ --}}
-    <section id="komunitas" class="mx-auto mt-16 grid max-w-6xl scroll-mt-6 gap-6 px-4 pb-16 lg:grid-cols-[1.15fr_1fr]">
+    <section id="komunitas" class="mx-auto mt-16 grid max-w-6xl scroll-mt-6 gap-6 px-4 pb-16 lg:grid-cols-[1.15fr_1fr]" data-reveal="stagger">
 
         {{-- Leaderboard: Top Balance --}}
         <div class="card overflow-hidden">

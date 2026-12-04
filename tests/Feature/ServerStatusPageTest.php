@@ -73,13 +73,14 @@ class ServerStatusPageTest extends TestCase
         $this->storeStatus();
         $this->storeEconomy();
 
-        $this->get(route('evertalemc.home'))
+        $response = $this->get(route('evertalemc.home'))
             ->assertOk()
             ->assertSee('Online')
             ->assertSee('37')
             ->assertSee('/ 50 vote', false)
-            ->assertSeeInOrder(['Top Balance', 'Steve', '$50.000', 'Alex'])
-            ->assertDontSee('128');
+            ->assertSeeInOrder(['Top Balance', 'Steve', '$50.000', 'Alex']);
+
+        $this->assertDoesNotShowDummyOnlineCount($response->getContent());
     }
 
     public function test_landing_and_store_show_the_real_online_count(): void
@@ -87,7 +88,16 @@ class ServerStatusPageTest extends TestCase
         $this->storeStatus(online: 42);
 
         $this->get(route('landing'))->assertOk()->assertSee('42 pemain online');
-        $this->get(route('evertalemc.store'))->assertOk()->assertSee('pemain online')->assertDontSee('128');
+        $store = $this->get(route('evertalemc.store'))->assertOk()->assertSee('pemain online');
+        $this->assertDoesNotShowDummyOnlineCount($store->getContent());
+    }
+
+    /**
+     * Angka contoh lama "128" tidak boleh muncul. Dicek sebagai angka utuh supaya hash nama file aset (mis. "a12897") tidak ikut terhitung.
+     */
+    private function assertDoesNotShowDummyOnlineCount(string $html): void
+    {
+        $this->assertDoesNotMatchRegularExpression('/\b128\b/', strip_tags($html));
     }
 
     public function test_admin_status_page_shows_performance_and_plugin_settings(): void

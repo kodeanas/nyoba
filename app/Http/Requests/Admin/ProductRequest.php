@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
 use App\ProductDisplayType;
+use App\ProductOption;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -56,19 +57,21 @@ class ProductRequest extends FormRequest
             ],
             'short_description' => ['nullable', 'string', 'max:160'],
             'badge' => ['nullable', 'string', 'max:30'],
-            'price_coins' => ['required', 'integer', 'min:1', 'max:1000000'],
-            'discount_type' => ['nullable', Rule::enum(DiscountType::class)],
-            'discount_value' => [
-                'nullable', 'required_with:discount_type', 'integer', 'min:1',
-                Rule::when($this->input('discount_type') === DiscountType::Percent->value, ['max:99']),
-                Rule::when($this->input('discount_type') === DiscountType::Fixed->value, ['lt:price_coins']),
-            ],
-            'duration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+            ...($this->usesDurationOptions() ? $this->durationPriceRules() : [
+                'price_coins' => ['required', 'integer', 'min:1', 'max:1000000'],
+                'discount_type' => ['nullable', Rule::enum(DiscountType::class)],
+                'discount_value' => [
+                    'nullable', 'required_with:discount_type', 'integer', 'min:1',
+                    Rule::when($this->input('discount_type') === DiscountType::Percent->value, ['max:99']),
+                    Rule::when($this->input('discount_type') === DiscountType::Fixed->value, ['lt:price_coins']),
+                ],
+                'duration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+                'delivery_commands' => ['array', 'max:10', 'required_if:fulfillment_mode,'.FulfillmentMode::Automatic->value],
+                'delivery_commands.*' => ['string', 'max:255'],
+            ]),
             'benefits' => ['array', 'max:20'],
             'benefits.*' => ['string', 'max:120'],
             'fulfillment_mode' => ['required', Rule::enum(FulfillmentMode::class)],
-            'delivery_commands' => ['array', 'max:10', 'required_if:fulfillment_mode,'.FulfillmentMode::Automatic->value],
-            'delivery_commands.*' => ['string', 'max:255'],
             'requires_online' => ['boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
@@ -80,6 +83,48 @@ class ProductRequest extends FormRequest
             ...$this->typeAttributeRules(),
             ...$this->imageRules(),
         ];
+    }
+
+    /**
+     * Harga, diskon, dan command per pilihan durasi kategori. Durasi yang harganya dikosongkan tidak dijual.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function durationPriceRules(): array
+    {
+        $rules = [];
+
+        foreach ($this->durationOptionKeys() as $key) {
+            $prefix = "duration_prices.{$key}";
+            $discountType = $this->input("{$prefix}.discount_type");
+
+            $rules["{$prefix}.price_coins"] = ['nullable', 'integer', 'min:1', 'max:1000000'];
+            $rules["{$prefix}.discount_type"] = ['nullable', Rule::enum(DiscountType::class)];
+            $rules["{$prefix}.discount_value"] = [
+                'nullable', "required_with:{$prefix}.discount_type", 'integer', 'min:1',
+                Rule::when($discountType === DiscountType::Percent->value, ['max:99']),
+            ];
+            $rules["{$prefix}.delivery_commands"] = ['array', 'max:10'];
+            $rules["{$prefix}.delivery_commands.*"] = ['string', 'max:255'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Kategori terpilih memakai pilihan durasi (diatur di halaman kategori).
+     */
+    public function usesDurationOptions(): bool
+    {
+        return $this->durationOptionKeys() !== [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function durationOptionKeys(): array
+    {
+        return array_map(ProductOption::keyFor(...), $this->selectedCategory()?->durationOptionDays() ?? []);
     }
 
     /**
@@ -146,6 +191,11 @@ class ProductRequest extends FormRequest
             'benefits.*' => 'benefit',
             'delivery_commands' => 'command pengiriman',
             'delivery_commands.*' => 'command pengiriman',
+            'duration_prices.*.price_coins' => 'harga',
+            'duration_prices.*.discount_type' => 'jenis diskon',
+            'duration_prices.*.discount_value' => 'nilai diskon',
+            'duration_prices.*.delivery_commands' => 'command',
+            'duration_prices.*.delivery_commands.*' => 'command',
             'fulfillment_mode' => 'cara pengiriman',
             'custom_fields' => 'isian form',
             'custom_fields.*.label' => 'nama isian',
@@ -178,6 +228,8 @@ class ProductRequest extends FormRequest
             'discount_value.lt' => 'Potongan harus lebih kecil dari harga normal.',
             'discount_value.max' => 'Diskon persen maksimal 99%.',
             'delivery_commands.required_if' => 'Isi minimal satu command supaya produk otomatis terkirim ke pemain.',
+            'duration_prices.*.discount_value.required_with' => 'Isi nilai diskonnya.',
+            'duration_prices.*.discount_value.max' => 'Diskon persen maksimal 99%.',
             'custom_fields.*.label.distinct' => 'Nama isian tidak boleh sama.',
             'custom_fields.max' => 'Maksimal '.self::MAX_CUSTOM_FIELDS.' isian form.',
             'type_attributes.color.regex' => 'Warna harus format hex, mis. #f8d045.',
@@ -210,7 +262,32 @@ class ProductRequest extends FormRequest
             'requires_online' => $this->boolean('requires_online'),
             'custom_fields' => $this->customFieldRows(),
             'type_attributes' => $typeAttributes,
+            'duration_prices' => $this->durationPriceRows(),
         ]);
+    }
+
+    /**
+     * Baris harga per durasi: isian kosong jadi null, command "satu per baris" jadi array.
+     *
+     * @return array<string, array{price_coins: mixed, discount_type: mixed, discount_value: mixed, delivery_commands: list<string>}>
+     */
+    private function durationPriceRows(): array
+    {
+        $rows = [];
+
+        foreach ((array) $this->input('duration_prices', []) as $key => $row) {
+            $row = (array) $row;
+            $hasDiscountType = filled($row['discount_type'] ?? null);
+
+            $rows[(string) $key] = [
+                'price_coins' => filled($row['price_coins'] ?? null) ? $row['price_coins'] : null,
+                'discount_type' => $hasDiscountType ? $row['discount_type'] : null,
+                'discount_value' => $hasDiscountType && filled($row['discount_value'] ?? null) ? $row['discount_value'] : null,
+                'delivery_commands' => $this->splitLines($row['delivery_commands'] ?? null),
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -222,6 +299,12 @@ class ProductRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
+                if ($this->usesDurationOptions()) {
+                    $this->validateDurationPrices($validator);
+
+                    return;
+                }
+
                 $discountType = DiscountType::tryFrom((string) $this->input('discount_type'));
 
                 if ($validator->errors()->hasAny(['price_coins', 'discount_value']) || $discountType === null) {
@@ -235,6 +318,47 @@ class ProductRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    /**
+     * Minimal satu durasi diberi harga; diskon tidak boleh menghabiskan harga; produk otomatis wajib punya command
+     * di setiap durasi yang dijual.
+     */
+    private function validateDurationPrices(Validator $validator): void
+    {
+        $isAutomatic = $this->input('fulfillment_mode') === FulfillmentMode::Automatic->value;
+        $hasPricedOption = false;
+
+        foreach ($this->durationOptionKeys() as $key) {
+            $prefix = "duration_prices.{$key}";
+
+            if ($validator->errors()->hasAny(["{$prefix}.price_coins", "{$prefix}.discount_value"])) {
+                $hasPricedOption = true;
+
+                continue;
+            }
+
+            $priceCoins = (int) $this->input("{$prefix}.price_coins");
+
+            if ($priceCoins < 1) {
+                continue;
+            }
+
+            $hasPricedOption = true;
+            $discountType = DiscountType::tryFrom((string) $this->input("{$prefix}.discount_type"));
+
+            if ($discountType !== null && $priceCoins - $discountType->discountCoins($priceCoins, (int) $this->input("{$prefix}.discount_value")) < 1) {
+                $validator->errors()->add("{$prefix}.discount_value", 'Harga setelah diskon minimal 1 Coin.');
+            }
+
+            if ($isAutomatic && $this->input("{$prefix}.delivery_commands") === []) {
+                $validator->errors()->add("{$prefix}.delivery_commands", 'Isi minimal satu command untuk durasi ini.');
+            }
+        }
+
+        if (! $hasPricedOption) {
+            $validator->errors()->add('duration_prices', 'Isi harga minimal untuk satu durasi.');
+        }
     }
 
     /**
@@ -276,10 +400,17 @@ class ProductRequest extends FormRequest
 
     public function selectedDisplayType(): ?ProductDisplayType
     {
-        return $this->currentServer()->productCategories()
+        return $this->selectedCategory()?->display_type;
+    }
+
+    /**
+     * Kategori terpilih di server admin yang sedang dibuka (null bila tidak valid).
+     */
+    public function selectedCategory(): ?ProductCategory
+    {
+        return once(fn (): ?ProductCategory => $this->currentServer()->productCategories()
             ->whereKey($this->integer('product_category_id'))
-            ->first()
-            ?->display_type;
+            ->first());
     }
 
     private function currentServer(): Server

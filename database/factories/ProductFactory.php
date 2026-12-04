@@ -44,6 +44,23 @@ class ProductFactory extends Factory
      *
      * @param  list<array{key: string, label: string, type: string, required: bool, placeholder?: string|null}>|null  $fields
      */
+    /**
+     * Harga per durasi, mis. ['30' => 60, 'permanen' => 200]. Command otomatis memakai durasinya.
+     *
+     * @param  array<string, int>  $pricesByDuration
+     */
+    public function withDurationPrices(array $pricesByDuration): static
+    {
+        return $this->state(fn (): array => [
+            'duration_prices' => collect($pricesByDuration)->mapWithKeys(fn (int $price, string|int $key): array => [(string) $key => [
+                'price_coins' => $price,
+                'discount_type' => null,
+                'discount_value' => null,
+                'delivery_commands' => [$key === 'permanen' ? 'lp user {player} parent set vip' : "lp user {player} parent addtemp vip {$key}d accumulate"],
+            ]])->all(),
+        ]);
+    }
+
     public function custom(?array $fields = null): static
     {
         return $this->state(fn (): array => [

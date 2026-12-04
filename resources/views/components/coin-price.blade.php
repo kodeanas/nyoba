@@ -1,4 +1,4 @@
-@props(['amount', 'old' => null, 'size' => 'md'])
+@props(['amount', 'old' => null, 'size' => 'md', 'from' => false])
 
 @php
     /** Angka dari database diformat ribuan (1.250); string dipakai apa adanya. */
@@ -13,8 +13,11 @@
     ][$size];
 @endphp
 
-{{-- Harga dalam Coin (mata uang website, dibeli pakai Rupiah). --}}
+{{-- Harga dalam Coin (mata uang website, dibeli pakai Rupiah). from = harga termurah dari beberapa pilihan ("mulai"). --}}
 <span {{ $attributes->merge(['class' => 'inline-flex items-center gap-1.5']) }}>
+    @if ($from)
+        <span class="{{ $sizes['old'] }} text-iron-400">mulai</span>
+    @endif
     @if ($old)
         <span class="{{ $sizes['old'] }} text-red-400 line-through">{{ $old }}</span>
     @endif

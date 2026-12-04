@@ -106,6 +106,30 @@ class ProductController extends Controller
     }
 
     /**
+     * Kategori berpilihan durasi: harga & command disimpan per durasi; kolom harga produk diisi harga termurah
+     * (untuk urutan), sedangkan kolom diskon/command/durasi produk tidak disentuh.
+     * Harga durasi yang sudah tidak ada di kategori tetap tersimpan, siapa tahu durasinya dipakai lagi.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function withPricing(ProductRequest $request, array $attributes, ?Product $product): array
+    {
+        if (! $request->usesDurationOptions()) {
+            return $attributes;
+        }
+
+        $submittedPrices = array_intersect_key($attributes['duration_prices'] ?? [], array_flip($request->durationOptionKeys()));
+        $prices = array_filter(array_map(fn (array $row): int => (int) ($row['price_coins'] ?? 0), $submittedPrices));
+
+        return [
+            ...$attributes,
+            'duration_prices' => array_replace($product?->duration_prices ?? [], $submittedPrices),
+            'price_coins' => $prices === [] ? (int) ($product?->price_coins ?? 1) : min($prices),
+        ];
+    }
+
+    /**
      * Data tervalidasi + path gambar: upload baru menggantikan yang lama, centang "hapus" mengosongkan,
      * selain itu gambar lama tetap dipakai. Gambar milik tipe lain (kategori diganti) ikut dibuang.
      *
@@ -113,7 +137,7 @@ class ProductController extends Controller
      */
     private function productAttributes(ProductRequest $request, ?Product $product): array
     {
-        $attributes = $request->safe()->except(['images', 'remove_images']);
+        $attributes = $this->withPricing($request, $request->safe()->except(['images', 'remove_images']), $product);
         $previousTypeAttributes = $product?->type_attributes ?? [];
         $typeAttributes = $attributes['type_attributes'] ?? [];
         $imageKeys = array_keys($request->selectedDisplayType()?->imageFields() ?? []);

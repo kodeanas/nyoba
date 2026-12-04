@@ -56,7 +56,7 @@
 
         @if ($preview || $imageUrl)
             <div data-banner-image-box @class(['relative hidden aspect-2/1 w-full', '@2xl:block' => $imageUrl])>
-                <img src="{{ $imageUrl }}" alt="{{ $banner->title }}" data-banner-image
+                <img src="{{ $imageUrl }}" alt="{{ $banner->title }}" loading="lazy" decoding="async" data-banner-image
                     class="size-full object-contain drop-shadow-[0_20px_40px_rgb(0_0_0/0.6)]">
             </div>
         @endif

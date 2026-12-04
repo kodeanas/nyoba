@@ -23,6 +23,10 @@
         default => '#f2c14e',
     };
     $itemImageUrl = $product->typeImageUrl('image_path');
+    $cheapestOption = $product->cheapestOption();
+    $optionCount = count($product->purchaseOptions());
+    /** Label diskon kartu: diskon terbesar di antara pilihan durasi. */
+    $discountedOption = collect($product->purchaseOptions())->filter->hasDiscount()->sortByDesc(fn ($option) => $option->discountPercent())->first();
 @endphp
 
 <div {{ $attributes->merge(['class' => 'card group relative flex flex-col overflow-hidden p-5 transition hover:-translate-y-1']) }} style="--accent: {{ $accent }}">
@@ -37,8 +41,8 @@
             @if ($product->badge)
                 <span class="rounded bg-gold-400 px-2 py-0.5 text-xs font-bold text-ink-950">{{ $product->badge }}</span>
             @endif
-            @if ($product->hasDiscount())
-                <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $product->discount_label }}</span>
+            @if ($discountedOption)
+                <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $discountedOption->discountLabel() }}</span>
             @endif
         </div>
     </div>
@@ -91,8 +95,10 @@
     @endif
 
     <div class="relative mt-auto pt-4">
-        <x-coin-price :amount="$product->final_price_coins" :old="$product->hasDiscount() ? $product->price_coins : null" />
-        @if ($product->duration_days)
+        <x-coin-price :amount="$cheapestOption->finalPriceCoins()" :old="$cheapestOption->hasDiscount() ? $cheapestOption->priceCoins : null" :from="$optionCount > 1" />
+        @if ($cheapestOption->isDurationOption)
+            <p class="mt-1 flex items-center gap-1 text-xs text-iron-400"><x-icon name="clock" class="size-3.5" /> {{ $product->purchaseOptionsSummary() }}</p>
+        @elseif ($product->duration_days)
             <p class="mt-1 flex items-center gap-1 text-xs text-iron-400"><x-icon name="clock" class="size-3.5" /> Berlaku {{ $product->duration_days }} hari</p>
         @endif
 

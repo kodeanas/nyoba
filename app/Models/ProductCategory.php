@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\ProductDisplayType;
+use App\ProductOption;
 use Database\Factories\ProductCategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Kategori store milik satu server. display_type menentukan bentuk kartu produk di store.
  */
-#[Fillable(['server_id', 'name', 'slug', 'icon', 'display_type', 'description', 'sort_order', 'is_active'])]
+#[Fillable(['server_id', 'name', 'slug', 'icon', 'display_type', 'description', 'duration_options', 'sort_order', 'is_active'])]
 class ProductCategory extends Model
 {
     /** @use HasFactory<ProductCategoryFactory> */
@@ -44,9 +45,51 @@ class ProductCategory extends Model
     {
         return [
             'display_type' => ProductDisplayType::class,
+            'duration_options' => 'array',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    /** Batas jumlah pilihan durasi per kategori. */
+    public const MAX_DURATION_OPTIONS = 6;
+
+    /**
+     * Pilihan durasi kategori, urut dari yang tersingkat; null = Permanen (selalu terakhir).
+     * Kosong = produk di kategori ini dijual tanpa pilihan durasi.
+     *
+     * @return list<int|null>
+     */
+    public function durationOptionDays(): array
+    {
+        $days = [];
+        $hasPermanent = false;
+
+        foreach ($this->duration_options ?? [] as $value) {
+            if ($value === null) {
+                $hasPermanent = true;
+            } elseif (is_numeric($value) && (int) $value > 0) {
+                $days[] = (int) $value;
+            }
+        }
+
+        $days = array_values(array_unique($days));
+        sort($days);
+
+        return $hasPermanent ? [...$days, null] : $days;
+    }
+
+    public function hasDurationOptions(): bool
+    {
+        return $this->durationOptionDays() !== [];
+    }
+
+    /**
+     * Ringkasan untuk admin, mis. "30 hari · 60 hari · Permanen".
+     */
+    public function durationOptionsSummary(): string
+    {
+        return implode(' · ', array_map(ProductOption::labelFor(...), $this->durationOptionDays()));
     }
 
     /**

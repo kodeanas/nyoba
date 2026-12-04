@@ -189,6 +189,33 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
 });
 
 /**
+ * Pilihan durasi di halaman produk: harga & tombol beli pilihan terpilih yang tampil,
+ * dan rincian pop up konfirmasi ikut pilihan itu.
+ */
+document.querySelectorAll('[data-purchase-form]').forEach((form) => {
+    const optionInputs = form.querySelectorAll('[data-purchase-option]');
+
+    const showSelectedOption = () => {
+        const selected = form.querySelector('[data-purchase-option]:checked');
+
+        if (!selected) {
+            return;
+        }
+
+        form.querySelectorAll('[data-option-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.optionPanel !== selected.value;
+        });
+        form.querySelectorAll('[data-option-action]').forEach((action) => {
+            action.hidden = action.dataset.optionAction !== selected.value;
+        });
+        form.dataset.confirmDetails = selected.dataset.confirmDetails;
+        form.dataset.confirmLabel = selected.dataset.confirmLabel;
+    };
+
+    optionInputs.forEach((input) => input.addEventListener('change', showSelectedOption));
+});
+
+/**
  * Isian warna di form beli produk custom: color picker <-> input hex saling sinkron.
  */
 document.querySelectorAll('[data-purchase-form] [data-color-field]').forEach((field) => {
@@ -245,6 +272,31 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
     };
 
     categorySelect?.addEventListener('change', showFieldsForSelectedCategory);
+
+    // Kategori berpilihan durasi: harga & command per durasi menggantikan harga & command tunggal.
+    const durationPanels = form.querySelectorAll('[data-duration-panel]');
+    const singlePricingFields = form.querySelectorAll('[data-pricing-single]');
+    const durationsNote = form.querySelector('[data-pricing-durations-note]');
+
+    const showPricingForSelectedCategory = () => {
+        const selectedOption = categorySelect.selectedOptions[0];
+        const usesDurations = selectedOption?.dataset.durationOptions === '1';
+
+        durationPanels.forEach((panel) => {
+            const isMatch = panel.dataset.durationPanel === selectedOption?.value;
+            panel.hidden = !isMatch;
+            panel.disabled = !isMatch;
+        });
+        singlePricingFields.forEach((fieldset) => {
+            fieldset.hidden = usesDurations;
+            fieldset.disabled = usesDurations;
+        });
+        if (durationsNote) {
+            durationsNote.hidden = !usesDurations;
+        }
+    };
+
+    categorySelect?.addEventListener('change', showPricingForSelectedCategory);
 
     // Color picker <-> input hex saling sinkron, dan ikut mewarnai preview tag.
     const tagPreview = form.querySelector('[data-tag-preview]');
@@ -763,3 +815,66 @@ document.querySelectorAll('[data-rule-form]').forEach((form) => {
 
     renumber();
 });
+
+/*
+ * Efek ketik: teks asli dipecah per huruf. Pembaca layar tetap membaca kalimat utuh lewat aria-label.
+ * Pengguna yang memilih "kurangi animasi" langsung melihat teks lengkap.
+ */
+document.querySelectorAll('[data-typewriter]').forEach((element) => {
+    const text = element.textContent.trim();
+
+    if (text === '' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    const characters = Array.from(text).map((character) => {
+        const span = document.createElement('span');
+        span.className = 'typewriter-char';
+        span.setAttribute('aria-hidden', 'true');
+        span.textContent = character;
+
+        return span;
+    });
+
+    element.setAttribute('aria-label', text);
+    element.replaceChildren(...characters);
+
+    const millisecondsPerCharacter = 60;
+    let typedCount = 0;
+
+    const typeNextCharacter = () => {
+        characters[typedCount - 1]?.classList.remove('has-caret');
+        characters[typedCount].classList.add('is-typed', 'has-caret');
+        typedCount++;
+
+        if (typedCount < characters.length) {
+            window.setTimeout(typeNextCharacter, millisecondsPerCharacter);
+        }
+    };
+
+    window.setTimeout(typeNextCharacter, 400);
+});
+
+/*
+ * Section beranda muncul pelan saat discroll sampai. Tanpa JS atau dengan "kurangi animasi", semua langsung tampil.
+ */
+const revealSections = document.querySelectorAll('[data-reveal]');
+
+if (revealSections.length > 0 && 'IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const revealObserver = new IntersectionObserver(
+        (entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-revealed');
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        },
+        { rootMargin: '0px 0px -10% 0px' },
+    );
+
+    revealSections.forEach((section) => {
+        section.classList.add('reveal-pending');
+        revealObserver.observe(section);
+    });
+}

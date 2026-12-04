@@ -37,6 +37,16 @@ class ProductCategoryFactory extends Factory
         return $this->state(fn (): array => ['display_type' => $displayType]);
     }
 
+    /**
+     * Produk di kategori ini dijual per durasi (null = Permanen).
+     *
+     * @param  list<int|null>  $durationOptions
+     */
+    public function withDurationOptions(array $durationOptions = [30, 60, null]): static
+    {
+        return $this->state(fn (): array => ['duration_options' => $durationOptions]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn (): array => ['is_active' => false]);

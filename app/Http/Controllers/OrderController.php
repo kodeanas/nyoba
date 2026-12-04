@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Server;
+use App\ProductOption;
 use App\Services\MinecraftPlayerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -34,9 +36,19 @@ class OrderController extends Controller
                 ->withErrors(['nickname' => 'Masukkan nickname-mu lagi supaya kami bisa memastikan akunnya ada di server.']);
         }
 
-        $validated = $request->validate($product->customFieldRules(), [], $product->customFieldAttributeNames());
+        $optionKeys = array_map(fn (ProductOption $option): string => $option->key, $product->purchaseOptions());
 
-        $order = Order::place($player, $product, $product->customInputsFrom($validated['custom'] ?? []));
+        $validated = $request->validate([
+            'option' => $product->hasDurationOptions() ? ['required', 'string', Rule::in($optionKeys)] : ['nullable'],
+            ...$product->customFieldRules(),
+        ], [
+            'option.required' => 'Pilih durasi dulu.',
+            'option.in' => 'Pilihan durasi ini sudah tidak tersedia. Pilih lagi.',
+        ], $product->customFieldAttributeNames());
+
+        $option = $product->findPurchaseOption($validated['option'] ?? null) ?? $product->purchaseOptions()[0];
+
+        $order = Order::place($player, $product, $product->customInputsFrom($validated['custom'] ?? []), $option);
 
         return redirect()->route('evertalemc.orders.show', $order)
             ->with('status', $product->isCustom()

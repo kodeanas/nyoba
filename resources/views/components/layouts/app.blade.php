@@ -22,6 +22,9 @@
 
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+        {{-- Transisi pindah halaman (hanya situs publik). Gaya animasinya di app.css → "Transisi pindah halaman". --}}
+        <style>@view-transition { navigation: auto; }</style>
     </head>
     <body class="min-h-screen">
         <div class="page-backdrop relative isolate">
@@ -49,7 +52,7 @@
                 $navIsOnline = $navStatus->isOnline();
                 $navOnlineLabel = $navIsOnline ? number_format($navStatus->onlineCount(), 0, ',', '.').' online' : 'Offline';
             @endphp
-            <header class="relative z-30" data-nav>
+            <header class="relative z-30 [view-transition-name:site-header]" data-nav>
                 <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4">
                     {{-- Kiri & kanan sama-sama flex-1 supaya menu desktop tepat di tengah layar. --}}
                     <div class="lg:flex-1">

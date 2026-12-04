@@ -12,6 +12,9 @@
     $selectedIcon = old('icon', $category->icon);
     $selectedType = old('display_type', $category->display_type?->value);
     $hasProducts = ($category->products_count ?? 0) > 0;
+    $savedDurationDays = $category->durationOptionDays();
+    $durationDaysList = old('duration_days_list', implode(', ', array_filter($savedDurationDays, fn (?int $days): bool => $days !== null)));
+    $hasPermanentOption = (bool) old('has_permanent_option', in_array(null, $savedDurationDays, true));
 @endphp
 
 <form method="POST" action="{{ $action }}" class="grid gap-6 xl:grid-cols-[1fr_22rem]" novalidate>
@@ -87,6 +90,37 @@
                 @endforeach
             </div>
             @error('display_type') <p class="admin-error">{{ $message }}</p> @enderror
+        </section>
+
+        {{-- Pilihan durasi --}}
+        <section class="card space-y-4 p-5 sm:p-6">
+            <div>
+                <h2 class="font-display text-xl text-white">Pilihan durasi</h2>
+                <p class="mt-1 text-sm text-iron-400">
+                    Untuk produk yang bisa dibeli sementara atau permanen, mis. rank 30 hari, 60 hari, atau permanen.
+                    Harga, diskon, dan command tiap durasi diisi di masing-masing produk. Kosongkan kalau tidak dipakai.
+                </p>
+            </div>
+
+            <div>
+                <label for="duration_days_list" class="admin-label">Durasi sementara (hari)</label>
+                <input id="duration_days_list" name="duration_days_list" type="text" inputmode="numeric" class="admin-input font-mono"
+                    value="{{ $durationDaysList }}" placeholder="mis. 30, 60, 90" @error('duration_options*') aria-invalid="true" @enderror>
+                @error('duration_options*')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Pisahkan dengan koma. Maksimal {{ ProductCategory::MAX_DURATION_OPTIONS }} pilihan termasuk Permanen.</p>
+                @enderror
+            </div>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                <span>
+                    <span class="block text-sm font-semibold text-white">Ada pilihan Permanen</span>
+                    <span class="block text-xs text-iron-400">Tampil sebagai pilihan terakhir.</span>
+                </span>
+                <input type="checkbox" name="has_permanent_option" value="1" class="peer sr-only" @checked($hasPermanentOption)>
+                <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+            </label>
         </section>
     </div>
 

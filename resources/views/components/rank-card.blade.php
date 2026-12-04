@@ -11,6 +11,10 @@
     $color = $rank['color'] ?? '#f2c14e';
     $iconUrl = $product->typeImageUrl('icon_path');
     $prefixUrl = $product->typeImageUrl('prefix_path');
+    $cheapestOption = $product->cheapestOption();
+    $optionCount = count($product->purchaseOptions());
+    /** Label diskon kartu: diskon terbesar di antara pilihan durasi. */
+    $discountedOption = collect($product->purchaseOptions())->filter->hasDiscount()->sortByDesc(fn ($option) => $option->discountPercent())->first();
 @endphp
 
 <div {{ $attributes->merge(['class' => 'card group relative flex flex-col overflow-hidden p-5 transition hover:-translate-y-1']) }} style="--rank: {{ $color }}">
@@ -26,28 +30,31 @@
             @if ($product->badge)
                 <span class="rounded bg-gold-400 px-2 py-0.5 text-xs font-bold text-ink-950">{{ $product->badge }}</span>
             @endif
-            @if ($product->hasDiscount())
-                <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $product->discount_label }}</span>
+            @if ($discountedOption)
+                <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $discountedOption->discountLabel() }}</span>
             @endif
         </div>
     </div>
 
     <a href="{{ $detailUrl }}" class="relative mx-auto mt-4 grid size-24 place-items-center" tabindex="-1" aria-hidden="true">
         @if ($iconUrl)
-            <img src="{{ $iconUrl }}" alt=""
+            <img src="{{ $iconUrl }}" alt="" loading="lazy" decoding="async"
                 class="size-24 [image-rendering:pixelated] drop-shadow-[0_8px_16px_rgb(0_0_0/0.5)] transition group-hover:scale-110">
         @else
             <x-icon name="crown" class="size-16 text-(--rank) transition group-hover:scale-110" />
         @endif
     </a>
     @if ($prefixUrl)
-        <img src="{{ $prefixUrl }}" alt="Prefix {{ $product->name }}"
+        <img src="{{ $prefixUrl }}" alt="Prefix {{ $product->name }}" loading="lazy" decoding="async"
             class="relative mx-auto mt-3 mb-4 h-9 w-auto [image-rendering:pixelated]">
     @else
         <p class="relative mt-3 mb-4 text-center font-mono text-lg font-bold text-(--rank)">[{{ strtoupper($product->name) }}]</p>
     @endif
 
-    <x-coin-price :amount="$product->final_price_coins" :old="$product->hasDiscount() ? $product->price_coins : null" class="relative" />
+    <x-coin-price :amount="$cheapestOption->finalPriceCoins()" :old="$cheapestOption->hasDiscount() ? $cheapestOption->priceCoins : null" :from="$optionCount > 1" class="relative" />
+    @if ($cheapestOption->isDurationOption)
+        <p class="relative mt-1 flex items-center gap-1 text-xs text-iron-400"><x-icon name="clock" class="size-3.5" /> {{ $product->purchaseOptionsSummary() }}</p>
+    @endif
 
     <div class="relative mt-auto grid grid-cols-[auto_1fr] gap-2 pt-3">
         <a href="{{ $detailUrl }}" class="flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-sm font-semibold text-iron-100 transition hover:border-(--rank) hover:bg-white/10"

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\CustomFieldType;
 use App\DiscountType;
 use App\FulfillmentMode;
+use App\ProductOption;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * type_attributes berisi kolom khusus sesuai tipe kategorinya.
  */
 #[Fillable([
-    'product_category_id', 'name', 'slug', 'price_coins', 'discount_type', 'discount_value', 'badge', 'duration_days', 'fulfillment_mode',
+    'product_category_id', 'name', 'slug', 'price_coins', 'discount_type', 'discount_value', 'badge', 'duration_days', 'duration_prices', 'fulfillment_mode',
     'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'sort_order', 'is_active',
 ])]
 class Product extends Model
@@ -49,6 +50,7 @@ class Product extends Model
             'discount_type' => DiscountType::class,
             'discount_value' => 'integer',
             'duration_days' => 'integer',
+            'duration_prices' => 'array',
             'benefits' => 'array',
             'delivery_commands' => 'array',
             'requires_online' => 'boolean',
@@ -167,6 +169,71 @@ class Product extends Model
         }
 
         return $inputs;
+    }
+
+    /**
+     * Pilihan beli produk. Kategori berpilihan durasi: satu pilihan per durasi yang sudah diberi harga.
+     * Selain itu (atau bila belum ada durasi yang diberi harga): satu pilihan dari kolom harga produk.
+     *
+     * @return non-empty-list<ProductOption>
+     */
+    public function purchaseOptions(): array
+    {
+        $options = [];
+
+        foreach ($this->category?->durationOptionDays() ?? [] as $durationDays) {
+            $price = $this->duration_prices[ProductOption::keyFor($durationDays)] ?? null;
+
+            if (! is_array($price) || (int) ($price['price_coins'] ?? 0) < 1) {
+                continue;
+            }
+
+            $options[] = new ProductOption(
+                key: ProductOption::keyFor($durationDays),
+                durationDays: $durationDays,
+                priceCoins: (int) $price['price_coins'],
+                discountType: DiscountType::tryFrom((string) ($price['discount_type'] ?? '')),
+                discountValue: isset($price['discount_value']) ? (int) $price['discount_value'] : null,
+                deliveryCommands: array_values(array_map('strval', (array) ($price['delivery_commands'] ?? []))),
+                isDurationOption: true,
+            );
+        }
+
+        return $options !== [] ? $options : [new ProductOption(
+            key: ProductOption::DEFAULT_KEY,
+            durationDays: $this->duration_days,
+            priceCoins: (int) $this->price_coins,
+            discountType: $this->discount_type,
+            discountValue: $this->discount_value,
+            deliveryCommands: array_values($this->delivery_commands ?? []),
+            isDurationOption: false,
+        )];
+    }
+
+    public function findPurchaseOption(?string $key): ?ProductOption
+    {
+        return collect($this->purchaseOptions())->first(fn (ProductOption $option): bool => $option->key === $key);
+    }
+
+    /**
+     * Pilihan termurah, untuk harga "mulai dari" di kartu produk.
+     */
+    public function cheapestOption(): ProductOption
+    {
+        return collect($this->purchaseOptions())->sortBy(fn (ProductOption $option): int => $option->finalPriceCoins())->first();
+    }
+
+    public function hasDurationOptions(): bool
+    {
+        return $this->purchaseOptions()[0]->isDurationOption;
+    }
+
+    /**
+     * Durasi yang dijual produk ini, mis. "30 hari · 60 hari · Permanen".
+     */
+    public function purchaseOptionsSummary(): string
+    {
+        return implode(' · ', array_map(fn (ProductOption $option): string => $option->label(), $this->purchaseOptions()));
     }
 
     public function hasDiscount(): bool

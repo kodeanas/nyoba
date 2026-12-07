@@ -344,7 +344,7 @@
                                         @endif
                                         <div class="my-3 border-t border-white/8"></div>
                                     @endif
-                                    <div class="flex items-end justify-between gap-2">
+                                    <div class="flex items-center justify-between gap-2">
                                         <span class="text-xs font-bold uppercase tracking-wider text-iron-400">{{ $quote->hasCredit() ? 'Bayar' : 'Harga' }}{{ $hasDurationOptions ? ' · '.$option->label() : '' }}</span>
                                         <x-coin-price :amount="$quote->priceCoins" size="lg" />
                                     </div>

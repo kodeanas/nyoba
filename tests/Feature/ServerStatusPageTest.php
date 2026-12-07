@@ -24,24 +24,15 @@ class ServerStatusPageTest extends TestCase
         $this->seed(ServerSeeder::class);
     }
 
-    public function test_status_page_lists_online_players_with_rank_and_hides_performance(): void
+    public function test_public_status_page_is_gone_and_the_online_indicator_is_not_a_link(): void
     {
         $this->storeStatus();
-        $this->storeEconomy();
 
-        $this->get(route('evertalemc.status'))
+        $this->get('/evertalemc/status')->assertNotFound();
+        $this->get(route('evertalemc.home'))
             ->assertOk()
             ->assertSee('Online')
-            ->assertSeeInOrder(['Steve', '.chesiremate'])
-            ->assertSee('Bedrock')
-            ->assertSee(asset('images/ranks/owner-prefix.png'))
-            ->assertSee('<span style="color:#55ff55">[Builder]</span>', false)
-            ->assertSee(route('player-heads.show', self::TEXTURE_ID))
-            ->assertSee(asset(ServerStatus::DEFAULT_HEAD_PATH))
-            ->assertSee('$50.000')
-            ->assertSee('$1.250.000')
-            ->assertDontSee('19.98')
-            ->assertDontSee('1.234');
+            ->assertDontSee('/evertalemc/status');
     }
 
     public function test_server_is_offline_three_minutes_after_the_last_status(): void
@@ -49,18 +40,11 @@ class ServerStatusPageTest extends TestCase
         $this->storeStatus();
         $this->travel(ServerStatus::OFFLINE_AFTER_SECONDS + 1)->seconds();
 
-        $this->get(route('evertalemc.status'))
-            ->assertOk()
-            ->assertSee('Offline')
-            ->assertSee('terakhir terlihat')
-            ->assertDontSee('.chesiremate');
-
         $this->get(route('evertalemc.home'))->assertSee('Server Offline');
     }
 
     public function test_empty_state_before_the_plugin_sends_anything(): void
     {
-        $this->get(route('evertalemc.status'))->assertOk()->assertSee('Data server belum tersedia');
         $this->get(route('evertalemc.home'))
             ->assertOk()
             ->assertSee('Server Offline')

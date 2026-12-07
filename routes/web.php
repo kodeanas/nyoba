@@ -22,7 +22,6 @@ use App\Http\Controllers\NewsController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PlayerHeadController;
 use App\Http\Controllers\RulesController;
-use App\Http\Controllers\ServerStatusController;
 use App\Http\Controllers\StoreAccessController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\TopUpController;
@@ -40,7 +39,6 @@ Route::get('/evertalemc/store/{categorySlug}/{productSlug}', [StoreController::c
 Route::post('/evertalemc/store/{categorySlug}/{productSlug}/beli', [OrderController::class, 'store'])->name('evertalemc.store.purchase');
 Route::get('/evertalemc/vote', VoteController::class)->name('evertalemc.vote');
 Route::get('/evertalemc/rules', RulesController::class)->name('evertalemc.rules');
-Route::get('/evertalemc/status', [ServerStatusController::class, 'show'])->name('evertalemc.status');
 
 /** Kepala pemain dari tekstur skin (dipotong & di-cache sekali, lalu dilayani sebagai file statis). */
 Route::get('/kepala-pemain/{textureId}', PlayerHeadController::class)

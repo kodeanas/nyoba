@@ -101,15 +101,14 @@
                     </nav>
 
                     <div class="hidden flex-1 items-center justify-end gap-4 lg:flex">
-                    <a href="{{ route('evertalemc.status') }}" title="Status server" @class([
-                        'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition hover:bg-white/5',
-                        'bg-white/5' => $active === 'status',
+                    <span @class([
+                        'flex shrink-0 items-center gap-2 px-3 py-2 text-sm font-semibold',
                         'text-iron-200' => $navIsOnline,
                         'text-iron-400' => ! $navIsOnline,
-                    ]) @if ($active === 'status') aria-current="page" @endif>
+                    ])>
                         <span @class(['size-2 rounded-full', 'bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400/70' => $navIsOnline, 'bg-iron-500' => ! $navIsOnline])></span>
                         {{ $navOnlineLabel }}
-                    </a>
+                    </span>
 
                     <div class="flex shrink-0 rounded-lg border border-white/10 bg-ink-900/80 p-1 text-xs font-bold">
                         <span class="rounded-md bg-gold-400 px-2.5 py-1 text-ink-950">ID</span>
@@ -162,10 +161,10 @@
                         </div>
 
                         <div class="mt-3 flex items-center justify-between border-t border-white/8 px-3 pt-3">
-                            <a href="{{ route('evertalemc.status') }}" class="flex items-center gap-2 text-sm font-semibold text-iron-200 hover:text-white">
+                            <span class="flex items-center gap-2 text-sm font-semibold text-iron-200">
                                 <span @class(['size-2 rounded-full', 'bg-emerald-400' => $navIsOnline, 'bg-iron-500' => ! $navIsOnline])></span>
                                 {{ $navIsOnline ? $navOnlineLabel : 'Server offline' }}
-                            </a>
+                            </span>
                             <div class="flex rounded-lg border border-white/10 bg-ink-950/60 p-1 text-xs font-bold">
                                 <span class="rounded-md bg-gold-400 px-2.5 py-1 text-ink-950">ID</span>
                                 <span class="px-2.5 py-1 text-iron-400">EN</span>

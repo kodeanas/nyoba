@@ -2,28 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Server;
 use App\Services\ServerStatus;
 use Illuminate\Http\JsonResponse;
-use Illuminate\View\View;
 
 /**
- * Halaman "Status Server" EvertaleMC + API publik read-only (data dari plugin, sudah disaring:
+ * API publik read-only status EvertaleMC (data dari plugin, sudah disaring:
  * tanpa saldo per pemain online, xuid, maupun TPS).
  */
 class ServerStatusController extends Controller
 {
     private const API_CACHE_SECONDS = 15;
-
-    public function show(ServerStatus $serverStatus): View
-    {
-        return view('server-status', [
-            'server' => Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail(),
-            'serverStatus' => $serverStatus,
-            'players' => $serverStatus->players(),
-            'economy' => $serverStatus->economy(),
-        ]);
-    }
 
     public function status(ServerStatus $serverStatus): JsonResponse
     {

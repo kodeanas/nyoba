@@ -53,7 +53,6 @@ class DebugSeederTest extends TestCase
         $this->assertTrue($status->isOnline());
         $this->assertSame(8, $status->onlineCount());
 
-        $this->get(route('evertalemc.status'))->assertOk()->assertSee('NalaBlu');
     }
 
     public function test_catalog_is_completed_without_overwriting_admin_edits(): void

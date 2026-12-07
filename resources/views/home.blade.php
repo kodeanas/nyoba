@@ -87,10 +87,10 @@
                 @php
                     $isServerOnline = $serverStatus->isOnline();
                 @endphp
-                <a href="{{ route('evertalemc.status') }}" @class([
-                    'flex min-w-0 items-center gap-2 rounded-full border-2 bg-ink-950/80 py-1.5 pr-2.5 pl-1 backdrop-blur-md transition sm:gap-3 sm:py-2.5 sm:pr-8 sm:pl-2.5 short:sm:py-2 short:sm:pr-6',
-                    'border-emerald-500/30 hover:border-emerald-500/60' => $isServerOnline,
-                    'border-white/10 hover:border-white/25' => ! $isServerOnline,
+                <div @class([
+                    'flex min-w-0 items-center gap-2 rounded-full border-2 bg-ink-950/80 py-1.5 pr-2.5 pl-1 backdrop-blur-md sm:gap-3 sm:py-2.5 sm:pr-8 sm:pl-2.5 short:sm:py-2 short:sm:pr-6',
+                    'border-emerald-500/30' => $isServerOnline,
+                    'border-white/10' => ! $isServerOnline,
                 ])>
                     <span @class([
                         'grid size-9 shrink-0 place-items-center rounded-full sm:size-14 short:sm:size-11',
@@ -107,7 +107,7 @@
                         @endif
                         <span class="block truncate text-[11px] text-iron-300 sm:text-sm">{{ $server->modes }}</span>
                     </span>
-                </a>
+                </div>
                 @if ($discordUrl = \App\Models\Setting::get(\App\Models\Setting::SOCIAL_DISCORD_URL))
                 <a href="{{ $discordUrl }}" target="_blank" rel="noopener" class="flex min-w-0 items-center gap-2 rounded-full border-2 border-slate-400/30 bg-ink-950/80 py-1.5 pr-2.5 pl-1 backdrop-blur-md hover:border-slate-400/60 sm:gap-3 sm:py-2.5 sm:pr-8 sm:pl-2.5 short:sm:py-2 short:sm:pr-6">
                     <span class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-500 text-white shadow-[0_0_24px_rgb(108_108_146/0.5)] sm:size-14 short:sm:size-11">

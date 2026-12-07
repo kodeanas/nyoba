@@ -62,7 +62,7 @@
                     @php
                         $serverStatus = app(\App\Services\ServerStatus::class);
                     @endphp
-                    <a href="{{ route('evertalemc.status') }}" class="flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-white/5">
+                    <div class="flex items-center gap-2.5 px-4 py-2.5">
                         @if ($serverStatus->isOnline())
                             <span class="relative flex size-2.5 shrink-0">
                                 <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden"></span>
@@ -73,7 +73,7 @@
                             <span class="size-2.5 shrink-0 rounded-full bg-iron-500"></span>
                             <span class="text-sm text-iron-300">Server offline</span>
                         @endif
-                    </a>
+                    </div>
 
                     <button type="button" data-copy="{{ $server->address }}" title="Salin alamat server"
                         class="group flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-white/5">

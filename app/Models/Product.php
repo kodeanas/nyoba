@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 /**
  * Produk store, harga dalam Coin. price_coins = harga normal; harga bayar = harga normal dikurangi diskon (fixed/persen).
@@ -234,6 +236,17 @@ class Product extends Model
     public function rankTier(): int
     {
         return (int) ($this->type_attributes['tier'] ?? 0);
+    }
+
+    /**
+     * Satu baris benefit dengan format sederhana: **tebal**, *miring*, ~~coret~~. HTML mentah dibuang.
+     */
+    public static function renderBenefit(string $benefit): HtmlString
+    {
+        return new HtmlString(Str::inlineMarkdown($benefit, [
+            'html_input' => 'strip',
+            'allow_unsafe_links' => false,
+        ]));
     }
 
     /**

@@ -151,6 +151,23 @@ class MinecraftPlayerSyncTest extends TestCase
         $this->assertDatabaseCount('players', 1);
     }
 
+    public function test_wallet_linked_to_an_old_uuid_moves_to_the_new_uuid_of_the_same_nickname(): void
+    {
+        $this->enableEnforcement();
+        $wallet = Player::factory()->withCoins(80)->create(['name' => 'chesterday', 'edition' => 'java', 'minecraft_uuid' => 'uuid-lama']);
+        MinecraftPlayer::factory()->create(['uuid' => 'uuid-lama', 'name' => 'chesterday', 'name_lower' => null]);
+        MinecraftPlayer::factory()->create(['uuid' => 'uuid-baru', 'name' => 'chesterday']);
+
+        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'chesterday'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('evertalemc.store'));
+
+        $wallet->refresh();
+        $this->assertSame('uuid-baru', $wallet->minecraft_uuid);
+        $this->assertSame(80, $wallet->coin_balance);
+        $this->assertDatabaseCount('players', 1);
+    }
+
     public function test_purchase_asks_for_the_nickname_again_when_the_session_is_not_linked_to_a_known_player(): void
     {
         $this->enableEnforcement();

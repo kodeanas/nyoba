@@ -212,9 +212,21 @@
         <section class="card p-5 sm:p-6">
             <label for="benefits" class="font-display text-xl text-white">Benefit</label>
             <p class="mt-1 text-sm text-iron-400">Satu benefit per baris. Tampil sebagai daftar centang di halaman detail produk.</p>
-            <textarea id="benefits" name="benefits" rows="6" class="admin-input" placeholder="Prefix [LUNARIS] di chat & tab&#10;6 /sethome&#10;/repair setiap 1 jam"
+            <div class="mt-2 flex gap-1" data-format-toolbar="benefits">
+                <button type="button" data-format-wrap="**" data-format-placeholder="teks tebal" title="Tebal (Ctrl+B)" aria-label="Tebal"
+                    class="grid size-8 place-items-center rounded-md bg-white/5 text-sm font-black text-iron-200 hover:bg-white/10 hover:text-white">B</button>
+                <button type="button" data-format-wrap="*" data-format-placeholder="teks miring" title="Miring (Ctrl+I)" aria-label="Miring"
+                    class="grid size-8 place-items-center rounded-md bg-white/5 font-serif text-sm italic text-iron-200 hover:bg-white/10 hover:text-white">I</button>
+                <button type="button" data-format-wrap="~~" data-format-placeholder="teks dicoret" title="Coret" aria-label="Coret"
+                    class="grid size-8 place-items-center rounded-md bg-white/5 text-sm text-iron-200 line-through hover:bg-white/10 hover:text-white">S</button>
+            </div>
+            <textarea id="benefits" name="benefits" rows="6" class="admin-input mt-1.5" placeholder="Prefix [LUNARIS] di chat & tab&#10;**6** /sethome&#10;/repair setiap 1 jam"
                 @error('benefits*') aria-invalid="true" @enderror>{{ $lines(old('benefits', $product->benefits ?? [])) }}</textarea>
-            @error('benefits*') <p class="admin-error">{{ $message }}</p> @enderror
+            @error('benefits*')
+                <p class="admin-error">{{ $message }}</p>
+            @else
+                <p class="admin-hint">Pilih teks lalu klik tombol di atas. Hasilnya: <strong class="text-iron-200">**tebal**</strong>, <em>*miring*</em>, <span class="line-through">~~coret~~</span>.</p>
+            @enderror
         </section>
 
         {{-- Pengiriman: otomatis (command) atau custom (isian + kode WhatsApp) --}}

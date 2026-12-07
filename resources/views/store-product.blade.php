@@ -391,7 +391,7 @@
                                     <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-emerald-500/20 text-emerald-400">
                                         <x-icon name="check" class="size-3.5" />
                                     </span>
-                                    {{ $benefit }}
+                                    <span class="min-w-0 [&_strong]:font-bold [&_strong]:text-white [&_em]:italic">{{ \App\Models\Product::renderBenefit($benefit) }}</span>
                                 </li>
                             @endforeach
                         </ul>

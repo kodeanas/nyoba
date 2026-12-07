@@ -222,6 +222,51 @@ document.querySelectorAll('[data-purchase-form]').forEach((form) => {
 });
 
 /**
+ * Toolbar format kecil (tebal/miring/coret) untuk textarea "satu per baris", mis. benefit produk di admin.
+ * Tiap baris yang dipilih dibungkus sendiri, karena satu baris = satu benefit.
+ */
+document.querySelectorAll('[data-format-toolbar]').forEach((toolbar) => {
+    const textarea = document.getElementById(toolbar.dataset.formatToolbar);
+
+    if (!textarea) {
+        return;
+    }
+
+    const wrapSelection = (button) => {
+        const marker = button.dataset.formatWrap;
+        const { selectionStart: start, selectionEnd: end, value } = textarea;
+        const selected = value.slice(start, end);
+        const wrapped = selected === ''
+            ? `${marker}${button.dataset.formatPlaceholder}${marker}`
+            : selected.split('\n').map((line) => (line.trim() === '' ? line : `${marker}${line}${marker}`)).join('\n');
+
+        textarea.focus();
+        textarea.setRangeText(wrapped, start, end, 'end');
+
+        if (selected === '') {
+            textarea.setSelectionRange(start + marker.length, start + wrapped.length - marker.length);
+        }
+    };
+
+    toolbar.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-format-wrap]');
+        if (button) {
+            wrapSelection(button);
+        }
+    });
+
+    textarea.addEventListener('keydown', (event) => {
+        const shortcut = { b: '**', i: '*' }[event.key.toLowerCase()];
+        const button = shortcut && toolbar.querySelector(`[data-format-wrap="${CSS.escape(shortcut)}"]`);
+
+        if ((event.ctrlKey || event.metaKey) && button) {
+            event.preventDefault();
+            wrapSelection(button);
+        }
+    });
+});
+
+/**
  * Isian warna di form beli produk custom: color picker <-> input hex saling sinkron.
  */
 document.querySelectorAll('[data-purchase-form] [data-color-field]').forEach((field) => {

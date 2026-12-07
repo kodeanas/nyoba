@@ -47,6 +47,21 @@ class StoreProductPageTest extends TestCase
         $response->assertSee('Bedrock Edition');
     }
 
+    public function test_benefits_support_bold_italic_and_strike_but_not_raw_html(): void
+    {
+        Product::query()->where('slug', 'lunaris')->sole()->update(['benefits' => [
+            '**6** /sethome', '*Kit* harian', '~~Lama~~ baru', '<script>alert(1)</script>Aman',
+        ]]);
+
+        $this->visitAsPlayer('rank', 'lunaris')
+            ->assertOk()
+            ->assertSee('<strong>6</strong> /sethome', false)
+            ->assertSee('<em>Kit</em> harian', false)
+            ->assertSee('<del>Lama</del> baru', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('Aman');
+    }
+
     public function test_player_with_enough_coins_sees_the_buy_button(): void
     {
         $this->visitAsPlayer('rank', 'crescent')

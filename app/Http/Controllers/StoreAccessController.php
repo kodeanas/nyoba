@@ -8,6 +8,7 @@ use App\Models\Player;
 use App\Services\MinecraftPlayerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class StoreAccessController extends Controller
 {
@@ -84,15 +85,27 @@ class StoreAccessController extends Controller
     }
 
     /**
-     * Dompet milik pemain server: cari lewat UUID, lalu dompet lama bernama sama (beda huruf besar/kecil), atau buat baru.
+     * Dompet milik pemain server: cari lewat UUID, lalu dompet bernama sama (beda huruf besar/kecil), atau buat baru.
      * Nama & edisi dompet diselaraskan dengan data server.
+     *
+     * Dompet bernama sama yang terhubung ke UUID lain ikut dipindah ke UUID ini: nickname adalah identitas dompet
+     * (nama yang sama muncul dengan UUID baru, mis. pindah login premium ↔ crack), dan nama dompet harus unik.
      */
     public static function walletFor(MinecraftPlayer $minecraftPlayer): Player
     {
         $edition = $minecraftPlayer->is_bedrock ? 'bedrock' : 'java';
 
         $player = Player::query()->where('minecraft_uuid', $minecraftPlayer->uuid)->first()
-            ?? Player::query()->whereNull('minecraft_uuid')->whereRaw('lower(name) = ?', [mb_strtolower($minecraftPlayer->name)])->first();
+            ?? Player::query()->whereRaw('lower(name) = ?', [mb_strtolower($minecraftPlayer->name)])->first();
+
+        if ($player?->minecraft_uuid !== null && $player->minecraft_uuid !== $minecraftPlayer->uuid) {
+            Log::info('Dompet Coin dipindah ke UUID baru dengan nickname yang sama.', [
+                'player' => $player->id,
+                'name' => $minecraftPlayer->name,
+                'from' => $player->minecraft_uuid,
+                'to' => $minecraftPlayer->uuid,
+            ]);
+        }
 
         if ($player === null) {
             return Player::query()->create([

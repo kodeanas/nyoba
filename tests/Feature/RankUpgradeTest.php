@@ -330,10 +330,12 @@ class RankUpgradeTest extends TestCase
             ->assertSee('Menunggu laporan pertama');
 
         $this->reportGroups(['noctis']);
+        MinecraftPlayer::factory()->create(['permanent_groups' => []]);
 
         $this->get(route('admin.server-status'))
             ->assertOk()
             ->assertSee('Data rank pemain')
+            ->assertSeeInOrder(['Pemain dengan rank permanen', '1'])
             ->assertDontSee('Menunggu laporan pertama');
     }
 

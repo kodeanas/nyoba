@@ -37,7 +37,7 @@ class ServerStatusController extends Controller
             ],
             'rankSync' => [
                 'lastSyncAt' => $rankUpgrade->lastSyncAt(),
-                'playersWithGroups' => MinecraftPlayer::query()->whereNotNull('groups_reported_at')->whereNotNull('permanent_groups')->where('permanent_groups', '!=', '[]')->count(),
+                'playersWithGroups' => MinecraftPlayer::query()->whereNotNull('groups_reported_at')->whereJsonLength('permanent_groups', '>', 0)->count(),
             ],
             'deliveryQueue' => [
                 'waitingCount' => (clone $waitingDeliveries)->count(),

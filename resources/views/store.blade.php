@@ -166,27 +166,36 @@
     <div class="mx-auto max-w-6xl px-4 pb-16">
         {{-- ============ SAPAAN + TOP UP COIN ============ --}}
         <div class="grid gap-4 md:grid-cols-[1fr_18rem]">
-            <div class="card flex items-center gap-4 overflow-hidden p-4 sm:p-5">
+            <div class="card flex items-center gap-4 overflow-hidden p-4 max-sm:flex-wrap sm:p-5">
                 <img src="https://mc-heads.net/body/{{ $player['name'] }}/96" alt="" width="48" height="96"
                     class="-mb-8 hidden h-24 w-auto self-end [image-rendering:pixelated] sm:block" loading="lazy">
                 <div class="min-w-0 flex-1">
                     <p class="font-display text-xl text-gold-300 sm:text-2xl">Halo, {{ $player['name'] }}!</p>
-                    @if ($playerRank)
-                        @php
-                            $playerRankPrefixUrl = $playerRank->typeImageUrl('prefix_path');
-                        @endphp
-                        <p class="mt-1 flex items-center gap-2 text-sm text-iron-300">
-                            Rank kamu
-                            @if ($playerRankPrefixUrl)
-                                <img src="{{ $playerRankPrefixUrl }}" alt="{{ $playerRank->name }}" title="{{ $playerRank->name }}" class="h-5 w-auto [image-rendering:pixelated]">
-                            @else
-                                <span class="font-bold" style="color: {{ $playerRank->type_attributes['color'] ?? '#f2c14e' }}">{{ $playerRank->name }}</span>
-                            @endif
-                        </p>
-                    @else
-                        <p class="text-sm text-iron-300">Semua item langsung masuk ke akun Minecraft-mu setelah pembayaran berhasil.</p>
-                    @endif
+                    <p class="text-sm text-iron-300">Semua item langsung masuk ke akun Minecraft-mu setelah pembayaran berhasil.</p>
                 </div>
+                @if ($playerRank)
+                    @php
+                        $playerRankPrefixUrl = $playerRank->typeImageUrl('prefix_path');
+                        $playerRankIconUrl = $playerRank->typeImageUrl('icon_path');
+                    @endphp
+                    {{-- Rank permanen tertinggi pemain: kotak sejajar saldo, diwarnai warna rank --}}
+                    <div class="flex shrink-0 items-center gap-3 rounded-xl border border-(--rank)/40 bg-(--rank)/10 px-3 py-2 max-sm:order-last max-sm:w-full"
+                        style="--rank: {{ $playerRank->type_attributes['color'] ?? '#f2c14e' }}">
+                        @if ($playerRankIconUrl)
+                            <img src="{{ $playerRankIconUrl }}" alt="" class="size-11 [image-rendering:pixelated] drop-shadow-[0_4px_8px_rgb(0_0_0/0.5)]">
+                        @else
+                            <x-icon name="crown" class="size-9 text-(--rank)" />
+                        @endif
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Rank kamu</p>
+                            @if ($playerRankPrefixUrl)
+                                <img src="{{ $playerRankPrefixUrl }}" alt="{{ $playerRank->name }}" title="{{ $playerRank->name }}" class="mt-1 h-7 w-auto [image-rendering:pixelated]">
+                            @else
+                                <p class="font-display text-xl text-(--rank)">{{ $playerRank->name }}</p>
+                            @endif
+                        </div>
+                    </div>
+                @endif
                 <div class="hidden shrink-0 rounded-xl border border-gold-500/30 bg-gold-900/40 px-4 py-2 text-right sm:block">
                     <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Saldo kamu</p>
                     <x-coin-price :amount="$coinBalance" />

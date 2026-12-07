@@ -175,4 +175,12 @@ class PagesTest extends TestCase
             ->assertOk()
             ->assertSee('Belum ada produk di Kits');
     }
+
+    public function test_unknown_page_shows_the_custom_not_found_page(): void
+    {
+        $this->get('/halaman-yang-tidak-ada')
+            ->assertNotFound()
+            ->assertSee('Halaman tidak ditemukan')
+            ->assertSee(route('evertalemc.home'));
+    }
 }

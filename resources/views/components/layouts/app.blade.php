@@ -30,7 +30,7 @@
         <div class="page-backdrop relative isolate">
             <div class="pixel-grid pointer-events-none absolute inset-0 -z-10"></div>
 
-            {{-- Navbar: 4 menu utama + dropdown Info + indikator online (ke halaman Status). Menu aktif dari prop $active. --}}
+            {{-- Navbar: 4 menu utama + dropdown Info + indikator online. Menu aktif dari prop $active. --}}
             @php
                 $navItems = [
                     ['key' => 'beranda', 'icon' => 'home', 'label' => 'Beranda', 'url' => route('evertalemc.home')],

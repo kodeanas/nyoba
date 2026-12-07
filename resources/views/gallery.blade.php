@@ -152,7 +152,7 @@
                 class="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-5xl overflow-visible bg-transparent p-0 text-white backdrop:bg-ink-950/85 backdrop:backdrop-blur-sm">
                 <div class="grid max-h-[92dvh] overflow-hidden rounded-2xl bg-ink-900 ring-1 ring-white/10 md:grid-cols-[minmax(0,1fr)_22rem]">
                     {{-- Media --}}
-                    <div class="relative bg-ink-950" data-carousel data-carousel-autoplay="false">
+                    <div class="group/media relative bg-ink-950" data-carousel data-carousel-autoplay="false">
                         <div data-carousel-track class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-gallery-media>
                             @foreach ($post['media'] as $media)
                                 <div class="relative aspect-square w-full shrink-0 snap-start overflow-hidden md:max-h-[92dvh]">
@@ -182,12 +182,12 @@
                         @if ($mediaCount > 1)
                             <span class="absolute top-3 right-3 rounded-full bg-ink-950/75 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur" data-carousel-counter>1/{{ $mediaCount }}</span>
                             <button type="button" data-carousel-prev aria-label="Media sebelumnya"
-                                class="absolute top-1/2 left-2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink-950 shadow transition hover:bg-white">
-                                <x-icon name="arrow-right" class="size-4 rotate-180" />
+                                class="absolute top-1/2 left-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-ink-950/60 text-white opacity-0 backdrop-blur transition group-hover/media:opacity-100 hover:bg-ink-950/85 focus-visible:opacity-100 max-md:opacity-100">
+                                <x-icon name="chevron-down" class="size-4 rotate-90" />
                             </button>
                             <button type="button" data-carousel-next aria-label="Media berikutnya"
-                                class="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink-950 shadow transition hover:bg-white">
-                                <x-icon name="arrow-right" class="size-4" />
+                                class="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-ink-950/60 text-white opacity-0 backdrop-blur transition group-hover/media:opacity-100 hover:bg-ink-950/85 focus-visible:opacity-100 max-md:opacity-100">
+                                <x-icon name="chevron-down" class="size-4 -rotate-90" />
                             </button>
                             <div class="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
                                 @foreach ($post['media'] as $media)
@@ -270,12 +270,12 @@
 
                 {{-- Pindah ke postingan lain (desktop) --}}
                 <button type="button" data-gallery-prev aria-label="Postingan sebelumnya"
-                    class="absolute top-1/2 -left-14 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink-950 shadow transition hover:bg-white lg:grid">
-                    <x-icon name="arrow-right" class="size-5 rotate-180" />
+                    class="absolute top-1/2 -left-16 hidden size-12 -translate-y-1/2 place-items-center text-white/60 transition hover:text-white lg:grid">
+                    <x-icon name="chevron-down" class="size-9 rotate-90" />
                 </button>
                 <button type="button" data-gallery-next aria-label="Postingan berikutnya"
-                    class="absolute top-1/2 -right-14 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink-950 shadow transition hover:bg-white lg:grid">
-                    <x-icon name="arrow-right" class="size-5" />
+                    class="absolute top-1/2 -right-16 hidden size-12 -translate-y-1/2 place-items-center text-white/60 transition hover:text-white lg:grid">
+                    <x-icon name="chevron-down" class="size-9 -rotate-90" />
                 </button>
             </dialog>
         @endforeach

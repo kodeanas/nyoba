@@ -33,7 +33,7 @@
     <div class="pointer-events-none absolute -top-10 left-1/2 size-40 -translate-x-1/2 rounded-full bg-(--accent) opacity-15 blur-3xl transition group-hover:opacity-30"></div>
 
     <div class="relative flex items-start justify-between gap-2">
-        <h3 class="min-w-0 font-display text-xl text-white"><a href="{{ $detailUrl }}" class="hover:underline">{{ $product->name }}</a></h3>
+        <h3 class="line-clamp-2 min-h-[2lh] min-w-0 font-display text-xl text-white" title="{{ $product->name }}"><a href="{{ $detailUrl }}" class="hover:underline">{{ $product->name }}</a></h3>
         <div class="flex shrink-0 gap-1.5">
             @if ($product->isCustom())
                 <span class="rounded bg-amethyst-500 px-2 py-0.5 text-xs font-bold text-white">Custom</span>

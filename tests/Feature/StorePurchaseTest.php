@@ -68,6 +68,11 @@ class StorePurchaseTest extends TestCase
         $transaction = $this->player->coinTransactions()->sole();
         $this->assertSame([-50, 50, CoinTransactionType::Purchase], [$transaction->amount, $transaction->balance_after, $transaction->type]);
         $this->assertTrue($transaction->reference->is($order));
+
+        $this->actingAsPlayer($this->player)->withSession(['status' => 'Kirim kode pesanan ke WhatsApp admin supaya segera diproses.'])
+            ->get(route('evertalemc.orders.show', $order))
+            ->assertOk()
+            ->assertSee('data-alert-title="Pembayaran berhasil!" data-alert-icon="success"', false);
     }
 
     public function test_purchase_with_insufficient_coins_is_rejected(): void

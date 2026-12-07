@@ -66,8 +66,8 @@ class OrderController extends Controller
 
         return redirect()->route('evertalemc.orders.show', $order)
             ->with('status', $product->isCustom()
-                ? 'Pembayaran berhasil! Kirim kode pesanan ke WhatsApp admin supaya segera diproses.'
-                : 'Pembayaran berhasil! Pesananmu sedang dikirim ke akun Minecraft-mu.');
+                ? 'Kirim kode pesanan ke WhatsApp admin supaya segera diproses.'
+                : 'Pesananmu sedang dikirim ke akun Minecraft-mu.');
     }
 
     public function index(Request $request): View|RedirectResponse

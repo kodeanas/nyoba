@@ -13,6 +13,7 @@ const TONE_CLASSES = {
 const NOTICE_ICONS = {
     warning: { classes: 'bg-gold-400/15 text-gold-300 ring-gold-400/30', svg: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>' },
     error: { classes: 'bg-red-500/15 text-red-300 ring-red-500/30', svg: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>' },
+    success: { classes: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30', svg: '<path d="M20 6 9 17l-5-5"/>', tone: 'success', border: 'border-emerald-500/30' },
 };
 
 /**
@@ -28,7 +29,7 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
     return new Promise((resolve) => {
         const dialog = document.createElement('dialog');
         dialog.className =
-            `app-dialog m-auto w-[calc(100%-2rem)] ${details.length ? 'max-w-md' : 'max-w-sm'} rounded-2xl border border-white/10 bg-ink-900 p-0 text-iron-200 shadow-2xl shadow-black/60 backdrop:bg-ink-950/75 backdrop:backdrop-blur-sm`;
+            `app-dialog m-auto w-[calc(100%-2rem)] ${details.length ? 'max-w-md' : 'max-w-sm'} rounded-2xl border ${NOTICE_ICONS[icon]?.border ?? 'border-white/10'} bg-ink-900 p-0 text-iron-200 shadow-2xl shadow-black/60 backdrop:bg-ink-950/75 backdrop:backdrop-blur-sm`;
 
         const form = document.createElement('form');
         form.method = 'dialog';
@@ -175,11 +176,20 @@ export async function promptDialog(message, { value, placeholder, ...options } =
  * Pemberitahuan satu tombol (pengganti window.alert), mis. isian yang belum benar.
  *
  * @param {string} message
- * @param {{ title?: string, confirmLabel?: string, icon?: 'warning'|'error' }} [options]
+ * @param {{ title?: string, confirmLabel?: string, icon?: 'warning'|'error'|'success' }} [options]
  * @returns {Promise<void>}
  */
 export async function alertDialog(message, options = {}) {
-    await openDialog({ message, confirmLabel: 'Mengerti', cancelLabel: null, icon: 'warning', ...options });
+    const icon = options.icon ?? 'warning';
+
+    await openDialog({
+        message,
+        confirmLabel: icon === 'success' ? 'Oke, mantap' : 'Mengerti',
+        cancelLabel: null,
+        tone: NOTICE_ICONS[icon]?.tone ?? 'primary',
+        ...options,
+        icon,
+    });
 }
 
 /**

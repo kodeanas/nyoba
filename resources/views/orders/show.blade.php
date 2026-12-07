@@ -24,9 +24,10 @@
             </ol>
         </nav>
 
+        {{-- Baru saja dibayar: pop up sukses (resources/js/app.js → data-alert-dialog). --}}
         @if (session('status'))
-            <p class="mt-5 flex items-start gap-2 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300" role="status">
-                <x-icon name="check" class="mt-0.5 shrink-0" /> {{ session('status') }}
+            <p class="sr-only" role="status" data-alert-dialog="{{ session('status') }}" data-alert-title="Pembayaran berhasil!" data-alert-icon="success">
+                Pembayaran berhasil! {{ session('status') }}
             </p>
         @endif
 

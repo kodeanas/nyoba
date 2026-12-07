@@ -335,10 +335,11 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
 });
 
 /**
- * [data-alert-dialog="pesan"] (mis. error validasi dari server) langsung tampil sebagai pop up saat halaman dibuka.
+ * [data-alert-dialog="pesan"] (mis. error validasi atau pembayaran berhasil) langsung tampil sebagai pop up saat halaman dibuka.
+ * data-alert-title = judul, data-alert-icon = warning (bawaan) | error | success.
  */
 document.querySelectorAll('[data-alert-dialog]').forEach((element) => {
-    alertDialog(element.dataset.alertDialog, { title: element.dataset.alertTitle || undefined });
+    alertDialog(element.dataset.alertDialog, { title: element.dataset.alertTitle || undefined, icon: element.dataset.alertIcon || undefined });
 });
 
 /**

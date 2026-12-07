@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\CommentStatus;
+use App\Models\GalleryPost;
 use App\Models\NewsComment;
 use App\Models\NewsPost;
 use Illuminate\Http\JsonResponse;
@@ -10,7 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Like / batal like berita & komentar. 1 akun (nickname) = 1 like per item.
+ * Like / batal like berita, komentar berita, dan postingan gallery. 1 akun (nickname) = 1 like per item.
  * Tanpa JS form biasa (kembali ke halaman); dengan JS dibalas JSON supaya tidak reload.
  */
 class LikeController extends Controller
@@ -30,7 +31,14 @@ class LikeController extends Controller
         return $this->toggle($request, $newsComment, route('evertalemc.news.show', $newsPost).'#komentar-'.$newsComment->id);
     }
 
-    private function toggle(Request $request, NewsPost|NewsComment $likeable, string $backUrl): JsonResponse|RedirectResponse
+    public function galleryPost(Request $request, GalleryPost $galleryPost): JsonResponse|RedirectResponse
+    {
+        abort_unless($galleryPost->isPublished(), 404);
+
+        return $this->toggle($request, $galleryPost, route('evertalemc.gallery.show', $galleryPost));
+    }
+
+    private function toggle(Request $request, NewsPost|NewsComment|GalleryPost $likeable, string $backUrl): JsonResponse|RedirectResponse
     {
         $player = StoreAccessController::currentPlayer($request);
 

@@ -1,4 +1,4 @@
-import { alertDialog, confirmDialog, promptDialog, showCopyDialog } from './dialog';
+import { alertDialog, confirmDialog, lockedAlertDialog, promptDialog, showCopyDialog } from './dialog';
 
 /**
  * Carousel sederhana berbasis scroll-snap.
@@ -8,7 +8,12 @@ import { alertDialog, confirmDialog, promptDialog, showCopyDialog } from './dial
  */
 const AUTOPLAY_DELAY = 5000;
 
-document.querySelectorAll('[data-carousel]').forEach((carousel) => {
+function setupCarousel(carousel) {
+    if (carousel.dataset.carouselReady) {
+        return;
+    }
+    carousel.dataset.carouselReady = 'true';
+
     const track = carousel.querySelector('[data-carousel-track]');
     const slides = Array.from(track.children);
     const dots = Array.from(carousel.querySelectorAll('[data-carousel-dot]'));
@@ -58,7 +63,9 @@ document.querySelectorAll('[data-carousel]').forEach((carousel) => {
     carousel.addEventListener('focusin', stopAutoplay);
     carousel.addEventListener('focusout', startAutoplay);
     startAutoplay();
-});
+}
+
+document.querySelectorAll('[data-carousel]').forEach(setupCarousel);
 
 /**
  * Navbar HP/tablet: [data-nav] > [data-nav-toggle] membuka/menutup [data-nav-menu].
@@ -340,44 +347,69 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
 });
 
 /**
- * Gallery (grid gaya profil Instagram, masih data contoh): filter album, klik kotak membuka postingan di dialog,
- * putar video YouTube, like (klik ikon / klik dua kali media), pindah postingan (tombol / panah keyboard).
- * Like & komentar belum tersimpan.
+ * Gallery (grid gaya profil Instagram): klik kotak → pop up postingan (dimuat lewat ?partial=1 lalu disimpan),
+ * URL ikut berubah ke link postingan supaya bisa dibagikan. Di dalam pop up: carousel media, putar video YouTube,
+ * like (ikon / klik dua kali media), komentar & balasan lewat fetch, pindah postingan (tombol / panah keyboard).
+ * Setelah komentar terkirim muncul pop up terkunci (tombol tutup acak kiri / kanan) sebagai penghambat bot spam.
  */
 document.querySelectorAll('[data-gallery]').forEach((gallery) => {
     const tiles = [...gallery.querySelectorAll('[data-gallery-item]')];
-    const filters = gallery.querySelectorAll('[data-gallery-filter]');
-    const emptyState = gallery.querySelector('[data-gallery-empty]');
+    const dialogsContainer = gallery.querySelector('[data-gallery-dialogs]');
+    const galleryUrl = gallery.dataset.galleryUrl;
 
-    filters.forEach((filter) => {
-        filter.addEventListener('click', () => {
-            const album = filter.dataset.galleryFilter;
-            filters.forEach((other) => other.setAttribute('aria-pressed', String(other === filter)));
-            tiles.forEach((tile) => {
-                tile.hidden = album !== '' && tile.dataset.album !== album;
-            });
-            emptyState.classList.toggle('hidden', tiles.some((tile) => !tile.hidden));
+    const readJson = (response) => response.json().catch(() => ({}));
+    const postForm = (form) =>
+        fetch(form.action, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: new FormData(form),
         });
-    });
 
-    tiles.forEach((tile) => {
-        tile.addEventListener('click', () => document.getElementById(tile.dataset.galleryOpen)?.showModal());
-    });
+    /** Buka pop up postingan. Belum ada di halaman → ambil dulu dari server. */
+    const openPost = async (dialogId, url) => {
+        let dialog = document.getElementById(dialogId);
 
-    /** Buka postingan tetangga yang sedang terlihat (sesuai filter). */
+        if (!dialog) {
+            const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}partial=1`, { headers: { Accept: 'text/html' } }).catch(() => null);
+            if (!response?.ok) {
+                window.location.href = url;
+                return;
+            }
+            dialogsContainer.insertAdjacentHTML('beforeend', await response.text());
+            dialog = document.getElementById(dialogId);
+            setupPost(dialog);
+        }
+
+        dialog.showModal();
+        history.replaceState(null, '', dialog.dataset.postUrl);
+    };
+
+    /** Postingan tetangga di grid halaman ini. */
     const openNeighbour = (dialog, step) => {
-        const visibleTiles = tiles.filter((tile) => !tile.hidden);
-        const position = visibleTiles.findIndex((tile) => tile.dataset.galleryOpen === dialog.id);
-        const target = visibleTiles[position + step];
-        if (!target) {
+        const position = tiles.findIndex((tile) => tile.dataset.galleryOpen === dialog.id);
+        const target = tiles[position + step];
+        if (position === -1 || !target) {
             return;
         }
         dialog.close();
-        document.getElementById(target.dataset.galleryOpen)?.showModal();
+        openPost(target.dataset.galleryOpen, target.href);
     };
 
-    gallery.querySelectorAll('[data-gallery-post]').forEach((dialog) => {
-        // Video: thumbnail diganti pemutar YouTube; saat dialog ditutup dikembalikan supaya video berhenti.
+    tiles.forEach((tile) => {
+        tile.addEventListener('click', (event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+                return;
+            }
+            event.preventDefault();
+            openPost(tile.dataset.galleryOpen, tile.href);
+        });
+    });
+
+    function setupPost(dialog) {
+        const carousel = dialog.querySelector('[data-carousel]');
+        setupCarousel(carousel);
+
+        // Video: thumbnail diganti pemutar YouTube; saat pop up ditutup dikembalikan supaya video berhenti.
         const playingVideos = [];
         dialog.querySelectorAll('[data-gallery-play]').forEach((button) => {
             button.addEventListener('click', () => {
@@ -391,22 +423,42 @@ document.querySelectorAll('[data-gallery]').forEach((gallery) => {
                 playingVideos.push([frame, button]);
             });
         });
+
         dialog.addEventListener('close', () => {
             playingVideos.splice(0).forEach(([frame, button]) => frame.replaceWith(button));
+            if (!document.querySelector('[data-gallery-post][open]')) {
+                history.replaceState(null, '', galleryUrl);
+            }
         });
 
-        // Like: hanya tampilan (belum tersimpan).
-        const likeButton = dialog.querySelector('[data-gallery-like]');
+        // Like: tersimpan per nickname. Belum masuk nickname → diarahkan ke form nickname.
+        const likeForm = dialog.querySelector('[data-gallery-like-form]');
+        const likeButton = likeForm.querySelector('button');
         const likeCount = dialog.querySelector('[data-gallery-like-count]');
-        const heart = dialog.querySelector('[data-gallery-heart]');
-        const setLiked = (isLiked) => {
-            likeButton.setAttribute('aria-pressed', String(isLiked));
-            const count = Number(likeCount.dataset.count) + (isLiked ? 1 : 0);
-            likeCount.textContent = count.toLocaleString('id-ID');
+        const sendLike = async () => {
+            likeButton.disabled = true;
+            try {
+                const response = await postForm(likeForm);
+                const data = await readJson(response);
+                if (response.status === 401 && data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                if (response.ok) {
+                    likeButton.setAttribute('aria-pressed', String(data.liked));
+                    likeCount.textContent = Number(data.count).toLocaleString('id-ID');
+                }
+            } finally {
+                likeButton.disabled = false;
+            }
         };
-        likeButton.addEventListener('click', () => setLiked(likeButton.getAttribute('aria-pressed') !== 'true'));
+        likeForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            sendLike();
+        });
+
+        const heart = dialog.querySelector('[data-gallery-heart]');
         dialog.querySelector('[data-gallery-media]').addEventListener('dblclick', () => {
-            setLiked(true);
             heart.animate(
                 [
                     { opacity: 0, transform: 'scale(0.5)' },
@@ -416,14 +468,91 @@ document.querySelectorAll('[data-gallery]').forEach((gallery) => {
                 ],
                 { duration: 800, easing: 'ease-out' },
             );
+            if (likeButton.getAttribute('aria-pressed') !== 'true') {
+                sendLike();
+            }
         });
 
-        // Komentar: ikon komentar memfokuskan kolom tulis; kirim belum aktif.
+        // Komentar & balasan.
+        const commentForm = dialog.querySelector('[data-gallery-comment-form]');
         const commentInput = dialog.querySelector('[data-gallery-comment-input]');
-        dialog.querySelector('[data-gallery-comment-focus]').addEventListener('click', () => commentInput.focus());
-        dialog.querySelector('[data-gallery-comment-form]').addEventListener('submit', (event) => {
+        const parentInput = dialog.querySelector('[data-gallery-parent-input]');
+        const replyingNote = dialog.querySelector('[data-gallery-replying]');
+        const commentList = dialog.querySelector('[data-gallery-comments]');
+
+        const setReplyTarget = (parentId, author) => {
+            if (!commentForm) {
+                return;
+            }
+            parentInput.value = parentId ?? '';
+            replyingNote.classList.toggle('hidden', !parentId);
+            replyingNote.classList.toggle('flex', Boolean(parentId));
+            dialog.querySelector('[data-gallery-replying-name]').textContent = author ?? '';
+            if (parentId && !commentInput.value.startsWith(`@${author}`)) {
+                commentInput.value = `@${author} ${commentInput.value}`;
+            }
+            commentInput.focus();
+        };
+
+        dialog.querySelector('[data-gallery-comment-focus]').addEventListener('click', () => {
+            if (commentInput) {
+                commentInput.focus();
+            } else {
+                dialog.querySelector('a[href*="/masuk"]')?.click();
+            }
+        });
+        dialog.querySelector('[data-gallery-reply-cancel]')?.addEventListener('click', () => setReplyTarget(null));
+        commentList.addEventListener('click', (event) => {
+            const replyButton = event.target.closest('[data-gallery-reply]');
+            if (replyButton) {
+                setReplyTarget(replyButton.dataset.galleryReply, replyButton.dataset.author);
+            }
+        });
+
+        commentForm?.addEventListener('submit', async (event) => {
             event.preventDefault();
-            alertDialog('Komentar di gallery sedang disiapkan. Nantikan, ya!', { title: 'Segera hadir' });
+            if (commentInput.value.trim().length < 2) {
+                commentInput.focus();
+                return;
+            }
+
+            const submitButton = commentForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+
+            try {
+                const response = await postForm(commentForm);
+                const data = await readJson(response);
+
+                if (response.status === 401 && data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                if (!response.ok) {
+                    const message = data.errors ? Object.values(data.errors)[0][0] : data.message;
+                    await alertDialog(message || 'Komentar gagal dikirim. Coba lagi sebentar lagi.', { title: 'Komentar belum terkirim', icon: 'error' });
+                    return;
+                }
+
+                if (data.html) {
+                    const target = data.parent_id
+                        ? commentList.querySelector(`[data-comment-id="${data.parent_id}"] [data-gallery-replies]`)
+                        : commentList;
+                    target.insertAdjacentHTML('beforeend', data.html);
+                    target.classList.remove('hidden');
+                    dialog.querySelector('[data-gallery-no-comments]')?.classList.add('hidden');
+                    target.lastElementChild?.scrollIntoView({ block: 'nearest' });
+                }
+                commentInput.value = '';
+                setReplyTarget(null);
+                commentInput.blur();
+
+                await lockedAlertDialog(data.message, {
+                    title: data.held ? 'Menunggu tinjauan' : 'Komentar terkirim',
+                    icon: data.held ? 'warning' : 'success',
+                });
+            } finally {
+                submitButton.disabled = false;
+            }
         });
 
         // Tutup (tombol X / klik di luar kotak) dan pindah postingan.
@@ -436,12 +565,20 @@ document.querySelectorAll('[data-gallery]').forEach((gallery) => {
         dialog.querySelector('[data-gallery-prev]').addEventListener('click', () => openNeighbour(dialog, -1));
         dialog.querySelector('[data-gallery-next]').addEventListener('click', () => openNeighbour(dialog, 1));
         dialog.addEventListener('keydown', (event) => {
-            if (event.target === commentInput || !['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+            if (event.target.matches('input, textarea') || !['ArrowLeft', 'ArrowRight'].includes(event.key)) {
                 return;
             }
             event.preventDefault();
             openNeighbour(dialog, event.key === 'ArrowLeft' ? -1 : 1);
         });
+    }
+
+    // Dibuka lewat link postingan: pop up sudah dirender, langsung buka.
+    gallery.querySelectorAll('[data-gallery-post]').forEach((dialog) => {
+        setupPost(dialog);
+        if (dialog.hasAttribute('data-gallery-autoopen')) {
+            dialog.showModal();
+        }
     });
 });
 /**
@@ -876,6 +1013,47 @@ document.querySelectorAll('[data-publish-status]').forEach((radio) => {
         if (dateField) {
             dateField.hidden = radio.value === 'draft';
         }
+    });
+});
+
+/**
+ * Form gallery admin: isian batas waktu komentar hanya tampil untuk mode "Sampai tanggal".
+ */
+document.querySelectorAll('[data-comments-mode]').forEach((radio) => {
+    const dateField = radio.form?.querySelector('[data-comments-close-date]');
+    radio.addEventListener('change', () => {
+        if (dateField) {
+            dateField.hidden = radio.value !== 'until';
+        }
+    });
+});
+
+/**
+ * Form gallery admin: pratinjau foto yang dipilih sebelum diupload.
+ */
+document.querySelectorAll('[data-gallery-upload]').forEach((field) => {
+    const input = field.querySelector('[data-gallery-upload-input]');
+    const preview = field.querySelector('[data-gallery-upload-preview]');
+    let objectUrls = [];
+
+    input.addEventListener('change', () => {
+        objectUrls.forEach((url) => URL.revokeObjectURL(url));
+        objectUrls = [...input.files].map((file) => URL.createObjectURL(file));
+        preview.replaceChildren(
+            ...objectUrls.map((url, index) => {
+                const item = document.createElement('li');
+                item.className = 'relative aspect-square overflow-hidden rounded-lg border border-white/10 bg-ink-950';
+                const image = document.createElement('img');
+                image.src = url;
+                image.alt = '';
+                image.className = 'size-full object-cover';
+                const size = document.createElement('span');
+                size.className = 'absolute inset-x-0 bottom-0 bg-ink-950/80 px-1.5 py-0.5 text-[10px] text-iron-200';
+                size.textContent = `${(input.files[index].size / 1024 / 1024).toFixed(1)} MB`;
+                item.append(image, size);
+                return item;
+            }),
+        );
     });
 });
 

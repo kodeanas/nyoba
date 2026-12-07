@@ -4,6 +4,9 @@ use App\Http\Controllers\Admin\AdminServerController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\CoinPackageController;
 use App\Http\Controllers\Admin\CommentController as AdminCommentController;
+use App\Http\Controllers\Admin\GalleryAlbumController;
+use App\Http\Controllers\Admin\GalleryCommentController as AdminGalleryCommentController;
+use App\Http\Controllers\Admin\GalleryPostController;
 use App\Http\Controllers\Admin\NewsController as AdminNewsController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductCategoryController;
@@ -14,6 +17,8 @@ use App\Http\Controllers\Admin\ServerStatusController as AdminServerStatusContro
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TopUpController as AdminTopUpController;
 use App\Http\Controllers\Admin\VoteSiteController;
+use App\Http\Controllers\GalleryCommentController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LikeController;
 use App\Http\Controllers\MidtransNotificationController;
@@ -39,8 +44,12 @@ Route::get('/evertalemc/store/{categorySlug}/{productSlug}', [StoreController::c
 Route::post('/evertalemc/store/{categorySlug}/{productSlug}/beli', [OrderController::class, 'store'])->name('evertalemc.store.purchase');
 Route::get('/evertalemc/vote', VoteController::class)->name('evertalemc.vote');
 Route::get('/evertalemc/rules', RulesController::class)->name('evertalemc.rules');
-/** Gallery: baru tampilan dengan data contoh (belum ada backend / admin). */
-Route::view('/evertalemc/gallery', 'gallery')->name('evertalemc.gallery');
+/* Gallery gaya Instagram. Like & komentar memakai nickname dari gerbang store. */
+Route::get('/evertalemc/gallery', [GalleryController::class, 'index'])->name('evertalemc.gallery');
+Route::get('/evertalemc/gallery/{galleryPost}', [GalleryController::class, 'show'])->whereNumber('galleryPost')->name('evertalemc.gallery.show');
+Route::get('/evertalemc/gallery/{galleryPost}/masuk', [GalleryCommentController::class, 'signIn'])->whereNumber('galleryPost')->name('evertalemc.gallery.sign-in');
+Route::post('/evertalemc/gallery/{galleryPost}/komentar', [GalleryCommentController::class, 'store'])->whereNumber('galleryPost')->middleware('throttle:20,1')->name('evertalemc.gallery.comments.store');
+Route::post('/evertalemc/gallery/{galleryPost}/suka', [LikeController::class, 'galleryPost'])->whereNumber('galleryPost')->middleware('throttle:30,1')->name('evertalemc.gallery.like');
 
 /** Kepala pemain dari tekstur skin (dipotong & di-cache sekali, lalu dilayani sebagai file statis). */
 Route::get('/kepala-pemain/{textureId}', PlayerHeadController::class)
@@ -134,6 +143,22 @@ Route::prefix('dapur-belakang')->name('admin.')->middleware(['auth', ResolveAdmi
     Route::post('/komentar/{newsComment}/blokir', [AdminCommentController::class, 'block'])->name('comments.block');
     Route::delete('/komentar/{newsComment}', [AdminCommentController::class, 'destroy'])->name('comments.destroy');
     Route::delete('/blokir-komentar/{commentBlock}', [AdminCommentController::class, 'unblock'])->name('comments.unblock');
+
+    Route::get('/komentar-gallery', [AdminGalleryCommentController::class, 'index'])->name('gallery-comments.index');
+    Route::post('/komentar-gallery/{galleryComment}/setujui', [AdminGalleryCommentController::class, 'approve'])->name('gallery-comments.approve');
+    Route::post('/komentar-gallery/{galleryComment}/sembunyikan', [AdminGalleryCommentController::class, 'hide'])->name('gallery-comments.hide');
+    Route::post('/komentar-gallery/{galleryComment}/balas', [AdminGalleryCommentController::class, 'reply'])->name('gallery-comments.reply');
+    Route::post('/komentar-gallery/{galleryComment}/blokir', [AdminGalleryCommentController::class, 'block'])->name('gallery-comments.block');
+    Route::delete('/komentar-gallery/{galleryComment}', [AdminGalleryCommentController::class, 'destroy'])->name('gallery-comments.destroy');
+
+    Route::resource('gallery/album', GalleryAlbumController::class)
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->parameters(['album' => 'galleryAlbum'])
+        ->names('gallery-albums');
+    Route::resource('gallery', GalleryPostController::class)
+        ->except('show')
+        ->parameters(['gallery' => 'galleryPost'])
+        ->names('gallery');
 
     Route::resource('vote-website', VoteSiteController::class)
         ->except('show')

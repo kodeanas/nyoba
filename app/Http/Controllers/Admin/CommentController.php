@@ -6,6 +6,7 @@ use App\CommentBlockType;
 use App\CommentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\CommentBlock;
+use App\Models\GalleryComment;
 use App\Models\NewsComment;
 use App\Models\Setting;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,9 +35,14 @@ class CommentController extends Controller
             ->pluck('total', 'status');
 
         return view('admin.comments.index', [
+            'source' => 'news',
             'tab' => $tab,
             'search' => $search,
             'statusCounts' => $statusCounts,
+            'pendingCounts' => [
+                'news' => $statusCounts[CommentStatus::Pending->value] ?? 0,
+                'gallery' => GalleryComment::query()->where('is_staff', false)->where('status', CommentStatus::Pending)->count(),
+            ],
             'blockCount' => CommentBlock::query()->count(),
             'comments' => $tab === 'blocked' ? null : NewsComment::query()
                 ->where('is_staff', false)

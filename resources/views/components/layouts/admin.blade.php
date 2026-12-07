@@ -23,6 +23,7 @@
         ['label' => 'Konten', 'items' => [
             ['key' => 'promo-banners', 'icon' => 'image', 'label' => 'Promo Banner', 'route' => 'admin.promo-banners.index'],
             ['key' => 'news', 'icon' => 'newspaper', 'label' => 'Berita', 'route' => 'admin.news.index'],
+            ['key' => 'gallery', 'icon' => 'grid', 'label' => 'Gallery', 'route' => 'admin.gallery.index'],
             ['key' => 'comments', 'icon' => 'message', 'label' => 'Komentar', 'route' => 'admin.comments.index'],
             ['key' => 'vote-sites', 'icon' => 'vote', 'label' => 'Vote Website', 'route' => 'admin.vote-sites.index'],
             ['key' => 'rules', 'icon' => 'gavel', 'label' => 'Rules', 'route' => 'admin.rules.index'],

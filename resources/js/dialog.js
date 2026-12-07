@@ -22,10 +22,13 @@ const NOTICE_ICONS = {
  *
  * @typedef {{ label: string, value: string, style?: 'strong'|'strike'|'positive'|'negative', divider?: boolean }} DialogDetail
  *
- * @param {{ message: string, title?: string, details?: DialogDetail[], note?: string, confirmLabel?: string, cancelLabel?: string|null, tone?: keyof TONE_CLASSES, icon?: keyof NOTICE_ICONS, input?: { value?: string, placeholder?: string, readOnly?: boolean } }} options
+ * locked: hanya bisa ditutup lewat tombolnya (klik di luar & Escape diabaikan), dan tombol itu ditaruh acak di kiri / kanan
+ * supaya tidak bisa diklik otomatis di posisi yang sama (penghambat bot spam komentar).
+ *
+ * @param {{ message: string, title?: string, details?: DialogDetail[], note?: string, confirmLabel?: string, cancelLabel?: string|null, tone?: keyof TONE_CLASSES, icon?: keyof NOTICE_ICONS, input?: { value?: string, placeholder?: string, readOnly?: boolean }, locked?: boolean }} options
  * @returns {Promise<{ confirmed: boolean, value: string|null }>}
  */
-function openDialog({ message, title, details = [], note, confirmLabel = 'OK', cancelLabel = 'Batal', tone = 'primary', icon, input }) {
+function openDialog({ message, title, details = [], note, confirmLabel = 'OK', cancelLabel = 'Batal', tone = 'primary', icon, input, locked = false }) {
     return new Promise((resolve) => {
         const dialog = document.createElement('dialog');
         dialog.className =
@@ -105,7 +108,11 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
         }
 
         const actions = document.createElement('div');
-        actions.className = notice ? 'mt-6 flex' : 'mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end';
+        actions.className = locked
+            ? `mt-6 flex ${Math.random() < 0.5 ? 'justify-start' : 'justify-end'}`
+            : notice
+              ? 'mt-6 flex'
+              : 'mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end';
 
         if (cancelLabel) {
             const cancelButton = document.createElement('button');
@@ -119,7 +126,7 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
         const confirmButton = document.createElement('button');
         confirmButton.type = 'submit';
         confirmButton.value = 'confirm';
-        confirmButton.className = `rounded-lg px-4 py-2.5 text-sm font-bold transition ${notice ? 'w-full' : ''} ${TONE_CLASSES[tone] ?? TONE_CLASSES.primary}`;
+        confirmButton.className = `rounded-lg px-4 py-2.5 text-sm font-bold transition ${locked ? 'min-w-28' : notice ? 'w-full' : ''} ${TONE_CLASSES[tone] ?? TONE_CLASSES.primary}`;
         confirmButton.textContent = confirmLabel;
         actions.append(confirmButton);
 
@@ -127,8 +134,13 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
         dialog.append(form);
 
         dialog.addEventListener('click', (event) => {
-            if (event.target === dialog) {
+            if (!locked && event.target === dialog) {
                 dialog.close('cancel');
+            }
+        });
+        dialog.addEventListener('cancel', (event) => {
+            if (locked) {
+                event.preventDefault();
             }
         });
 
@@ -144,6 +156,9 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
         if (field) {
             field.focus();
             field.select();
+        } else if (locked) {
+            dialog.tabIndex = -1;
+            dialog.focus();
         } else {
             confirmButton.focus();
         }
@@ -190,6 +205,17 @@ export async function alertDialog(message, options = {}) {
         ...options,
         icon,
     });
+}
+
+/**
+ * Pemberitahuan yang hanya bisa ditutup lewat tombolnya (posisi tombol acak kiri / kanan), mis. setelah kirim komentar.
+ *
+ * @param {string} message
+ * @param {{ title?: string, confirmLabel?: string, icon?: 'warning'|'error'|'success' }} [options]
+ * @returns {Promise<void>}
+ */
+export async function lockedAlertDialog(message, options = {}) {
+    await alertDialog(message, { confirmLabel: 'Tutup', ...options, locked: true });
 }
 
 /**

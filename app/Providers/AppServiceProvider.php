@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\CoinTopUp;
+use App\Models\GalleryPost;
 use App\Models\NewsComment;
 use App\Models\NewsPost;
 use App\Models\Order;
@@ -45,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap([
             'news_post' => NewsPost::class,
             'news_comment' => NewsComment::class,
+            'gallery_post' => GalleryPost::class,
             'order' => Order::class,
             'coin_top_up' => CoinTopUp::class,
         ]);

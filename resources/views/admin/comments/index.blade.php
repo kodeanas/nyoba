@@ -1,15 +1,21 @@
 {{--
-    Moderasi komentar berita (global). Tab: Perlu ditinjau, Tampil, Disembunyikan, Diblokir.
+    Moderasi komentar berita & gallery (global). Sumber: Berita | Gallery. Tab: Perlu ditinjau, Tampil, Disembunyikan, Diblokir.
+    @var 'news'|'gallery' $source
+    @var array{news: int, gallery: int} $pendingCounts
     @var string $tab
     @var string $search
     @var \Illuminate\Support\Collection<string, int> $statusCounts
     @var int $blockCount
-    @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\NewsComment>|null $comments
+    @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\NewsComment|\App\Models\GalleryComment>|null $comments
     @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\CommentBlock>|null $blocks
     @var list<string> $staffNicknames
 --}}
 @php
     use App\CommentStatus;
+    use Illuminate\Support\Str;
+
+    $routes = $source === 'gallery' ? 'admin.gallery-comments' : 'admin.comments';
+    $sources = ['news' => ['Berita', 'admin.comments.index'], 'gallery' => ['Gallery', 'admin.gallery-comments.index']];
 
     $tabs = [
         'pending' => [CommentStatus::Pending->label(), $statusCounts['pending'] ?? 0],
@@ -20,12 +26,25 @@
     $defaultStaffName = $staffNicknames[0] ?? '';
 @endphp
 
-<x-layouts.admin title="Komentar" active="comments" description="Komentar pemain di semua berita. Komentar berisi link / kata terlarang / dilaporkan masuk Perlu ditinjau.">
+<x-layouts.admin title="Komentar" active="comments" description="Komentar pemain di berita & gallery. Komentar berisi link / kata terlarang{{ $source === 'news' ? ' / dilaporkan' : '' }} masuk Perlu ditinjau.">
+    {{-- Sumber komentar --}}
+    <nav aria-label="Sumber komentar" class="mb-4 inline-flex rounded-xl bg-ink-950 p-1 ring-1 ring-white/10">
+        @foreach ($sources as $sourceValue => [$sourceLabel, $sourceRoute])
+            <a href="{{ route($sourceRoute) }}" @if ($sourceValue === $source) aria-current="page" @endif
+                class="inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-semibold text-iron-400 transition hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:text-white">
+                {{ $sourceLabel }}
+                @if ($pendingCounts[$sourceValue] > 0)
+                    <span class="rounded-full bg-red-500 px-1.5 text-xs text-white">{{ $pendingCounts[$sourceValue] }}</span>
+                @endif
+            </a>
+        @endforeach
+    </nav>
+
     <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <nav aria-label="Status komentar" class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
             @foreach ($tabs as $tabValue => [$tabLabel, $count])
                 @php $isSelected = $tabValue === $tab; @endphp
-                <a href="{{ route('admin.comments.index', array_filter(['tab' => $tabValue, 'cari' => $search])) }}"
+                <a href="{{ route($routes.'.index', array_filter(['tab' => $tabValue, 'cari' => $search])) }}"
                     @if ($isSelected) aria-current="page" @endif
                     @class([
                         'inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
@@ -39,7 +58,7 @@
         </nav>
 
         @if ($tab !== 'blocked')
-            <form method="GET" action="{{ route('admin.comments.index') }}" role="search" class="lg:w-80">
+            <form method="GET" action="{{ route($routes.'.index') }}" role="search" class="lg:w-80">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 <label for="cari" class="sr-only">Cari nickname atau isi komentar</label>
                 <input id="cari" name="cari" type="search" value="{{ $search }}" placeholder="Cari nickname atau isi komentar" class="admin-input mt-0">
@@ -98,13 +117,22 @@
                                 @if ($comment->held_reason)
                                     <span class="inline-flex items-center gap-1 rounded-full bg-gold-500/15 px-2 py-0.5 text-xs font-bold text-gold-200"><x-icon name="alert" class="size-3.5" /> {{ $comment->held_reason }}</span>
                                 @endif
-                                @if ($comment->reports_count > 0)
+                                @if (($comment->reports_count ?? 0) > 0)
                                     <span class="inline-flex items-center gap-1 text-xs font-semibold text-red-300"><x-icon name="flag" class="size-3.5" /> {{ $comment->reports_count }} laporan</span>
                                 @endif
-                                <span class="inline-flex items-center gap-1 text-xs text-iron-400"><x-icon name="heart" class="size-3.5" /> {{ $comment->likes_count }}</span>
+                                @isset($comment->likes_count)
+                                    <span class="inline-flex items-center gap-1 text-xs text-iron-400"><x-icon name="heart" class="size-3.5" /> {{ $comment->likes_count }}</span>
+                                @endisset
                             </div>
-                            <p class="mt-0.5 truncate text-xs text-iron-500">di
-                                <a href="{{ route('evertalemc.news.show', $comment->post) }}#komentar" target="_blank" rel="noopener" class="text-iron-300 hover:text-white">{{ $comment->post->title }}</a>
+                            <p class="mt-0.5 truncate text-xs text-iron-500">
+                                @if ($source === 'gallery')
+                                    @if ($comment->parent) membalas <span class="text-iron-300">{{ $comment->parent->author_name }}</span> @endif
+                                    di
+                                    <a href="{{ route('evertalemc.gallery.show', $comment->post) }}" target="_blank" rel="noopener" class="text-iron-300 hover:text-white">postingan #{{ $comment->post->id }}: {{ Str::limit($comment->post->caption, 60) }}</a>
+                                @else
+                                    di
+                                    <a href="{{ route('evertalemc.news.show', $comment->post) }}#komentar" target="_blank" rel="noopener" class="text-iron-300 hover:text-white">{{ $comment->post->title }}</a>
+                                @endif
                             </p>
                             <p class="mt-2 text-sm/relaxed whitespace-pre-line break-words text-iron-100">{{ $comment->body }}</p>
 
@@ -116,7 +144,7 @@
                                         <span class="ml-1 rounded bg-gold-400 px-1 text-[10px] font-black uppercase text-ink-950">Staff</span>
                                         <p class="mt-0.5 whitespace-pre-line break-words text-iron-200">{{ $reply->body }}</p>
                                     </div>
-                                    <form method="POST" action="{{ route('admin.comments.destroy', $reply) }}" data-confirm="Hapus balasan ini?">
+                                    <form method="POST" action="{{ route($routes.'.destroy', $reply) }}" data-confirm="Hapus balasan ini?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-iron-500 hover:text-red-300" title="Hapus balasan"><x-icon name="trash" /><span class="sr-only">Hapus balasan</span></button>
@@ -127,7 +155,7 @@
                             {{-- Aksi --}}
                             <div class="mt-3 flex flex-wrap gap-2">
                                 @if ($comment->status !== CommentStatus::Visible)
-                                    <form method="POST" action="{{ route('admin.comments.approve', $comment) }}">
+                                    <form method="POST" action="{{ route($routes.'.approve', $comment) }}">
                                         @csrf
                                         <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25">
                                             <x-icon name="check" /> {{ $comment->status === CommentStatus::Pending ? 'Setujui' : 'Tampilkan lagi' }}
@@ -135,14 +163,14 @@
                                     </form>
                                 @endif
                                 @if ($comment->status !== CommentStatus::Hidden)
-                                    <form method="POST" action="{{ route('admin.comments.hide', $comment) }}">
+                                    <form method="POST" action="{{ route($routes.'.hide', $comment) }}">
                                         @csrf
                                         <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-iron-100 hover:bg-white/10">
                                             <x-icon name="eye" /> Sembunyikan
                                         </button>
                                     </form>
                                 @endif
-                                <form method="POST" action="{{ route('admin.comments.destroy', $comment) }}" data-confirm="Hapus komentar {{ $comment->author_name }} permanen?">
+                                <form method="POST" action="{{ route($routes.'.destroy', $comment) }}" data-confirm="Hapus komentar {{ $comment->author_name }} permanen?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20">
@@ -154,7 +182,7 @@
                                     <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg bg-gold-400/10 px-3 py-2 text-xs font-semibold text-gold-200 hover:bg-gold-400/20">
                                         <x-icon name="reply" /> Balas
                                     </summary>
-                                    <form method="POST" action="{{ route('admin.comments.reply', $comment) }}" class="mt-2 space-y-2 sm:w-96">
+                                    <form method="POST" action="{{ route($routes.'.reply', $comment) }}" class="mt-2 space-y-2 sm:w-96">
                                         @csrf
                                         <input name="author_name" type="text" maxlength="16" value="{{ old('author_name', $defaultStaffName) }}" placeholder="Nickname staff"
                                             class="admin-input mt-0 font-mono" aria-label="Balas sebagai">
@@ -170,7 +198,7 @@
                                     <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20">
                                         <x-icon name="ban" /> Blokir
                                     </summary>
-                                    <form method="POST" action="{{ route('admin.comments.block', $comment) }}" class="mt-2 space-y-2 sm:w-96">
+                                    <form method="POST" action="{{ route($routes.'.block', $comment) }}" class="mt-2 space-y-2 sm:w-96">
                                         @csrf
                                         <div class="flex gap-2 text-sm">
                                             <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-3 py-2 has-checked:border-red-400 has-checked:bg-red-500/10">

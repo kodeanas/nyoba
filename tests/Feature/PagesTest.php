@@ -196,16 +196,12 @@ class PagesTest extends TestCase
             ->assertSee(route('evertalemc.home'));
     }
 
-    public function test_gallery_page_shows_sample_posts_as_a_grid_and_is_linked_from_the_menu(): void
+    public function test_empty_gallery_page_renders_and_is_linked_from_the_menu(): void
     {
         $this->get(route('evertalemc.gallery'))
             ->assertOk()
             ->assertSee('Gallery EvertaleMC')
-            ->assertSee('data-gallery-filter="Build Pemain"', false)
-            ->assertSee('data-gallery-open="gallery-post-0"', false)
-            ->assertSee('id="gallery-post-0"', false)
-            ->assertSee('data-gallery-play="MmB9b5njVbA"', false)
-            ->assertSee('Tambahkan komentar');
+            ->assertSee('Belum ada postingan');
 
         $this->get(route('evertalemc.home'))->assertSee('href="'.route('evertalemc.gallery').'"', false);
     }

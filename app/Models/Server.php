@@ -103,6 +103,22 @@ class Server extends Model
     }
 
     /**
+     * @return HasMany<GalleryPost, $this>
+     */
+    public function galleryPosts(): HasMany
+    {
+        return $this->hasMany(GalleryPost::class);
+    }
+
+    /**
+     * @return HasMany<GalleryAlbum, $this>
+     */
+    public function galleryAlbums(): HasMany
+    {
+        return $this->hasMany(GalleryAlbum::class);
+    }
+
+    /**
      * @return HasMany<RuleSection, $this>
      */
     public function ruleSections(): HasMany

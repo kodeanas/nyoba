@@ -44,7 +44,7 @@
                     ['key' => 'rules', 'icon' => 'gavel', 'label' => 'Rules', 'url' => route('evertalemc.rules')],
                     ['key' => 'panduan', 'icon' => 'book', 'label' => 'Panduan', 'url' => null],
                     ['key' => 'maps', 'icon' => 'map', 'label' => 'Maps', 'url' => null],
-                    ['key' => 'gallery', 'icon' => 'image', 'label' => 'Gallery', 'url' => null],
+                    ['key' => 'gallery', 'icon' => 'image', 'label' => 'Gallery', 'url' => route('evertalemc.gallery')],
                 ];
                 $isInfoActive = in_array($active, array_column($infoItems, 'key'), true);
 

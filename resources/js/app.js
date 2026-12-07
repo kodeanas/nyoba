@@ -335,6 +335,123 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
 });
 
 /**
+ * Gallery: [data-gallery-filter] menyaring [data-gallery-item] per album; [data-gallery-open] membuka lightbox
+ * (<dialog>) berisi foto atau video YouTube. Panah kiri/kanan (tombol & keyboard) pindah ke item lain yang tampil.
+ */
+document.querySelectorAll('[data-gallery]').forEach((gallery) => {
+    const items = [...gallery.querySelectorAll('[data-gallery-item]')];
+    const filters = gallery.querySelectorAll('[data-gallery-filter]');
+    const emptyState = gallery.querySelector('[data-gallery-empty]');
+
+    filters.forEach((filter) => {
+        filter.addEventListener('click', () => {
+            const album = filter.dataset.galleryFilter;
+            filters.forEach((other) => other.setAttribute('aria-pressed', String(other === filter)));
+            items.forEach((item) => {
+                item.hidden = album !== '' && item.dataset.album !== album;
+            });
+            emptyState.classList.toggle('hidden', items.some((item) => !item.hidden));
+        });
+    });
+
+    const dialog = document.createElement('dialog');
+    dialog.className =
+        'm-auto w-[calc(100%-1.5rem)] max-w-5xl overflow-visible bg-transparent p-0 text-white backdrop:bg-ink-950/90 backdrop:backdrop-blur-sm';
+    dialog.innerHTML = `
+        <div class="relative">
+            <div class="overflow-hidden rounded-2xl bg-ink-950 ring-1 ring-white/10" data-lightbox-media></div>
+            <div class="mt-3 flex items-start justify-between gap-4 px-1">
+                <div class="min-w-0">
+                    <p class="font-display text-xl" data-lightbox-title></p>
+                    <p class="mt-0.5 text-sm text-iron-300" data-lightbox-description></p>
+                    <p class="mt-1 flex items-center gap-1.5 text-xs text-iron-400" data-lightbox-meta></p>
+                </div>
+                <p class="shrink-0 text-xs text-iron-500" data-lightbox-counter></p>
+            </div>
+            <button type="button" class="absolute -top-3 -right-3 grid size-10 place-items-center rounded-full bg-ink-900 text-white ring-1 ring-white/15 hover:bg-ink-700" data-lightbox-close aria-label="Tutup">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-5" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+            <button type="button" class="absolute top-1/2 left-2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white ring-1 ring-white/15 backdrop-blur hover:bg-ink-900 sm:-left-14" data-lightbox-prev aria-label="Sebelumnya">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="absolute top-1/2 right-2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white ring-1 ring-white/15 backdrop-blur hover:bg-ink-900 sm:-right-14" data-lightbox-next aria-label="Berikutnya">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+        </div>`;
+    document.body.append(dialog);
+
+    const media = dialog.querySelector('[data-lightbox-media]');
+    let visibleButtons = [];
+    let currentIndex = 0;
+
+    const show = (index) => {
+        currentIndex = (index + visibleButtons.length) % visibleButtons.length;
+        const button = visibleButtons[currentIndex];
+        const { type, src, youtube, title, description, player, meta } = button.dataset;
+
+        media.replaceChildren();
+        if (type === 'video' && youtube) {
+            const frame = document.createElement('iframe');
+            frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtube)}?autoplay=1&rel=0`;
+            frame.title = title;
+            frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+            frame.allowFullscreen = true;
+            frame.className = 'aspect-video w-full';
+            media.append(frame);
+        } else if (src) {
+            const image = document.createElement('img');
+            image.src = src;
+            image.alt = title;
+            image.className = 'mx-auto max-h-[75vh] w-auto object-contain';
+            media.append(image);
+        } else {
+            // Data contoh tanpa gambar: tampilkan kotak contohnya dalam ukuran besar.
+            const placeholder = button.querySelector('[data-gallery-media]').firstElementChild.cloneNode(true);
+            placeholder.classList.remove('group-hover:scale-105');
+            placeholder.classList.add('max-h-[75vh]');
+            media.append(placeholder);
+        }
+
+        dialog.querySelector('[data-lightbox-title]').textContent = title;
+        const descriptionText = dialog.querySelector('[data-lightbox-description]');
+        descriptionText.textContent = description;
+        descriptionText.hidden = !description;
+        dialog.querySelector('[data-lightbox-meta]').textContent = player ? `oleh ${player} · ${meta}` : meta;
+        dialog.querySelector('[data-lightbox-counter]').textContent = `${currentIndex + 1} / ${visibleButtons.length}`;
+
+        const hasSiblings = visibleButtons.length > 1;
+        dialog.querySelector('[data-lightbox-prev]').hidden = !hasSiblings;
+        dialog.querySelector('[data-lightbox-next]').hidden = !hasSiblings;
+    };
+
+    gallery.querySelectorAll('[data-gallery-open]').forEach((button) => {
+        button.addEventListener('click', () => {
+            visibleButtons = items.filter((item) => !item.hidden).map((item) => item.querySelector('[data-gallery-open]'));
+            show(visibleButtons.indexOf(button));
+            dialog.showModal();
+        });
+    });
+
+    dialog.querySelector('[data-lightbox-prev]').addEventListener('click', () => show(currentIndex - 1));
+    dialog.querySelector('[data-lightbox-next]').addEventListener('click', () => show(currentIndex + 1));
+    dialog.querySelector('[data-lightbox-close]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') {
+            show(currentIndex - 1);
+        } else if (event.key === 'ArrowRight') {
+            show(currentIndex + 1);
+        }
+    });
+    // Tutup = hentikan video yang sedang diputar.
+    dialog.addEventListener('close', () => media.replaceChildren());
+});
+
+/**
  * [data-alert-dialog="pesan"] (mis. error validasi atau pembayaran berhasil) langsung tampil sebagai pop up saat halaman dibuka.
  * data-alert-title = judul, data-alert-icon = warning (bawaan) | error | success.
  */

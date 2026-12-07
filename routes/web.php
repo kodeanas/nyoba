@@ -39,6 +39,8 @@ Route::get('/evertalemc/store/{categorySlug}/{productSlug}', [StoreController::c
 Route::post('/evertalemc/store/{categorySlug}/{productSlug}/beli', [OrderController::class, 'store'])->name('evertalemc.store.purchase');
 Route::get('/evertalemc/vote', VoteController::class)->name('evertalemc.vote');
 Route::get('/evertalemc/rules', RulesController::class)->name('evertalemc.rules');
+/** Gallery: baru tampilan dengan data contoh (belum ada backend / admin). */
+Route::view('/evertalemc/gallery', 'gallery')->name('evertalemc.gallery');
 
 /** Kepala pemain dari tekstur skin (dipotong & di-cache sekali, lalu dilayani sebagai file statis). */
 Route::get('/kepala-pemain/{textureId}', PlayerHeadController::class)

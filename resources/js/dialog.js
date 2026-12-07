@@ -16,6 +16,17 @@ const NOTICE_ICONS = {
     success: { classes: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30', svg: '<path d="M20 6 9 17l-5-5"/>', tone: 'success', border: 'border-emerald-500/30' },
 };
 
+/** Posisi tombol pop up terkunci (kiri / tengah / kanan). Selalu beda dari posisi sebelumnya supaya tidak bisa ditebak. */
+const LOCKED_BUTTON_POSITIONS = ['justify-start', 'justify-center', 'justify-end'];
+let lastLockedButtonPosition = null;
+
+function nextLockedButtonPosition() {
+    const choices = LOCKED_BUTTON_POSITIONS.filter((position) => position !== lastLockedButtonPosition);
+    lastLockedButtonPosition = choices[Math.floor(Math.random() * choices.length)];
+
+    return lastLockedButtonPosition;
+}
+
 /**
  * Baris rincian (opsional) tampil sebagai tabel label–nilai di bawah pesan, mis. rincian pembelian.
  * style: 'strong' (nilai tebal/putih), 'strike' (dicoret), 'positive' / 'negative' (hijau / merah). divider: garis pemisah di atas baris.
@@ -109,7 +120,7 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
 
         const actions = document.createElement('div');
         actions.className = locked
-            ? `mt-6 flex ${Math.random() < 0.5 ? 'justify-start' : 'justify-end'}`
+            ? `mt-6 flex ${nextLockedButtonPosition()}`
             : notice
               ? 'mt-6 flex'
               : 'mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end';
@@ -158,6 +169,7 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
             field.select();
         } else if (locked) {
             dialog.tabIndex = -1;
+            dialog.classList.add('outline-none');
             dialog.focus();
         } else {
             confirmButton.focus();

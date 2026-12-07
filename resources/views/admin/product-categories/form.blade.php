@@ -144,6 +144,25 @@
                 <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
             </label>
             @error('upgrade_enabled') <p class="admin-error">{{ $message }}</p> @enderror
+            @if ($category->exists && $category->products->isNotEmpty())
+                <div class="rounded-lg bg-white/3 px-4 py-3 text-xs">
+                    <p class="text-iron-400">Grup LuckPerms dan tingkat diisi di halaman ubah tiap rank, bagian Detail rank:</p>
+                    <ul class="mt-2 flex flex-wrap gap-2">
+                        @foreach ($category->products->sortBy(fn ($rank) => $rank->rankTier()) as $rank)
+                            @php
+                                $rankGroup = $rank->type_attributes['luckperms_group'] ?? null;
+                            @endphp
+                            <li>
+                                <a href="{{ route('admin.products.edit', $rank) }}" target="_blank" rel="noopener"
+                                    class="inline-flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 font-semibold text-iron-100 transition hover:bg-white/10">
+                                    {{ $rank->name }}
+                                    <span @class(['font-mono font-normal', 'text-iron-400' => $rankGroup, 'text-red-300' => ! $rankGroup])>{{ $rankGroup ?: 'belum diisi' }}</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             <fieldset>
                 <legend class="admin-label">Harga rank lama dihitung dari</legend>

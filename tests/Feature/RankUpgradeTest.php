@@ -201,6 +201,16 @@ class RankUpgradeTest extends TestCase
         $this->assertTrue(app(RankUpgrade::class)->standingFor($this->rankCategory, $this->player)->ownedProduct->is($this->crescent));
     }
 
+    public function test_wallet_without_uuid_is_matched_by_nickname(): void
+    {
+        $this->reportGroups(['noctis']);
+        $this->player->update(['minecraft_uuid' => null]);
+
+        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))
+            ->assertOk()
+            ->assertSee('Upgrade permanen 33 Coin');
+    }
+
     public function test_web_orders_count_until_the_plugin_reports_after_them(): void
     {
         $this->reportGroups([]);

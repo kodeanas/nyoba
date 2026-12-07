@@ -57,8 +57,9 @@ class RankUpgrade
         }
 
         $rankProducts = $this->rankProductsOf($category);
+        /** Dompet dari sesi lama (sebelum sinkron pemain aktif) belum punya UUID: cari lewat nickname. */
         $minecraftPlayer = $player->minecraft_uuid === null
-            ? null
+            ? MinecraftPlayer::query()->where('name_lower', mb_strtolower($player->name))->first()
             : MinecraftPlayer::query()->where('uuid', $player->minecraft_uuid)->first();
         $groups = $minecraftPlayer?->permanentGroups() ?? [];
         $reportedAt = $minecraftPlayer?->groups_reported_at;

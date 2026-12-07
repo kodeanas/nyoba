@@ -158,6 +158,17 @@ export async function promptDialog(message, { value, placeholder, ...options } =
 }
 
 /**
+ * Pemberitahuan satu tombol (pengganti window.alert), mis. isian yang belum benar.
+ *
+ * @param {string} message
+ * @param {{ title?: string, confirmLabel?: string }} [options]
+ * @returns {Promise<void>}
+ */
+export async function alertDialog(message, options = {}) {
+    await openDialog({ message, confirmLabel: 'Oke', cancelLabel: null, ...options });
+}
+
+/**
  * Menampilkan teks yang siap disalin manual (dipakai bila clipboard tidak tersedia).
  *
  * @param {string} message

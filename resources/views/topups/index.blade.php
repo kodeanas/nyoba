@@ -38,9 +38,7 @@
         </div>
 
         @if (session('error'))
-            <p class="mt-5 flex items-start gap-2 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
-                <x-icon name="alert" class="mt-0.5 shrink-0" /> {{ session('error') }}
-            </p>
+            <p class="sr-only" role="alert" data-alert-dialog="{{ session('error') }}" data-alert-title="Top up gagal">{{ session('error') }}</p>
         @endif
 
         @if ($packages->isEmpty() && ! $hasCustomTopUp)
@@ -79,7 +77,7 @@
 
                         {{-- Jumlah lain: kartu seukuran paket; pemain mengetik jumlah Coin, total Rupiah dihitung langsung (kurs tetap). --}}
                         @if ($hasCustomTopUp)
-                            <div class="relative" data-custom-topup data-price-per-coin="{{ \App\CustomCoinTopUp::PRICE_PER_COIN }}">
+                            <div class="relative" data-custom-topup data-price-per-coin="{{ \App\CustomCoinTopUp::PRICE_PER_COIN }}" data-min-coins="{{ $customTopUp->minCoins() }}" data-max-coins="{{ $customTopUp->maxCoins() }}">
                                 <input type="radio" id="custom-topup" name="coin_package_id" value="{{ TopUpController::CUSTOM_CHOICE }}" class="peer sr-only" @checked($selectedChoice === TopUpController::CUSTOM_CHOICE) data-custom-topup-choice>
                                 <div class="flex h-full flex-col items-center rounded-2xl border-2 border-dashed border-white/15 bg-ink-900/80 px-3 pt-6 pb-4 text-center transition hover:border-gold-500/40 peer-checked:border-solid peer-checked:border-gold-400 peer-checked:bg-gold-900/30 peer-checked:shadow-[0_0_30px_rgb(242_193_78/0.15)] peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300">
                                     <label for="custom-topup" class="grid size-12 cursor-pointer place-items-center rounded-full border-4 border-dashed border-gold-600 text-gold-300" aria-hidden="true">
@@ -106,8 +104,12 @@
                             Jumlah lain: 1 Coin = {{ CoinPackage::formatRupiah(\App\CustomCoinTopUp::PRICE_PER_COIN) }}, min. {{ number_format($customTopUp->minCoins(), 0, ',', '.') }} · maks. {{ number_format($customTopUp->maxCoins(), 0, ',', '.') }} Coin.
                         </p>
                     @endif
-                    @error('coin_package_id') <p class="mt-2 text-sm text-red-300">{{ $message }}</p> @enderror
-                    @error('custom_coins') <p class="mt-2 text-sm text-red-300">{{ $message }}</p> @enderror
+                    {{-- Error validasi tampil sebagai pop up (resources/js/app.js → data-alert-dialog); teks tetap ada untuk pembaca layar. --}}
+                    @foreach (['coin_package_id' => 'Paket belum dipilih', 'custom_coins' => 'Jumlah Coin belum sesuai'] as $field => $errorTitle)
+                        @error($field)
+                            <p class="sr-only" role="alert" data-alert-dialog="{{ $message }}" data-alert-title="{{ $errorTitle }}">{{ $message }}</p>
+                        @enderror
+                    @endforeach
                 </fieldset>
 
                 <div class="card mt-5 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">

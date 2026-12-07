@@ -1,4 +1,4 @@
-import { confirmDialog, promptDialog, showCopyDialog } from './dialog';
+import { alertDialog, confirmDialog, promptDialog, showCopyDialog } from './dialog';
 
 /**
  * Carousel sederhana berbasis scroll-snap.
@@ -305,6 +305,37 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
         choice.checked = true;
         update();
     });
+
+    // Jumlah di luar batas: tampilkan pop up dan jangan kirim form (server tetap memeriksa ulang).
+    const minCoins = Number(card.dataset.minCoins);
+    const maxCoins = Number(card.dataset.maxCoins);
+    choice.form?.addEventListener('submit', async (event) => {
+        if (!choice.checked) {
+            return;
+        }
+
+        const coins = Number(input.value);
+        const formatCoins = (value) => value.toLocaleString('id-ID');
+        const problem =
+            input.value.trim() === '' ? 'Isi jumlah Coin yang mau dibeli.'
+            : !Number.isInteger(coins) ? 'Jumlah Coin harus angka bulat.'
+            : coins < minCoins ? `Minimal ${formatCoins(minCoins)} Coin.`
+            : coins > maxCoins ? `Maksimal ${formatCoins(maxCoins)} Coin.`
+            : null;
+
+        if (problem) {
+            event.preventDefault();
+            await alertDialog(problem, { title: 'Jumlah Coin belum sesuai' });
+            input.focus();
+        }
+    });
+});
+
+/**
+ * [data-alert-dialog="pesan"] (mis. error validasi dari server) langsung tampil sebagai pop up saat halaman dibuka.
+ */
+document.querySelectorAll('[data-alert-dialog]').forEach((element) => {
+    alertDialog(element.dataset.alertDialog, { title: element.dataset.alertTitle || undefined });
 });
 
 /**

@@ -4,7 +4,8 @@
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinPackage> $packages
     @var \App\CustomCoinTopUp $customTopUp
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinTopUp> $topUps
-    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinTransaction> $coinTransactions
+    @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\CoinTransaction> $coinTransactions  10 per halaman, bisa dicari
+    @var string $transactionSearch
     @var bool $paymentAvailable
 --}}
 @php
@@ -185,9 +186,22 @@
 
             {{-- Mutasi saldo --}}
             <section class="min-w-0" aria-labelledby="mutasi-coin">
-                <h2 id="mutasi-coin" class="font-display text-xl text-white">Mutasi Coin</h2>
+                <h2 id="mutasi-coin" class="scroll-mt-6 font-display text-xl text-white">Mutasi Coin</h2>
+
+                <form method="GET" action="{{ route('evertalemc.topups.index') }}#mutasi-coin" class="mt-3 flex gap-2" role="search">
+                    <label for="cari_mutasi" class="sr-only">Cari mutasi</label>
+                    <input id="cari_mutasi" name="cari_mutasi" type="search" value="{{ $transactionSearch }}" maxlength="60" placeholder="Cari, mis. Noctis atau EVT-…"
+                        class="min-w-0 flex-1 rounded-lg border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white placeholder:text-iron-500 focus:border-gold-400 focus:outline-none">
+                    <button type="submit" class="rounded-lg bg-white/5 px-3 text-sm font-semibold text-iron-100 transition hover:bg-white/10">Cari</button>
+                    @if ($transactionSearch !== '')
+                        <a href="{{ route('evertalemc.topups.index') }}#mutasi-coin" class="grid place-items-center rounded-lg px-2 text-iron-400 hover:text-white" aria-label="Hapus pencarian" title="Hapus pencarian"><x-icon name="x" /></a>
+                    @endif
+                </form>
+
                 @if ($coinTransactions->isEmpty())
-                    <p class="card mt-3 px-4 py-6 text-center text-sm text-iron-400">Belum ada mutasi saldo.</p>
+                    <p class="card mt-3 px-4 py-6 text-center text-sm text-iron-400">
+                        {{ $transactionSearch !== '' ? "Tidak ada mutasi yang cocok dengan \"{$transactionSearch}\"." : 'Belum ada mutasi saldo.' }}
+                    </p>
                 @else
                     <ul class="card mt-3 divide-y divide-white/5">
                         @foreach ($coinTransactions as $transaction)
@@ -202,6 +216,9 @@
                             </li>
                         @endforeach
                     </ul>
+                    @if ($coinTransactions->hasPages())
+                        <div class="mt-3">{{ $coinTransactions->onEachSide(1)->links() }}</div>
+                    @endif
                 @endif
             </section>
         </div>

@@ -45,7 +45,13 @@ class TopUpController extends Controller
             'packages' => CoinPackage::query()->active()->ordered()->get(),
             'customTopUp' => CustomCoinTopUp::current(),
             'topUps' => $player->coinTopUps()->latestFirst()->limit(self::HISTORY_LIMIT)->get(),
-            'coinTransactions' => $player->coinTransactions()->latestFirst()->limit(self::HISTORY_LIMIT)->get(),
+            'coinTransactions' => $player->coinTransactions()
+                ->when($request->filled('cari_mutasi'), fn ($query) => $query->whereLike('description', '%'.$request->string('cari_mutasi')->trim().'%'))
+                ->latestFirst()
+                ->paginate(self::HISTORY_LIMIT, pageName: 'halaman_mutasi')
+                ->withQueryString()
+                ->fragment('mutasi-coin'),
+            'transactionSearch' => (string) $request->string('cari_mutasi')->trim(),
             'paymentAvailable' => $midtrans->isConfigured(),
         ]);
     }

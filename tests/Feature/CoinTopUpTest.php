@@ -197,6 +197,31 @@ class CoinTopUpTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_coin_mutations_are_paginated_and_searchable(): void
+    {
+        $this->player->applyCoinChange(500, CoinTransactionType::TopUp, 'Top up awal');
+        foreach (range(1, 12) as $number) {
+            $this->player->applyCoinChange(-1, CoinTransactionType::Purchase, sprintf('Beli Noctis (EVT-%04d)', $number));
+        }
+
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.topups.index'))
+            ->assertOk()
+            ->assertSee('EVT-0012')
+            ->assertDontSee('EVT-0002')
+            ->assertSee('halaman_mutasi=2', false);
+
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.topups.index', ['halaman_mutasi' => 2]))
+            ->assertSee('EVT-0002')
+            ->assertSee('Top up awal');
+
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.topups.index', ['cari_mutasi' => 'EVT-0007']))
+            ->assertSee('EVT-0007')
+            ->assertDontSee('EVT-0008');
+
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.topups.index', ['cari_mutasi' => 'Lunaris']))
+            ->assertSee('Tidak ada mutasi yang cocok');
+    }
+
     public function test_show_page_opens_the_snap_popup(): void
     {
         $topUp = CoinTopUp::factory()->for($this->player)->create(['snap_token' => 'snap-token-abc']);

@@ -217,6 +217,17 @@ class ProductManagementTest extends TestCase
             ->assertSeeInOrder(['400', '300', 'Coin', '-25%']);
     }
 
+    public function test_admin_marks_a_product_as_featured(): void
+    {
+        $this->get(route('admin.products.create'))->assertOk()->assertSee('name="is_featured"', false);
+
+        $this->post(route('admin.products.store'), $this->validRankPayload(['is_featured' => '1']))->assertSessionHasNoErrors();
+        $this->post(route('admin.products.store'), $this->validRankPayload(['name' => 'Noctis']))->assertSessionHasNoErrors();
+
+        $this->assertTrue(Product::query()->where('name', 'Lunaris')->sole()->is_featured);
+        $this->assertFalse(Product::query()->where('name', 'Noctis')->sole()->is_featured);
+    }
+
     public function test_product_cannot_be_put_in_a_category_of_another_server(): void
     {
         $jackalsCategory = ProductCategory::factory()->for($this->jackals)->ofType(ProductDisplayType::Rank)->create();

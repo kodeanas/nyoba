@@ -1,7 +1,6 @@
 {{--
-    Beranda EvertaleMC (HomeController). Banner, berita, Balance & Rank Populer dari database; sisanya masih contoh.
-    @var \App\Models\ProductCategory|null $balanceCategory
-    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $balancePackages
+    Beranda EvertaleMC (HomeController). Banner, berita, Rank Populer & Produk Unggulan dari database; sisanya masih contoh.
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $featuredProducts  produk yang dicentang "Produk unggulan" di admin
     @var \App\Models\ProductCategory|null $rankCategory
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $featuredRanks
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\NewsPost> $latestNews
@@ -16,7 +15,8 @@
      * Semua barang di store dibayar pakai Coin (Coin dibeli pakai Rupiah).
      */
 
-    $featuredProducts = [
+    /** Kotak "Produk Unggulan" di sidebar berita (contoh, sedang disembunyikan). */
+    $sidebarFeaturedProducts = [
         ['name' => '$150.000 Balance', 'oldCoins' => '65', 'coins' => '50', 'color' => 'bg-gold-400'],
         ['name' => 'Rank Crescent', 'oldCoins' => '100', 'coins' => '75', 'color' => 'bg-emerald-500'],
         ['name' => 'Crate Key Mythic', 'oldCoins' => '20', 'coins' => '15', 'color' => 'bg-amethyst-500'],
@@ -193,9 +193,40 @@
     </section>
     @endif
 
-    {{-- ============ DOLAR IN-GAME ============ --}}
-    @if ($balanceCategory && $balancePackages->isNotEmpty())
-        <x-balance-topup-grid :category="$balanceCategory" :packages="$balancePackages" id="promo" class="mt-16 scroll-mt-6" data-reveal />
+    {{-- ============ PRODUK UNGGULAN ============ --}}
+    {{-- Produk yang dicentang "Produk unggulan" di admin. Tiap produk memakai kartu tipenya sendiri, sama seperti di store. --}}
+    @if ($featuredProducts->isNotEmpty())
+    <section id="unggulan" class="mx-auto mt-16 max-w-6xl scroll-mt-6 px-4" data-reveal data-carousel data-carousel-autoplay="false" aria-label="Produk unggulan">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[0.25em] text-gold-400">Store</p>
+                <h2 class="font-display text-3xl text-white">Produk Unggulan</h2>
+            </div>
+            <a href="{{ route('evertalemc.store') }}" class="flex items-center gap-1 text-sm font-semibold text-gold-300 hover:text-gold-200">
+                <x-icon name="basket" /> Lihat semua produk <x-icon name="arrow-right" />
+            </a>
+        </div>
+
+        <div data-carousel-track class="mt-3 relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pt-3 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:overflow-visible sm:p-0 [&::-webkit-scrollbar]:hidden sm:mt-6 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach ($featuredProducts as $product)
+                @if ($product->category->display_type === \App\ProductDisplayType::Rank)
+                    <x-rank-card :product="$product" class="w-[78%] shrink-0 snap-start sm:w-auto" />
+                @elseif ($product->category->display_type === \App\ProductDisplayType::Bundle)
+                    <x-bundle-card :product="$product" class="w-[78%] shrink-0 snap-start sm:w-auto" />
+                @else
+                    <x-product-card :product="$product" class="w-[78%] shrink-0 snap-start sm:w-auto" />
+                @endif
+            @endforeach
+        </div>
+
+        {{-- Dot (mobile saja) --}}
+        <div class="mt-3 flex justify-center gap-2 sm:hidden">
+            @foreach ($featuredProducts as $product)
+                <button type="button" data-carousel-dot aria-label="Ke {{ $product->name }}" aria-current="{{ $loop->first ? 'true' : 'false' }}"
+                    class="h-2 w-2 rounded-full bg-white/25 transition-all aria-[current=true]:w-6 aria-[current=true]:bg-gold-400"></button>
+            @endforeach
+        </div>
+    </section>
     @endif
 
     {{-- ============ BERITA + SIDEBAR ============ --}}
@@ -217,11 +248,13 @@
         </div>
 
         <aside class="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
-            {{-- Featured products --}}
+            {{-- Featured products (contoh). Disembunyikan dulu; ubah $showFeaturedSidebar jadi true untuk memunculkan lagi. --}}
+            @php $showFeaturedSidebar = false; @endphp
+            @if ($showFeaturedSidebar)
             <div class="card p-5 sm:col-span-2 lg:col-span-1">
                 <h3 class="font-display text-xl text-gold-300">Produk Unggulan</h3>
                 <ul class="mt-4 space-y-4">
-                    @foreach ($featuredProducts as $product)
+                    @foreach ($sidebarFeaturedProducts as $product)
                         <li class="flex items-center gap-3">
                             <span class="size-10 shrink-0 rounded-md border-2 border-ink-950 {{ $product['color'] }} shadow-[inset_-4px_-4px_0_rgb(0_0_0/0.25),inset_4px_4px_0_rgb(255_255_255/0.25)]"></span>
                             <div class="min-w-0 flex-1">
@@ -235,6 +268,7 @@
                     @endforeach
                 </ul>
             </div>
+            @endif
 
             <x-top-customer-card :name="$topCustomer" />
             <x-latest-buyers-card :buyers="$latestBuyers" />

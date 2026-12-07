@@ -48,15 +48,27 @@ class PagesTest extends TestCase
             ->assertSee('aria-current="page"', false);
     }
 
-    public function test_evertalemc_home_page_shows_balance_packages_and_featured_ranks_from_the_catalog(): void
+    public function test_evertalemc_home_page_shows_featured_ranks_from_the_catalog(): void
     {
         $response = $this->get(route('evertalemc.home'));
 
         $response->assertOk();
         $response->assertSee('Rank Populer');
-        $response->assertSeeInOrder(['Kantong', 'Peti', 'Brankas', 'Harta Karun']);
-        $response->assertSee('$150.000');
         $response->assertSee('href="'.route('evertalemc.store.category', 'rank').'"', false);
+        $response->assertDontSee('Produk Unggulan');
+    }
+
+    public function test_home_page_shows_products_marked_as_featured_with_their_own_card(): void
+    {
+        Product::query()->whereIn('name', ['Peti', 'Lunaris'])->update(['is_featured' => true]);
+        Product::query()->where('name', 'Brankas')->update(['is_featured' => true, 'is_active' => false]);
+        Product::query()->where('name', 'Kantong')->update(['is_featured' => true, 'available_until' => now()->subDay()]);
+
+        $this->get(route('evertalemc.home'))
+            ->assertOk()
+            ->assertSeeInOrder(['Rank Populer', 'Produk Unggulan', 'Lunaris', 'Peti', 'Berita Terbaru'])
+            ->assertDontSee('Brankas')
+            ->assertDontSee('Kantong');
     }
 
     public function test_home_page_shows_only_live_promo_banners_in_order(): void

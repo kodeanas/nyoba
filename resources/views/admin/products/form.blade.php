@@ -375,6 +375,15 @@
                 <input type="checkbox" name="is_active" value="1" class="peer sr-only" @checked(old('is_active', $product->is_active))>
                 <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
             </label>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                <span>
+                    <span class="block text-sm font-semibold text-white">Produk unggulan</span>
+                    <span class="block text-xs text-iron-400">Tampil di section Produk Unggulan Beranda (maks. {{ \App\Http\Controllers\HomeController::FEATURED_PRODUCT_LIMIT }}, ikut urutan kategori lalu produk).</span>
+                </span>
+                <input type="checkbox" name="is_featured" value="1" class="peer sr-only" @checked(old('is_featured', $product->is_featured))>
+                <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+            </label>
         </section>
 
         <div class="flex gap-3">

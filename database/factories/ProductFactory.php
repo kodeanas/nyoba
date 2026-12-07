@@ -36,6 +36,7 @@ class ProductFactory extends Factory
             'type_attributes' => [],
             'sort_order' => 0,
             'is_active' => true,
+            'is_featured' => false,
         ];
     }
 

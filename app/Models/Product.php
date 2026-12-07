@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'product_category_id', 'name', 'slug', 'price_coins', 'discount_type', 'discount_value', 'badge', 'duration_days', 'duration_prices', 'fulfillment_mode',
-    'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'sort_order', 'is_active',
+    'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'sort_order', 'is_active', 'is_featured',
     'available_from', 'available_until', 'purchase_limit',
 ])]
 class Product extends Model
@@ -66,6 +66,7 @@ class Product extends Model
             'type_attributes' => 'array',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
+            'is_featured' => 'boolean',
             'available_from' => 'datetime',
             'available_until' => 'datetime',
             'purchase_limit' => 'integer',

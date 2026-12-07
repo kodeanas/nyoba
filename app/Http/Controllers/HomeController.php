@@ -13,12 +13,15 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\View\View;
 
 /**
- * Beranda EvertaleMC. Banner promo dari admin; section Balance & Rank Populer diambil dari katalog store.
+ * Beranda EvertaleMC. Banner promo dari admin; section Rank Populer & Produk Unggulan diambil dari katalog store.
  */
 class HomeController extends Controller
 {
     /** Jumlah rank di section "Rank Populer". */
     private const FEATURED_RANK_LIMIT = 4;
+
+    /** Jumlah produk di section "Produk Unggulan" (dipilih admin lewat saklar produk unggulan). */
+    public const FEATURED_PRODUCT_LIMIT = 8;
 
     /** Jumlah berita di section "Berita Terbaru". */
     private const LATEST_NEWS_LIMIT = 3;
@@ -31,15 +34,13 @@ class HomeController extends Controller
         $economy = $serverStatus->economy();
         $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
 
-        $balanceCategory = $this->firstActiveCategoryOfType($server, ProductDisplayType::Currency);
         $rankCategory = $this->firstActiveCategoryOfType($server, ProductDisplayType::Rank);
 
         return view('home', [
             'server' => $server,
             'latestNews' => NewsPost::query()->forReaders()->withCount(['visibleComments', 'likes'])->limit(self::LATEST_NEWS_LIMIT)->get(),
             'promoBanners' => $server->promoBanners()->live()->ordered()->get(),
-            'balanceCategory' => $balanceCategory,
-            'balancePackages' => $balanceCategory ? $this->activeProductsOf($balanceCategory) : new Collection,
+            'featuredProducts' => $this->featuredProductsOf($server),
             'rankCategory' => $rankCategory,
             'featuredRanks' => $rankCategory ? $this->featuredRanksOf($rankCategory) : new Collection,
             'voteParty' => $voteParty->status(),
@@ -48,6 +49,25 @@ class HomeController extends Controller
             'topBalancesUpdatedAt' => $economy['receivedAt'] ?? null,
             'voteSites' => $server->voteSites()->active()->ordered()->limit(self::VOTE_SITE_LIMIT)->get(),
         ]);
+    }
+
+    /**
+     * Produk unggulan yang sedang dijual, dari kategori yang tampil. Urut kategori, lalu urutan produk.
+     *
+     * @return Collection<int, Product>
+     */
+    private function featuredProductsOf(Server $server): Collection
+    {
+        return Product::query()
+            ->with('category')
+            ->whereHas('category', fn ($query) => $query->where('server_id', $server->id)->active())
+            ->where('is_featured', true)
+            ->active()
+            ->onSale()
+            ->orderBy(ProductCategory::query()->select('sort_order')->whereColumn('product_categories.id', 'products.product_category_id'))
+            ->ordered()
+            ->limit(self::FEATURED_PRODUCT_LIMIT)
+            ->get();
     }
 
     private function firstActiveCategoryOfType(Server $server, ProductDisplayType $type): ?ProductCategory

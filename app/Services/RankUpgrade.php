@@ -7,8 +7,10 @@ use App\Models\Order;
 use App\Models\Player;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\Server;
 use App\Models\Setting;
 use App\OrderStatus;
+use App\ProductDisplayType;
 use App\ProductOption;
 use App\PurchaseQuote;
 use App\RankStanding;
@@ -52,7 +54,36 @@ class RankUpgrade
      */
     public function standingFor(ProductCategory $category, ?Player $player): RankStanding
     {
-        if ($player === null || ! $category->usesRankUpgrade() || ! $this->isActive()) {
+        if ($player === null || ! $category->usesRankUpgrade()) {
+            return RankStanding::none();
+        }
+
+        return $this->ownedRankIn($category, $player);
+    }
+
+    /**
+     * Rank permanen tertinggi pemain di semua kategori Rank server ini, untuk ditampilkan di store
+     * (juga di kategori yang upgrade-nya mati). Null bila belum punya atau plugin belum pernah melapor.
+     */
+    public function displayRankFor(Server $server, ?Player $player): ?Product
+    {
+        if ($player === null) {
+            return null;
+        }
+
+        return $server->productCategories()
+            ->where('display_type', ProductDisplayType::Rank)
+            ->get()
+            ->map(fn (ProductCategory $category): RankStanding => $this->ownedRankIn($category, $player))
+            ->filter(fn (RankStanding $standing): bool => $standing->hasRank())
+            ->sortByDesc(fn (RankStanding $standing): int => $standing->ownedTier)
+            ->first()
+            ?->ownedProduct;
+    }
+
+    private function ownedRankIn(ProductCategory $category, Player $player): RankStanding
+    {
+        if (! $this->isActive()) {
             return RankStanding::none();
         }
 

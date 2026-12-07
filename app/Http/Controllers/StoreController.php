@@ -109,6 +109,7 @@ class StoreController extends Controller
             'selectedCategory' => $selectedCategory,
             'products' => $products,
             'standing' => $standing,
+            'playerRank' => $rankUpgrade->displayRankFor($server, $player),
             'cardQuotes' => $this->quotesByProduct($rankUpgrade, $products, $standing),
         ]);
     }

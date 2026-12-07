@@ -201,6 +201,20 @@ class RankUpgradeTest extends TestCase
         $this->assertTrue(app(RankUpgrade::class)->standingFor($this->rankCategory, $this->player)->ownedProduct->is($this->crescent));
     }
 
+    public function test_store_greeting_shows_the_players_highest_permanent_rank(): void
+    {
+        $this->actingAsPlayer()->get(route('evertalemc.store'))
+            ->assertOk()
+            ->assertDontSee('Rank kamu');
+
+        $this->rankCategory->update(['upgrade_enabled' => false]);
+        $this->reportGroups(['noctis', 'crescent']);
+
+        $this->actingAsPlayer()->get(route('evertalemc.store'))
+            ->assertOk()
+            ->assertSeeInOrder(['Halo, NalaBlu!', 'Rank kamu', 'Crescent']);
+    }
+
     public function test_wallet_without_uuid_is_matched_by_nickname(): void
     {
         $this->reportGroups(['noctis']);

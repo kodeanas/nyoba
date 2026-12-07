@@ -8,6 +8,7 @@
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $products
     @var \App\RankStanding $standing  rank permanen pemain di kategori ini (upgrade bayar selisih)
     @var array<int, list<\App\PurchaseQuote>> $cardQuotes  harga tiap produk untuk pemain ini
+    @var \App\Models\Product|null $playerRank  rank permanen tertinggi pemain (dari laporan plugin)
 --}}
 @php
     use App\ProductDisplayType;
@@ -170,7 +171,21 @@
                     class="-mb-8 hidden h-24 w-auto self-end [image-rendering:pixelated] sm:block" loading="lazy">
                 <div class="min-w-0 flex-1">
                     <p class="font-display text-xl text-gold-300 sm:text-2xl">Halo, {{ $player['name'] }}!</p>
-                    <p class="text-sm text-iron-300">Semua item langsung masuk ke akun Minecraft-mu setelah pembayaran berhasil.</p>
+                    @if ($playerRank)
+                        @php
+                            $playerRankPrefixUrl = $playerRank->typeImageUrl('prefix_path');
+                        @endphp
+                        <p class="mt-1 flex items-center gap-2 text-sm text-iron-300">
+                            Rank kamu
+                            @if ($playerRankPrefixUrl)
+                                <img src="{{ $playerRankPrefixUrl }}" alt="{{ $playerRank->name }}" title="{{ $playerRank->name }}" class="h-5 w-auto [image-rendering:pixelated]">
+                            @else
+                                <span class="font-bold" style="color: {{ $playerRank->type_attributes['color'] ?? '#f2c14e' }}">{{ $playerRank->name }}</span>
+                            @endif
+                        </p>
+                    @else
+                        <p class="text-sm text-iron-300">Semua item langsung masuk ke akun Minecraft-mu setelah pembayaran berhasil.</p>
+                    @endif
                 </div>
                 <div class="hidden shrink-0 rounded-xl border border-gold-500/30 bg-gold-900/40 px-4 py-2 text-right sm:block">
                     <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Saldo kamu</p>
@@ -203,7 +218,7 @@
                         <p class="text-xs text-iron-400">{{ $editions[$player['edition']]['label'] }}</p>
                     </div>
                     <a href="{{ route('evertalemc.orders.index') }}" class="flex h-9 items-center gap-1.5 rounded-lg bg-white/5 px-3 text-xs font-semibold text-iron-200 transition hover:bg-white/10 hover:text-white" title="Pesanan saya">
-                        <x-icon name="package" /> <span class="max-sm:sr-only">Pesanan</span>
+                        <x-icon name="package" /> <span class="max-sm:sr-only lg:sr-only">Pesanan</span>
                     </a>
                     <form method="POST" action="{{ route('evertalemc.store.leave') }}">
                         @csrf

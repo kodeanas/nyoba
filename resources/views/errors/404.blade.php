@@ -1,7 +1,7 @@
 {{-- Halaman tidak ditemukan. Memakai layout publik supaya navbar & footer tetap ada. --}}
 <x-layouts.app title="Halaman Tidak Ditemukan — EvertaleMC" active="">
     <section class="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-20 text-center">
-        <p class="font-display text-8xl text-gold-400 [text-shadow:0_4px_0_rgb(0_0_0/0.35)] sm:text-9xl">404</p>
+        <p class="font-pixel text-8xl font-bold leading-none text-gold-400 [text-shadow:6px_6px_0_rgb(0_0_0/0.45)] sm:text-9xl">404</p>
         <h1 class="mt-4 font-display text-3xl text-white">Halaman tidak ditemukan</h1>
         <p class="mt-3 text-iron-300">Sepertinya kamu tersesat. Halaman yang kamu cari sudah dipindah, dihapus, atau alamatnya salah ketik.</p>
 

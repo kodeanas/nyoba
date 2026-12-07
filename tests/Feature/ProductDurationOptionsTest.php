@@ -120,7 +120,8 @@ class ProductDurationOptionsTest extends TestCase
             ->assertOk()
             ->assertSee('Pilih durasi')
             ->assertSeeInOrder(['30 hari', '60 Coin', 'Permanen', '200 Coin'])
-            ->assertSee('name="option" value="30"', false);
+            ->assertSee('name="option" value="30"', false)
+            ->assertSee('name="option" value="permanen" class="sr-only" checked', false);
 
         $this->get(route('evertalemc.store.category', 'rank'))
             ->assertOk()

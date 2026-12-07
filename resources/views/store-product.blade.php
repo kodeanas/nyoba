@@ -44,7 +44,9 @@
     $isFullyOwned = $availableQuotes === [];
     $isLimitReached = $product->purchase_limit !== null && $purchaseCount >= $product->purchase_limit;
     $bundleItems = $product->bundleItems();
+    /** Pilihan awal: pilihan terakhir pemain (setelah gagal beli), lalu Permanen bila masih bisa dibeli, lalu pilihan pertama. */
     $selectedQuote = collect($availableQuotes)->first(fn (PurchaseQuote $quote): bool => $quote->option->key === old('option'))
+        ?? collect($availableQuotes)->first(fn (PurchaseQuote $quote): bool => $quote->option->isDurationOption && $quote->option->durationDays === null)
         ?? $availableQuotes[0]
         ?? $quotes[0];
 

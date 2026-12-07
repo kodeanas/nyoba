@@ -164,11 +164,6 @@
     </section>
     @endif
 
-    {{-- ============ DOLAR IN-GAME ============ --}}
-    @if ($balanceCategory && $balancePackages->isNotEmpty())
-        <x-balance-topup-grid :category="$balanceCategory" :packages="$balancePackages" id="promo" class="mt-16 scroll-mt-6" data-reveal />
-    @endif
-
     {{-- ============ RANK POPULER ============ --}}
     @if ($rankCategory && $featuredRanks->isNotEmpty())
     <section id="rank" class="mx-auto mt-16 max-w-6xl scroll-mt-6 px-4" data-reveal data-carousel data-carousel-autoplay="false" aria-label="Rank populer">
@@ -196,6 +191,11 @@
             @endforeach
         </div>
     </section>
+    @endif
+
+    {{-- ============ DOLAR IN-GAME ============ --}}
+    @if ($balanceCategory && $balancePackages->isNotEmpty())
+        <x-balance-topup-grid :category="$balanceCategory" :packages="$balancePackages" id="promo" class="mt-16 scroll-mt-6" data-reveal />
     @endif
 
     {{-- ============ BERITA + SIDEBAR ============ --}}

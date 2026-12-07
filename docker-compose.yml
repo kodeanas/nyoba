@@ -1,6 +1,7 @@
 # Deploy di Dokploy (tipe: Docker Compose).
 # Isi variabel di tab "Environment" Dokploy (contoh lengkap: .env.dokploy.example),
 # lalu di tab "Domains" arahkan domain ke service "app" port 80.
+# DB_HOST kosong = MySQL bawaan compose (service "mysql"); isi dengan nama layanan database Dokploy untuk memakai database terpisah.
 # Akun admin dibuat sekali lewat terminal container app: cd /var/www/html && php artisan admin:buat
 
 x-app-environment: &app-environment
@@ -9,8 +10,8 @@ x-app-environment: &app-environment
   LOG_CHANNEL: stderr
   LOG_LEVEL: ${LOG_LEVEL:-warning}
   DB_CONNECTION: mysql
-  DB_HOST: mysql
-  DB_PORT: "3306"
+  DB_HOST: ${DB_HOST:-mysql}
+  DB_PORT: ${DB_PORT:-3306}
   DB_DATABASE: ${DB_DATABASE:-evertale}
   DB_USERNAME: ${DB_USERNAME:-evertale}
   DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
@@ -33,6 +34,9 @@ services:
       - storage-app:/var/www/html/storage/app
     expose:
       - "80"
+    networks:
+      - default
+      - dokploy-network
     depends_on:
       mysql:
         condition: service_healthy
@@ -47,6 +51,9 @@ services:
     environment:
       <<: *app-environment
       CONTAINER_ROLE: scheduler
+    networks:
+      - default
+      - dokploy-network
     healthcheck:
       disable: true
     depends_on:
@@ -74,3 +81,8 @@ services:
 volumes:
   mysql-data:
   storage-app:
+
+# Network Dokploy: dipakai Traefik dan layanan database Dokploy (DB_HOST=nama-layanan-database).
+networks:
+  dokploy-network:
+    external: true

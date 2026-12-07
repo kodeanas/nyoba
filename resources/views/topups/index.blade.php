@@ -26,16 +26,37 @@
             </ol>
         </nav>
 
-        <div class="mt-5 flex flex-wrap items-end justify-between gap-3">
-            <div>
-                <h1 class="font-display text-3xl text-gold-gradient sm:text-4xl">Top Up Coin</h1>
-                <p class="mt-1 text-sm text-iron-400">Untuk akun <span class="font-semibold text-white">{{ $player->name }}</span> · {{ $player->editionLabel() }}. Coin berlaku di semua server Evertale.</p>
+        <div class="mt-5">
+            <h1 class="font-display text-3xl text-gold-gradient sm:text-4xl">Top Up Coin</h1>
+            <p class="mt-1 text-sm text-iron-400">Coin berlaku di semua server Evertale.</p>
+        </div>
+
+        {{-- Akun penerima Coin + saldonya: dibuat menonjol supaya pemain yakin top up masuk ke akun yang benar. --}}
+        <div class="card mt-4 flex flex-col gap-4 border-gold-500/25 p-4 sm:flex-row sm:items-center sm:p-5">
+            <div class="flex min-w-0 flex-1 items-center gap-4">
+                <img src="https://mc-heads.net/avatar/{{ $player->name }}/96" alt="" width="56" height="56"
+                    class="size-14 shrink-0 rounded-lg bg-ink-700 ring-2 ring-gold-400/60 [image-rendering:pixelated]" loading="lazy">
+                <div class="min-w-0">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Coin masuk ke akun</p>
+                    <p class="truncate font-display text-2xl text-white">{{ $player->name }}</p>
+                    <span class="mt-0.5 inline-flex items-center rounded-full bg-white/8 px-2 py-0.5 text-xs font-semibold text-iron-200">{{ $player->editionLabel() }}</span>
+                </div>
             </div>
-            <div class="rounded-xl border border-gold-500/30 bg-gold-900/40 px-4 py-2 text-right">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Saldo kamu</p>
-                <x-coin-price :amount="$player->coin_balance" />
+            <div class="flex items-center justify-between gap-4 border-t border-white/8 pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Saldo kamu</p>
+                    <x-coin-price :amount="$player->coin_balance" />
+                </div>
+                <button type="submit" form="leave-store"
+                    class="flex h-9 items-center gap-1.5 rounded-lg bg-white/5 px-3 text-xs font-semibold text-iron-200 transition hover:bg-white/10 hover:text-white">
+                    <x-icon name="logout" /> Ganti akun
+                </button>
             </div>
         </div>
+        <form id="leave-store" method="POST" action="{{ route('evertalemc.store.leave') }}" class="hidden">
+            @csrf
+            @method('DELETE')
+        </form>
 
         @if (session('error'))
             <p class="sr-only" role="alert" data-alert-dialog="{{ session('error') }}" data-alert-title="Top up gagal">{{ session('error') }}</p>
@@ -133,10 +154,6 @@
                     Pastikan nickname <span class="font-semibold text-iron-300">{{ $player->name }}</span> sudah benar — Coin masuk ke akun ini.
                     <button type="submit" form="leave-store" class="font-semibold text-gold-300 underline-offset-2 hover:underline">Ganti akun</button>
                 </p>
-            </form>
-            <form id="leave-store" method="POST" action="{{ route('evertalemc.store.leave') }}" class="hidden">
-                @csrf
-                @method('DELETE')
             </form>
         @endif
 

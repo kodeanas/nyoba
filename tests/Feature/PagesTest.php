@@ -196,14 +196,15 @@ class PagesTest extends TestCase
             ->assertSee(route('evertalemc.home'));
     }
 
-    public function test_gallery_page_shows_sample_photos_and_videos_and_is_linked_from_the_menu(): void
+    public function test_gallery_page_shows_sample_posts_as_a_feed_and_is_linked_from_the_menu(): void
     {
         $this->get(route('evertalemc.gallery'))
             ->assertOk()
             ->assertSee('Gallery')
             ->assertSee('data-gallery-filter="Build Pemain"', false)
-            ->assertSee('data-youtube="MmB9b5njVbA"', false)
-            ->assertSee('Kastil Lunaris');
+            ->assertSee('data-gallery-play="MmB9b5njVbA"', false)
+            ->assertSee('Lihat semua 4 komentar')
+            ->assertSee('Tambahkan komentar');
 
         $this->get(route('evertalemc.home'))->assertSee('href="'.route('evertalemc.gallery').'"', false);
     }

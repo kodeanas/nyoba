@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\CustomCoinTopUp;
 use App\Exceptions\MidtransException;
 use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
@@ -16,7 +17,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Top up Coin pemain: pilih paket → bayar QRIS di popup Midtrans → Coin masuk setelah Midtrans mengonfirmasi.
+ * Top up Coin pemain: pilih paket atau ketik jumlah custom → bayar QRIS di popup Midtrans → Coin masuk setelah Midtrans mengonfirmasi.
  */
 class TopUpController extends Controller
 {
@@ -27,6 +28,9 @@ class TopUpController extends Controller
     private const STATUS_CHECK_COOLDOWN_SECONDS = 5;
 
     private const HISTORY_LIMIT = 10;
+
+    /** Nilai pilihan "Jumlah lain" di form top up (selain id paket). */
+    public const CUSTOM_CHOICE = 'custom';
 
     public function index(Request $request, MidtransSnap $midtrans): View|RedirectResponse
     {
@@ -39,6 +43,7 @@ class TopUpController extends Controller
         return view('topups.index', [
             'player' => $player,
             'packages' => CoinPackage::query()->active()->ordered()->get(),
+            'customTopUp' => CustomCoinTopUp::current(),
             'topUps' => $player->coinTopUps()->latestFirst()->limit(self::HISTORY_LIMIT)->get(),
             'coinTransactions' => $player->coinTransactions()->latestFirst()->limit(self::HISTORY_LIMIT)->get(),
             'paymentAvailable' => $midtrans->isConfigured(),
@@ -53,14 +58,27 @@ class TopUpController extends Controller
             return redirect()->guest(route('evertalemc.topups.index'));
         }
 
-        $validated = $request->validate([
-            'coin_package_id' => ['required', 'integer', Rule::exists(CoinPackage::class, 'id')->where('is_active', true)],
-        ], ['coin_package_id.*' => 'Pilih paket Coin yang tersedia.']);
+        $customTopUp = CustomCoinTopUp::current();
+        $isCustom = $request->input('coin_package_id') === self::CUSTOM_CHOICE && $customTopUp->isAvailable();
 
-        $package = CoinPackage::query()->findOrFail($validated['coin_package_id']);
+        $validated = $request->validate($isCustom ? [
+            'custom_coins' => ['required', 'integer', 'min:'.$customTopUp->minCoins(), 'max:'.$customTopUp->maxCoins()],
+        ] : [
+            'coin_package_id' => ['required', 'integer', Rule::exists(CoinPackage::class, 'id')->where('is_active', true)],
+        ], [
+            'coin_package_id.*' => 'Pilih paket Coin yang tersedia.',
+            'custom_coins.required' => 'Isi jumlah Coin yang mau dibeli.',
+            'custom_coins.integer' => 'Jumlah Coin harus angka bulat.',
+            'custom_coins.min' => 'Minimal '.number_format($customTopUp->minCoins(), 0, ',', '.').' Coin.',
+            'custom_coins.max' => 'Maksimal '.number_format($customTopUp->maxCoins(), 0, ',', '.').' Coin.',
+        ]);
+
+        $package = $isCustom ? null : CoinPackage::query()->findOrFail($validated['coin_package_id']);
+        $coinAmount = $isCustom ? (int) $validated['custom_coins'] : $package->coin_amount;
 
         $unfinished = $player->coinTopUps()
-            ->where('coin_package_id', $package->id)
+            ->where('coin_package_id', $package?->id)
+            ->when($isCustom, fn ($query) => $query->where('coin_amount', $coinAmount))
             ->where('status', TopUpStatus::Pending)
             ->whereNotNull('snap_token')
             ->where('expires_at', '>', now()->addMinutes(5))
@@ -69,7 +87,7 @@ class TopUpController extends Controller
 
         if ($unfinished !== null && $midtrans->issuedRedirectUrl($unfinished->snap_redirect_url)) {
             return redirect()->route('evertalemc.topups.show', $unfinished)
-                ->with('status', 'Kamu masih punya pembayaran paket ini yang belum selesai. Lanjutkan di sini.');
+                ->with('status', 'Kamu masih punya pembayaran dengan jumlah ini yang belum selesai. Lanjutkan di sini.');
         }
 
         if (! $midtrans->isConfigured()) {
@@ -86,7 +104,7 @@ class TopUpController extends Controller
 
         RateLimiter::hit($rateKey, 3600);
 
-        $topUp = CoinTopUp::checkout($player, $package);
+        $topUp = $isCustom ? CoinTopUp::checkoutCustom($player, $coinAmount) : CoinTopUp::checkout($player, $package);
 
         try {
             $snap = $midtrans->createTransaction($topUp, route('evertalemc.topups.show', $topUp));

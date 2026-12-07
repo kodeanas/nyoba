@@ -45,6 +45,13 @@ class Setting extends Model
 
     public const SOCIAL_INSTAGRAM_URL = 'social_instagram_url';
 
+    /** Top up Coin jumlah custom: nyala ("1") / mati ("0"), dan batas total bayarnya dalam Rupiah. Kosong = bawaan. */
+    public const CUSTOM_TOPUP_ENABLED = 'custom_topup_enabled';
+
+    public const CUSTOM_TOPUP_MIN_PRICE = 'custom_topup_min_price';
+
+    public const CUSTOM_TOPUP_MAX_PRICE = 'custom_topup_max_price';
+
     /** Folder upload logo network. */
     public const IMAGE_DIRECTORY = 'branding';
 

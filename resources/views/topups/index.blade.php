@@ -1,15 +1,19 @@
 {{--
-    Top Up Coin: pilih paket (diatur admin) → bayar QRIS lewat popup Midtrans.
+    Top Up Coin: pilih paket (diatur admin) atau ketik jumlah Coin sendiri → bayar QRIS lewat popup Midtrans.
     @var \App\Models\Player $player
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinPackage> $packages
+    @var \App\CustomCoinTopUp $customTopUp
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinTopUp> $topUps
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinTransaction> $coinTransactions
     @var bool $paymentAvailable
 --}}
 @php
+    use App\Http\Controllers\TopUpController;
     use App\Models\CoinPackage;
 
-    $selectedPackageId = (int) old('coin_package_id', $packages->firstWhere('badge')?->id ?? $packages->first()?->id);
+    $hasCustomTopUp = $customTopUp->isAvailable();
+    $selectedChoice = (string) old('coin_package_id', $packages->firstWhere('badge')?->id ?? $packages->first()?->id ?? TopUpController::CUSTOM_CHOICE);
+    $customCoins = (int) old('custom_coins', $customTopUp->minCoins());
 @endphp
 
 <x-layouts.app title="Top Up Coin — Store EvertaleMC" active="store">
@@ -39,7 +43,7 @@
             </p>
         @endif
 
-        @if ($packages->isEmpty())
+        @if ($packages->isEmpty() && ! $hasCustomTopUp)
             <div class="card mt-6 grid place-items-center px-6 py-14 text-center">
                 <span class="grid size-14 place-items-center rounded-2xl bg-white/5 text-iron-300">
                     <x-icon name="coins" class="size-7" />
@@ -52,11 +56,11 @@
                 @csrf
 
                 <fieldset>
-                    <legend class="text-sm font-bold text-white">Pilih paket</legend>
+                    <legend class="text-sm font-bold text-white">{{ $packages->isEmpty() ? 'Jumlah Coin' : 'Pilih paket' }}</legend>
                     <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
                         @foreach ($packages as $package)
                             <label class="relative cursor-pointer">
-                                <input type="radio" name="coin_package_id" value="{{ $package->id }}" class="peer sr-only" @checked($selectedPackageId === $package->id) required>
+                                <input type="radio" name="coin_package_id" value="{{ $package->id }}" class="peer sr-only" @checked($selectedChoice === (string) $package->id) required>
                                 <span class="flex h-full flex-col items-center rounded-2xl border-2 border-white/8 bg-ink-900/80 px-3 pt-6 pb-4 text-center transition hover:border-gold-500/40 peer-checked:border-gold-400 peer-checked:bg-gold-900/30 peer-checked:shadow-[0_0_30px_rgb(242_193_78/0.15)] peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300">
                                     <span class="grid size-12 place-items-center rounded-full border-4 border-gold-600 bg-gold-400 font-display text-lg text-gold-800 shadow-[inset_0_-4px_0_rgb(0_0_0/0.2)]" aria-hidden="true">C</span>
                                     <span class="mt-3 font-display text-2xl text-gold-300 sm:text-3xl">{{ number_format($package->coin_amount, 0, ',', '.') }}</span>
@@ -72,8 +76,39 @@
                                 </span>
                             </label>
                         @endforeach
+
+                        {{-- Jumlah lain: pemain mengetik jumlah Coin, total Rupiah dihitung langsung (kurs tetap). --}}
+                        @if ($hasCustomTopUp)
+                            <div class="relative col-span-2 lg:col-span-4" data-custom-topup data-price-per-coin="{{ \App\CustomCoinTopUp::PRICE_PER_COIN }}">
+                                <input type="radio" id="custom-topup" name="coin_package_id" value="{{ TopUpController::CUSTOM_CHOICE }}" class="peer sr-only" @checked($selectedChoice === TopUpController::CUSTOM_CHOICE) data-custom-topup-choice>
+                                <div class="flex flex-col gap-4 rounded-2xl border-2 border-dashed border-white/12 bg-ink-900/80 p-4 transition hover:border-gold-500/40 peer-checked:border-solid peer-checked:border-gold-400 peer-checked:bg-gold-900/30 peer-checked:shadow-[0_0_30px_rgb(242_193_78/0.15)] peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 sm:flex-row sm:items-center sm:p-5">
+                                    <label for="custom-topup" class="min-w-0 flex-1 cursor-pointer">
+                                        <span class="block font-display text-xl text-white">Jumlah lain</span>
+                                        <span class="mt-0.5 block text-xs text-iron-400">
+                                            1 Coin = {{ CoinPackage::formatRupiah(\App\CustomCoinTopUp::PRICE_PER_COIN) }} ·
+                                            min. {{ number_format($customTopUp->minCoins(), 0, ',', '.') }} · maks. {{ number_format($customTopUp->maxCoins(), 0, ',', '.') }} Coin
+                                        </span>
+                                    </label>
+                                    <div class="flex items-center gap-3">
+                                        <div class="relative">
+                                            <label for="custom_coins" class="sr-only">Jumlah Coin</label>
+                                            <input id="custom_coins" name="custom_coins" type="number" inputmode="numeric" step="1" value="{{ $customCoins }}"
+                                                class="w-36 rounded-lg border border-white/10 bg-ink-950 py-2.5 pr-14 pl-3 text-right font-mono text-lg font-bold text-white focus:border-gold-400 focus:outline-none"
+                                                data-custom-topup-coins @error('custom_coins') aria-invalid="true" @enderror>
+                                            <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-iron-400">Coin</span>
+                                        </div>
+                                        <span class="text-iron-500" aria-hidden="true">=</span>
+                                        <span class="min-w-24 text-right text-lg font-bold text-white" data-custom-topup-total>{{ CoinPackage::formatRupiah($customTopUp->priceFor(max($customCoins, 0))) }}</span>
+                                    </div>
+                                </div>
+                                <span class="absolute top-2 right-2 hidden size-5 place-items-center rounded-full bg-gold-400 text-ink-950 peer-checked:grid" aria-hidden="true">
+                                    <x-icon name="check" class="size-3.5" />
+                                </span>
+                            </div>
+                        @endif
                     </div>
                     @error('coin_package_id') <p class="mt-2 text-sm text-red-300">{{ $message }}</p> @enderror
+                    @error('custom_coins') <p class="mt-2 text-sm text-red-300">{{ $message }}</p> @enderror
                 </fieldset>
 
                 <div class="card mt-5 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">

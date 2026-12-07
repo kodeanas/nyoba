@@ -1,8 +1,12 @@
 {{--
     Paket top up Coin (global, semua server).
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\CoinPackage> $packages
+    @var \App\CustomCoinTopUp $customTopUp
+    @var string|null $customMinPrice  isian admin (null = bawaan)
+    @var string|null $customMaxPrice
 --}}
 @php
+    use App\CustomCoinTopUp;
     use App\Models\CoinPackage;
 @endphp
 
@@ -20,7 +24,7 @@
                 <x-icon name="coins" class="size-7" />
             </span>
             <h2 class="mt-4 font-display text-xl text-white">Belum ada paket Coin</h2>
-            <p class="mt-1 text-sm text-iron-400">Selama kosong, pemain belum bisa top up.</p>
+            <p class="mt-1 text-sm text-iron-400">Selama kosong, pemain hanya bisa top up jumlah custom (bila aktif).</p>
             <a href="{{ route('admin.coin-packages.create') }}" class="btn-block mt-5 bg-gold-400 text-sm text-ink-950">
                 <x-icon name="plus" /> Tambah Paket
             </a>
@@ -66,4 +70,49 @@
             @endforeach
         </ul>
     @endif
+
+    {{-- Top up jumlah custom --}}
+    <form method="POST" action="{{ route('admin.coin-packages.custom') }}" class="card mt-6 space-y-5 p-5 sm:p-6" novalidate>
+        @csrf
+        @method('PUT')
+
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+                <h2 class="font-display text-xl text-white">Top up jumlah custom</h2>
+                <p class="mt-1 text-sm text-iron-400">Pemain mengetik sendiri jumlah Coin. Kurs tetap 1 Coin = {{ CoinPackage::formatRupiah(CustomCoinTopUp::PRICE_PER_COIN) }}, tanpa potongan.</p>
+            </div>
+            <label class="flex cursor-pointer items-center gap-3 rounded-lg bg-white/5 px-4 py-2.5">
+                <span class="text-sm font-semibold text-white">Aktif</span>
+                <input type="checkbox" name="enabled" value="1" class="peer sr-only" @checked(old('enabled', $customTopUp->isEnabled))>
+                <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+            </label>
+        </div>
+
+        <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+                <label for="min_price" class="admin-label">Batas minimal (Rp)</label>
+                <input id="min_price" name="min_price" type="text" inputmode="numeric" value="{{ old('min_price', $customMinPrice) }}"
+                    class="admin-input font-mono" placeholder="{{ number_format(CustomCoinTopUp::DEFAULT_MIN_PRICE, 0, ',', '.') }}" @error('min_price') aria-invalid="true" @enderror>
+                @error('min_price')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Kosong = {{ CoinPackage::formatRupiah(CustomCoinTopUp::DEFAULT_MIN_PRICE) }}. Sekarang: min. {{ number_format($customTopUp->minCoins(), 0, ',', '.') }} Coin.</p>
+                @enderror
+            </div>
+            <div>
+                <label for="max_price" class="admin-label">Batas maksimal (Rp)</label>
+                <input id="max_price" name="max_price" type="text" inputmode="numeric" value="{{ old('max_price', $customMaxPrice) }}"
+                    class="admin-input font-mono" placeholder="{{ number_format(CustomCoinTopUp::DEFAULT_MAX_PRICE, 0, ',', '.') }}" @error('max_price') aria-invalid="true" @enderror>
+                @error('max_price')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Kosong = {{ CoinPackage::formatRupiah(CustomCoinTopUp::DEFAULT_MAX_PRICE) }} (batas QRIS). Sekarang: maks. {{ number_format($customTopUp->maxCoins(), 0, ',', '.') }} Coin.</p>
+                @enderror
+            </div>
+        </div>
+
+        <div class="flex justify-end">
+            <button type="submit" class="btn-block bg-gold-400 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
+        </div>
+    </form>
 </x-layouts.admin>

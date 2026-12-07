@@ -90,6 +90,7 @@ Route::prefix('dapur-belakang')->name('admin.')->middleware(['auth', ResolveAdmi
         ->parameters(['produk' => 'product'])
         ->names('products');
 
+    Route::put('/paket-coin/jumlah-custom', [CoinPackageController::class, 'updateCustomTopUp'])->name('coin-packages.custom');
     Route::resource('paket-coin', CoinPackageController::class)
         ->except('show')
         ->parameters(['paket-coin' => 'coinPackage'])

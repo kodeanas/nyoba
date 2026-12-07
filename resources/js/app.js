@@ -284,6 +284,30 @@ document.querySelectorAll('[data-purchase-form] [data-color-field]').forEach((fi
 });
 
 /**
+ * Top up Coin jumlah custom: mengetik jumlah otomatis memilih "Jumlah lain", total Rupiah dihitung langsung
+ * (kurs sama dengan App\CustomCoinTopUp::PRICE_PER_COIN).
+ */
+document.querySelectorAll('[data-custom-topup]').forEach((card) => {
+    const choice = card.querySelector('[data-custom-topup-choice]');
+    const input = card.querySelector('[data-custom-topup-coins]');
+    const total = card.querySelector('[data-custom-topup-total]');
+    const pricePerCoin = Number(card.dataset.pricePerCoin);
+
+    const update = () => {
+        const coins = Math.max(parseInt(input.value, 10) || 0, 0);
+        total.textContent = `Rp${(coins * pricePerCoin).toLocaleString('id-ID')}`;
+    };
+
+    input.addEventListener('focus', () => {
+        choice.checked = true;
+    });
+    input.addEventListener('input', () => {
+        choice.checked = true;
+        update();
+    });
+});
+
+/**
  * [data-copy="teks"] menyalin teks ke clipboard (mis. kode pesanan), label tombol berubah sebentar.
  */
 document.querySelectorAll('[data-copy]').forEach((button) => {

@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\CustomCoinTopUp;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CoinPackageRequest;
+use App\Http\Requests\Admin\CustomTopUpSettingRequest;
 use App\Models\CoinPackage;
+use App\Models\Setting;
 use App\TopUpStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -18,7 +21,22 @@ class CoinPackageController extends Controller
     {
         return view('admin.coin-packages.index', [
             'packages' => CoinPackage::query()->ordered()->withCount(['topUps as paid_top_ups_count' => fn ($query) => $query->where('status', TopUpStatus::Paid)])->get(),
+            'customTopUp' => CustomCoinTopUp::current(),
+            'customMinPrice' => Setting::get(Setting::CUSTOM_TOPUP_MIN_PRICE),
+            'customMaxPrice' => Setting::get(Setting::CUSTOM_TOPUP_MAX_PRICE),
         ]);
+    }
+
+    /**
+     * Top up jumlah custom: nyala/mati dan batas total bayar (Rupiah). Isian kosong = bawaan.
+     */
+    public function updateCustomTopUp(CustomTopUpSettingRequest $request): RedirectResponse
+    {
+        Setting::put(Setting::CUSTOM_TOPUP_ENABLED, $request->validated('enabled') ? '1' : '0');
+        Setting::put(Setting::CUSTOM_TOPUP_MIN_PRICE, $request->validated('min_price') === null ? null : (string) $request->validated('min_price'));
+        Setting::put(Setting::CUSTOM_TOPUP_MAX_PRICE, $request->validated('max_price') === null ? null : (string) $request->validated('max_price'));
+
+        return redirect()->route('admin.coin-packages.index')->with('status', 'Pengaturan top up jumlah custom disimpan.');
     }
 
     public function create(): View

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\CustomCoinTopUp;
 use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
 use App\Models\Player;
@@ -43,6 +44,28 @@ class CoinTopUpManagementTest extends TestCase
         $this->assertSame([500, 50_000, true], [$package->coin_amount, $package->price, $package->is_active]);
 
         $this->get(route('admin.coin-packages.index'))->assertOk()->assertSee('Peti Coin')->assertSee('Rp50.000')->assertSee('Rp100/Coin');
+    }
+
+    public function test_admin_sets_custom_top_up_limits_in_rupiah(): void
+    {
+        $this->get(route('admin.coin-packages.index'))->assertOk()->assertSee('Top up jumlah custom')->assertSee('min. 5 Coin');
+
+        $this->put(route('admin.coin-packages.custom'), ['enabled' => '1', 'min_price' => '5.000', 'max_price' => 'Rp 500.000'])
+            ->assertRedirect(route('admin.coin-packages.index'));
+
+        $customTopUp = CustomCoinTopUp::current();
+        $this->assertSame([true, 5_000, 500_000, 5, 500], [$customTopUp->isEnabled, $customTopUp->minPrice, $customTopUp->maxPrice, $customTopUp->minCoins(), $customTopUp->maxCoins()]);
+
+        $this->put(route('admin.coin-packages.custom'), ['min_price' => '', 'max_price' => '']);
+        $customTopUp = CustomCoinTopUp::current();
+        $this->assertSame([false, 5_000, 10_000_000], [$customTopUp->isEnabled, $customTopUp->minPrice, $customTopUp->maxPrice]);
+    }
+
+    public function test_custom_top_up_limits_are_validated(): void
+    {
+        $this->put(route('admin.coin-packages.custom'), ['enabled' => '1', 'max_price' => '20.000.000'])->assertSessionHasErrors('max_price');
+        $this->put(route('admin.coin-packages.custom'), ['enabled' => '1', 'min_price' => '500'])->assertSessionHasErrors('min_price');
+        $this->put(route('admin.coin-packages.custom'), ['enabled' => '1', 'min_price' => '100.000', 'max_price' => '50.000'])->assertSessionHasErrors('max_price');
     }
 
     public function test_package_price_must_respect_qris_limits(): void

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\CoinTransactionType;
+use App\CustomCoinTopUp;
 use App\Exceptions\MidtransException;
 use App\Services\MidtransSnap;
 use App\TopUpStatus;
@@ -73,6 +74,23 @@ class CoinTopUp extends Model
             'package_name' => $package->name,
             'coin_amount' => $package->coin_amount,
             'price' => $package->price,
+            'status' => TopUpStatus::Pending,
+            'expires_at' => now()->addMinutes(self::PAYMENT_WINDOW_MINUTES),
+        ])->setRelation('player', $player);
+    }
+
+    /**
+     * Checkout jumlah custom (tanpa paket): harga mengikuti kurs CustomCoinTopUp. Jumlahnya sudah divalidasi controller.
+     */
+    public static function checkoutCustom(Player $player, int $coins): self
+    {
+        return self::query()->create([
+            'code' => self::generateUniqueCode(),
+            'player_id' => $player->id,
+            'coin_package_id' => null,
+            'package_name' => CustomCoinTopUp::PACKAGE_NAME,
+            'coin_amount' => $coins,
+            'price' => CustomCoinTopUp::current()->priceFor($coins),
             'status' => TopUpStatus::Pending,
             'expires_at' => now()->addMinutes(self::PAYMENT_WINDOW_MINUTES),
         ])->setRelation('player', $player);

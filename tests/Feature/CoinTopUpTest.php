@@ -7,6 +7,7 @@ use App\Http\Controllers\StoreAccessController;
 use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
 use App\Models\Player;
+use App\Models\Setting;
 use App\Services\MidtransSnap;
 use App\TopUpStatus;
 use Database\Seeders\ServerSeeder;
@@ -133,6 +134,67 @@ class CoinTopUpTest extends TestCase
             && $request['item_details'][0]['price'] === 50_000
             && $request['enabled_payments'] === ['other_qris']
             && $request['expiry']['duration'] === CoinTopUp::PAYMENT_WINDOW_MINUTES);
+    }
+
+    public function test_custom_amount_is_offered_with_the_default_limits(): void
+    {
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.topups.index'))
+            ->assertOk()
+            ->assertSee('Jumlah lain')
+            ->assertSee('min. 5 · maks. 10.000 Coin');
+    }
+
+    public function test_player_buys_a_custom_amount_of_coins_at_one_thousand_rupiah_each(): void
+    {
+        $this->fakeSnapToken();
+
+        $this->actingAsPlayer($this->player)
+            ->post(route('evertalemc.topups.store'), ['coin_package_id' => 'custom', 'custom_coins' => '37'])
+            ->assertSessionHasNoErrors();
+
+        $topUp = CoinTopUp::query()->sole();
+        $this->assertSame([null, 'Jumlah custom', 37, 37_000], [$topUp->coin_package_id, $topUp->package_name, $topUp->coin_amount, $topUp->price]);
+        Http::assertSent(fn (HttpRequest $request): bool => $request['transaction_details']['gross_amount'] === 37_000);
+
+        $this->fakeStatusApi($topUp, 'settlement');
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.topups.show', $topUp))->assertOk();
+        $this->assertSame(37, $this->player->refresh()->coin_balance);
+    }
+
+    public function test_custom_amount_must_stay_within_the_admin_limits(): void
+    {
+        Setting::put(Setting::CUSTOM_TOPUP_MIN_PRICE, '5000');
+        Setting::put(Setting::CUSTOM_TOPUP_MAX_PRICE, '500000');
+
+        foreach (['4' => 'Minimal 5 Coin.', '501' => 'Maksimal 500 Coin.', '' => 'Isi jumlah Coin yang mau dibeli.', '2.5' => 'Jumlah Coin harus angka bulat.'] as $coins => $message) {
+            $this->actingAsPlayer($this->player)
+                ->post(route('evertalemc.topups.store'), ['coin_package_id' => 'custom', 'custom_coins' => (string) $coins])
+                ->assertSessionHasErrors(['custom_coins' => $message]);
+        }
+
+        $this->assertDatabaseCount('coin_top_ups', 0);
+    }
+
+    public function test_custom_amount_can_be_turned_off(): void
+    {
+        Setting::put(Setting::CUSTOM_TOPUP_ENABLED, '0');
+
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.topups.index'))->assertOk()->assertDontSee('Jumlah lain');
+        $this->actingAsPlayer($this->player)
+            ->post(route('evertalemc.topups.store'), ['coin_package_id' => 'custom', 'custom_coins' => '37'])
+            ->assertSessionHasErrors('coin_package_id');
+        $this->assertDatabaseCount('coin_top_ups', 0);
+    }
+
+    public function test_reopening_checkout_for_the_same_custom_amount_reuses_the_unfinished_payment(): void
+    {
+        $existing = CoinTopUp::factory()->for($this->player)->create(['coin_package_id' => null, 'coin_amount' => 37, 'price' => 37_000]);
+
+        $this->actingAsPlayer($this->player)
+            ->post(route('evertalemc.topups.store'), ['coin_package_id' => 'custom', 'custom_coins' => '37'])
+            ->assertRedirect(route('evertalemc.topups.show', $existing));
+
+        Http::assertNothingSent();
     }
 
     public function test_show_page_opens_the_snap_popup(): void

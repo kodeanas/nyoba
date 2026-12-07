@@ -206,10 +206,25 @@
                             </div>
                             @include('admin.products.color-field', ['id' => 'cosmetic_color', 'value' => $attribute('color', '#c77be6')])
                         </div>
+                        @php $tagPosition = $attribute('tag_position') ?: 'prefix'; @endphp
+                        <fieldset>
+                            <legend class="admin-label">Posisi tag</legend>
+                            <div class="mt-2 grid grid-cols-2 gap-2">
+                                @foreach (['prefix' => 'Sebelum nickname', 'suffix' => 'Setelah nickname'] as $position => $hint)
+                                    <label class="cursor-pointer rounded-xl border-2 border-white/10 bg-ink-950/50 p-3 transition hover:border-white/25 has-checked:border-gold-400 has-checked:bg-gold-400/10 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
+                                        <input type="radio" name="type_attributes[tag_position]" value="{{ $position }}" class="sr-only" data-tag-position @checked($tagPosition === $position)>
+                                        <span class="block text-sm font-bold text-white">{{ Product::TAG_POSITIONS[$position] }}</span>
+                                        <span class="block text-xs text-iron-400">{{ $hint }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('type_attributes.tag_position') <p class="admin-error">{{ $message }}</p> @enderror
+                        </fieldset>
                         <div class="rounded-lg bg-ink-950 px-4 py-3 font-mono text-sm">
                             <span class="text-iron-500">Preview chat:</span>
-                            <span class="font-bold" data-tag-preview style="color: {{ $attribute('color', '#c77be6') }}">{{ $attribute('tag_text') ?: '[Tag]' }}</span>
-                            <span class="text-white">Steve</span><span class="text-iron-400">: halo semua!</span>
+                            <span class="font-bold" data-tag-preview data-tag-slot="prefix" style="color: {{ $attribute('color', '#c77be6') }}" @if ($tagPosition !== 'prefix') hidden @endif>{{ $attribute('tag_text') ?: '[Tag]' }}</span>
+                            <span class="text-white">Steve</span>
+                            <span class="font-bold" data-tag-preview data-tag-slot="suffix" style="color: {{ $attribute('color', '#c77be6') }}" @if ($tagPosition !== 'suffix') hidden @endif>{{ $attribute('tag_text') ?: '[Tag]' }}</span><span class="text-iron-400">: halo semua!</span>
                         </div>
                         @break
 

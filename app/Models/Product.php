@@ -41,6 +41,12 @@ class Product extends Model
         'fulfillment_mode' => 'automatic',
     ];
 
+    /** Posisi tag (produk tipe Tag) terhadap nickname di chat & tab. Kosong di data lama = prefix. */
+    public const TAG_POSITIONS = [
+        'prefix' => 'Prefix',
+        'suffix' => 'Suffix',
+    ];
+
     /** Tingkat kelangkaan untuk produk tipe Item. */
     public const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 

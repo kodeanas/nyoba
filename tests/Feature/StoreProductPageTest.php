@@ -95,6 +95,16 @@ class StoreProductPageTest extends TestCase
             ->assertSeeInOrder(['Preview chat', '[Legend]', 'NalaBlu']);
     }
 
+    public function test_suffix_tag_is_previewed_after_the_player_name(): void
+    {
+        $tag = Product::query()->where('slug', 'legend')->sole();
+        $tag->update(['type_attributes' => [...$tag->type_attributes, 'tag_position' => 'suffix']]);
+
+        $this->visitAsPlayer('tags', 'legend')
+            ->assertOk()
+            ->assertSeeInOrder(['Preview chat', 'NalaBlu', '[Legend]', 'halo semua!']);
+    }
+
     public function test_detail_lists_other_products_of_the_same_category(): void
     {
         $response = $this->visitAsPlayer('rank', 'noctis');

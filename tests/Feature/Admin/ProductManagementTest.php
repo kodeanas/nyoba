@@ -458,6 +458,35 @@ class ProductManagementTest extends TestCase
         );
     }
 
+    public function test_custom_product_has_no_limit_on_the_number_of_form_fields(): void
+    {
+        $fields = array_map(fn (int $number): array => ['label' => "Isian {$number}", 'type' => 'text', 'required' => '1'], range(1, 10));
+
+        $this->post(route('admin.products.store'), $this->validRankPayload([
+            'name' => 'Custom Rank',
+            'fulfillment_mode' => 'manual',
+            'delivery_commands' => '',
+            'custom_fields' => $fields,
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertCount(10, Product::query()->where('name', 'Custom Rank')->sole()->customFieldDefinitions());
+    }
+
+    public function test_tag_product_stores_whether_the_tag_is_a_prefix_or_suffix(): void
+    {
+        $tagCategory = ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Cosmetic)->create(['name' => 'Tags']);
+        $payload = fn (string $position): array => $this->validRankPayload([
+            'product_category_id' => $tagCategory->id,
+            'name' => 'Rich Guy',
+            'type_attributes' => ['tag_text' => '[RICHGUY]', 'color' => '#c77be6', 'tag_position' => $position],
+        ]);
+
+        $this->post(route('admin.products.store'), $payload('suffix'))->assertSessionHasNoErrors();
+        $this->assertSame('suffix', Product::query()->where('name', 'Rich Guy')->sole()->type_attributes['tag_position']);
+
+        $this->post(route('admin.products.store'), $payload('tengah'))->assertSessionHasErrors('type_attributes.tag_position');
+    }
+
     public function test_custom_product_needs_at_least_one_valid_field_label(): void
     {
         $this->post(route('admin.products.store'), $this->validRankPayload([

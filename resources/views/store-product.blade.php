@@ -20,6 +20,7 @@
 
     $type = $category->display_type;
     $details = $product->type_attributes ?? [];
+    $isSuffixTag = ($details['tag_position'] ?? 'prefix') === 'suffix';
     $accent = match ($type) {
         ProductDisplayType::Rank, ProductDisplayType::Cosmetic => $details['color'] ?? '#f2c14e',
         ProductDisplayType::Item => match ($details['rarity'] ?? null) {
@@ -120,7 +121,7 @@
                                 <p class="text-4xl font-bold sm:text-5xl" style="color: {{ $accent }}">{{ $details['tag_text'] ?? $product->name }}</p>
                                 <div class="mt-8 rounded-lg bg-ink-950/80 px-4 py-3 text-left text-sm ring-1 ring-white/10">
                                     <p class="text-iron-500">Preview chat</p>
-                                    <p class="mt-1 truncate"><span style="color: {{ $accent }}">{{ $details['tag_text'] ?? '' }}</span> <span class="text-white">{{ $player['name'] }}</span><span class="text-iron-400">: halo semua!</span></p>
+                                    <p class="mt-1 truncate">@if ($isSuffixTag)<span class="text-white">{{ $player['name'] }}</span> <span style="color: {{ $accent }}">{{ $details['tag_text'] ?? '' }}</span>@else<span style="color: {{ $accent }}">{{ $details['tag_text'] ?? '' }}</span> <span class="text-white">{{ $player['name'] }}</span>@endif<span class="text-iron-400">: halo semua!</span></p>
                                 </div>
                             </div>
                             @break

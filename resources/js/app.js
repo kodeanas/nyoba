@@ -706,15 +706,17 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
     categorySelect?.addEventListener('change', showPricingForSelectedCategory);
 
     // Color picker <-> input hex saling sinkron, dan ikut mewarnai preview tag.
-    const tagPreview = form.querySelector('[data-tag-preview]');
+    const tagPreviews = form.querySelectorAll('[data-tag-preview]');
     form.querySelectorAll('[data-color-field]').forEach((field) => {
         const picker = field.querySelector('[data-color-picker]');
         const text = field.querySelector('[data-color-text]');
         const isInsideTagFields = field.closest('[data-type-fields="cosmetic"]');
 
         const applyColor = (color) => {
-            if (tagPreview && isInsideTagFields) {
-                tagPreview.style.color = color;
+            if (isInsideTagFields) {
+                tagPreviews.forEach((preview) => {
+                    preview.style.color = color;
+                });
             }
         };
 
@@ -731,7 +733,18 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
     });
 
     form.querySelector('[data-tag-preview-text]')?.addEventListener('input', (event) => {
-        tagPreview.textContent = event.target.value || '[Tag]';
+        tagPreviews.forEach((preview) => {
+            preview.textContent = event.target.value || '[Tag]';
+        });
+    });
+
+    // Prefix / suffix: tag di preview pindah ke depan / belakang nickname.
+    form.querySelectorAll('[data-tag-position]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            tagPreviews.forEach((preview) => {
+                preview.hidden = preview.dataset.tagSlot !== radio.value;
+            });
+        });
     });
 });
 

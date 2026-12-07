@@ -340,11 +340,12 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
 });
 
 /**
- * Gallery (feed gaya Instagram, masih data contoh): filter album, putar video YouTube di dalam postingan,
- * like (klik ikon / klik dua kali media), buka semua komentar. Like & komentar belum tersimpan.
+ * Gallery (grid gaya profil Instagram, masih data contoh): filter album, klik kotak membuka postingan di dialog,
+ * putar video YouTube, like (klik ikon / klik dua kali media), pindah postingan (tombol / panah keyboard).
+ * Like & komentar belum tersimpan.
  */
 document.querySelectorAll('[data-gallery]').forEach((gallery) => {
-    const posts = [...gallery.querySelectorAll('[data-gallery-item]')];
+    const tiles = [...gallery.querySelectorAll('[data-gallery-item]')];
     const filters = gallery.querySelectorAll('[data-gallery-filter]');
     const emptyState = gallery.querySelector('[data-gallery-empty]');
 
@@ -352,16 +353,33 @@ document.querySelectorAll('[data-gallery]').forEach((gallery) => {
         filter.addEventListener('click', () => {
             const album = filter.dataset.galleryFilter;
             filters.forEach((other) => other.setAttribute('aria-pressed', String(other === filter)));
-            posts.forEach((post) => {
-                post.hidden = album !== '' && post.dataset.album !== album;
+            tiles.forEach((tile) => {
+                tile.hidden = album !== '' && tile.dataset.album !== album;
             });
-            emptyState.classList.toggle('hidden', posts.some((post) => !post.hidden));
+            emptyState.classList.toggle('hidden', tiles.some((tile) => !tile.hidden));
         });
     });
 
-    posts.forEach((post) => {
-        // Video: thumbnail diganti pemutar YouTube.
-        post.querySelectorAll('[data-gallery-play]').forEach((button) => {
+    tiles.forEach((tile) => {
+        tile.addEventListener('click', () => document.getElementById(tile.dataset.galleryOpen)?.showModal());
+    });
+
+    /** Buka postingan tetangga yang sedang terlihat (sesuai filter). */
+    const openNeighbour = (dialog, step) => {
+        const visibleTiles = tiles.filter((tile) => !tile.hidden);
+        const position = visibleTiles.findIndex((tile) => tile.dataset.galleryOpen === dialog.id);
+        const target = visibleTiles[position + step];
+        if (!target) {
+            return;
+        }
+        dialog.close();
+        document.getElementById(target.dataset.galleryOpen)?.showModal();
+    };
+
+    gallery.querySelectorAll('[data-gallery-post]').forEach((dialog) => {
+        // Video: thumbnail diganti pemutar YouTube; saat dialog ditutup dikembalikan supaya video berhenti.
+        const playingVideos = [];
+        dialog.querySelectorAll('[data-gallery-play]').forEach((button) => {
             button.addEventListener('click', () => {
                 const frame = document.createElement('iframe');
                 frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(button.dataset.galleryPlay)}?autoplay=1&rel=0`;
@@ -370,20 +388,24 @@ document.querySelectorAll('[data-gallery]').forEach((gallery) => {
                 frame.allowFullscreen = true;
                 frame.className = 'absolute inset-0 size-full';
                 button.replaceWith(frame);
+                playingVideos.push([frame, button]);
             });
+        });
+        dialog.addEventListener('close', () => {
+            playingVideos.splice(0).forEach(([frame, button]) => frame.replaceWith(button));
         });
 
         // Like: hanya tampilan (belum tersimpan).
-        const likeButton = post.querySelector('[data-gallery-like]');
-        const likeCount = post.querySelector('[data-gallery-like-count]');
-        const heart = post.querySelector('[data-gallery-heart]');
+        const likeButton = dialog.querySelector('[data-gallery-like]');
+        const likeCount = dialog.querySelector('[data-gallery-like-count]');
+        const heart = dialog.querySelector('[data-gallery-heart]');
         const setLiked = (isLiked) => {
             likeButton.setAttribute('aria-pressed', String(isLiked));
             const count = Number(likeCount.dataset.count) + (isLiked ? 1 : 0);
             likeCount.textContent = count.toLocaleString('id-ID');
         };
         likeButton.addEventListener('click', () => setLiked(likeButton.getAttribute('aria-pressed') !== 'true'));
-        post.querySelector('[data-gallery-media]').addEventListener('dblclick', () => {
+        dialog.querySelector('[data-gallery-media]').addEventListener('dblclick', () => {
             setLiked(true);
             heart.animate(
                 [
@@ -396,16 +418,29 @@ document.querySelectorAll('[data-gallery]').forEach((gallery) => {
             );
         });
 
-        // Komentar: buka komentar lama, ikon komentar memfokuskan kolom tulis.
-        post.querySelector('[data-gallery-comments-toggle]')?.addEventListener('click', (event) => {
-            post.querySelectorAll('[data-gallery-hidden-comment]').forEach((comment) => comment.classList.remove('hidden'));
-            event.currentTarget.remove();
-        });
-        const commentInput = post.querySelector('[data-gallery-comment-input]');
-        post.querySelector('[data-gallery-comment-focus]').addEventListener('click', () => commentInput.focus());
-        post.querySelector('[data-gallery-comment-form]').addEventListener('submit', (event) => {
+        // Komentar: ikon komentar memfokuskan kolom tulis; kirim belum aktif.
+        const commentInput = dialog.querySelector('[data-gallery-comment-input]');
+        dialog.querySelector('[data-gallery-comment-focus]').addEventListener('click', () => commentInput.focus());
+        dialog.querySelector('[data-gallery-comment-form]').addEventListener('submit', (event) => {
             event.preventDefault();
             alertDialog('Komentar di gallery sedang disiapkan. Nantikan, ya!', { title: 'Segera hadir' });
+        });
+
+        // Tutup (tombol X / klik di luar kotak) dan pindah postingan.
+        dialog.querySelector('[data-gallery-close]').addEventListener('click', () => dialog.close());
+        dialog.addEventListener('click', (event) => {
+            if (event.target === dialog) {
+                dialog.close();
+            }
+        });
+        dialog.querySelector('[data-gallery-prev]').addEventListener('click', () => openNeighbour(dialog, -1));
+        dialog.querySelector('[data-gallery-next]').addEventListener('click', () => openNeighbour(dialog, 1));
+        dialog.addEventListener('keydown', (event) => {
+            if (event.target === commentInput || !['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                return;
+            }
+            event.preventDefault();
+            openNeighbour(dialog, event.key === 'ArrowLeft' ? -1 : 1);
         });
     });
 });

@@ -83,7 +83,7 @@ class Server extends Model
     {
         $category = $this->productCategories()->active()->where('slug', $categorySlug)->firstOrFail();
 
-        return $category->products()->active()->where('slug', $productSlug)->firstOrFail()->setRelation('category', $category);
+        return $category->products()->active()->onSale()->where('slug', $productSlug)->firstOrFail()->setRelation('category', $category);
     }
 
     /**

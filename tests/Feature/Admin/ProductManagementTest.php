@@ -217,24 +217,34 @@ class ProductManagementTest extends TestCase
             ->assertSeeInOrder(['400', '300', 'Coin', '-25%']);
     }
 
-    public function test_product_cannot_be_put_in_a_category_of_another_server_or_a_bundle_category(): void
+    public function test_product_cannot_be_put_in_a_category_of_another_server(): void
     {
         $jackalsCategory = ProductCategory::factory()->for($this->jackals)->ofType(ProductDisplayType::Rank)->create();
-        $bundleCategory = ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Bundle)->create();
 
         $this->post(route('admin.products.store'), $this->validRankPayload(['product_category_id' => $jackalsCategory->id]))
             ->assertSessionHasErrors('product_category_id');
-
-        $this->post(route('admin.products.store'), $this->validRankPayload(['product_category_id' => $bundleCategory->id]))
-            ->assertSessionHasErrors('product_category_id');
     }
 
-    public function test_slug_must_be_unique_within_its_category(): void
+    public function test_slug_is_generated_from_the_name_and_made_unique_within_its_category(): void
     {
         Product::factory()->for($this->rankCategory, 'category')->create(['slug' => 'lunaris']);
+        Product::factory()->for($this->rankCategory, 'category')->create(['slug' => 'lunaris-2']);
 
-        $this->post(route('admin.products.store'), $this->validRankPayload())
-            ->assertSessionHasErrors('slug');
+        $this->post(route('admin.products.store'), $this->validRankPayload(['slug' => 'diabaikan']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('products', ['name' => 'Lunaris', 'slug' => 'lunaris-3']);
+    }
+
+    public function test_slug_stays_when_the_name_is_unchanged_and_follows_a_new_name(): void
+    {
+        $product = Product::factory()->for($this->rankCategory, 'category')->create(['name' => 'Lunaris', 'slug' => 'lunaris-lama']);
+
+        $this->put(route('admin.products.update', $product), $this->validRankPayload())->assertSessionHasNoErrors();
+        $this->assertSame('lunaris-lama', $product->refresh()->slug);
+
+        $this->put(route('admin.products.update', $product), $this->validRankPayload(['name' => 'Lunaris Plus']))->assertSessionHasNoErrors();
+        $this->assertSame('lunaris-plus', $product->refresh()->slug);
     }
 
     public function test_admin_can_update_and_hide_a_product(): void

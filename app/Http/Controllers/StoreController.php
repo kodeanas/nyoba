@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
+use App\Models\Player;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
@@ -69,10 +71,11 @@ class StoreController extends Controller
             'category' => $category,
             'product' => $product,
             'standing' => $standing,
-            'quotes' => $rankUpgrade->quotesFor($product, $standing),
+            'quotes' => $rankUpgrade->quotesForPlayer($product, $player),
+            'purchaseCount' => $product->purchase_limit === null ? 0 : Order::countPurchasesTowardsLimit($player, $product),
             'categoryProductCount' => $categoryProducts->count(),
             'relatedProducts' => $relatedProducts,
-            'cardQuotes' => $this->quotesByProduct($rankUpgrade, $relatedProducts, $standing),
+            'cardQuotes' => $this->quotesByProduct($rankUpgrade, $relatedProducts, $player),
         ]);
     }
 
@@ -110,7 +113,7 @@ class StoreController extends Controller
             'products' => $products,
             'standing' => $standing,
             'playerRank' => $rankUpgrade->displayRankFor($server, $player),
-            'cardQuotes' => $this->quotesByProduct($rankUpgrade, $products, $standing),
+            'cardQuotes' => $this->quotesByProduct($rankUpgrade, $products, $player),
         ]);
     }
 
@@ -120,9 +123,9 @@ class StoreController extends Controller
      * @param  Collection<int, Product>  $products
      * @return array<int, non-empty-list<PurchaseQuote>>
      */
-    private function quotesByProduct(RankUpgrade $rankUpgrade, Collection $products, RankStanding $standing): array
+    private function quotesByProduct(RankUpgrade $rankUpgrade, Collection $products, ?Player $player): array
     {
-        return $products->mapWithKeys(fn (Product $product): array => [$product->id => $rankUpgrade->quotesFor($product, $standing)])->all();
+        return $products->mapWithKeys(fn (Product $product): array => [$product->id => $rankUpgrade->quotesForPlayer($product, $player)])->all();
     }
 
     /**
@@ -130,6 +133,6 @@ class StoreController extends Controller
      */
     private function productsOf(ProductCategory $category): Collection
     {
-        return $category->products()->active()->ordered()->get()->each->setRelation('category', $category);
+        return $category->products()->active()->onSale()->ordered()->get()->each->setRelation('category', $category);
     }
 }

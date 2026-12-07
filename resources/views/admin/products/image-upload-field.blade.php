@@ -4,9 +4,10 @@
     @var string $key  key di type_attributes, mis. image_path
     @var string $label
     @var string $hint
+    @var string|null $fieldId  id input bila key yang sama dipakai di dua fieldset
 --}}
 @php
-    $id = "image_{$key}";
+    $id = $fieldId ?? "image_{$key}";
     $currentUrl = $product->typeImageUrl($key);
 @endphp
 

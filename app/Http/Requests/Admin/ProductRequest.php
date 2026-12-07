@@ -24,6 +24,8 @@ class ProductRequest extends FormRequest
 {
     private const HEX_COLOR = 'regex:/^#[0-9a-fA-F]{6}$/';
 
+    public const MAX_BUNDLE_ITEMS = 10;
+
     private const LUCKPERMS_GROUP = 'regex:/^[a-z0-9_.-]+$/';
 
     private const MAX_IMAGE_KILOBYTES = 2048;
@@ -68,7 +70,7 @@ class ProductRequest extends FormRequest
                     Rule::when($this->input('discount_type') === DiscountType::Fixed->value, ['lt:price_coins']),
                 ],
                 'duration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
-                'delivery_commands' => ['array', 'max:10', 'required_if:fulfillment_mode,'.FulfillmentMode::Automatic->value],
+                'delivery_commands' => ['array', 'max:10', Rule::requiredIf(fn (): bool => ! $this->isBundle() && $this->input('fulfillment_mode') === FulfillmentMode::Automatic->value)],
                 'delivery_commands.*' => ['string', 'max:255'],
             ]),
             'benefits' => ['array', 'max:20'],
@@ -77,6 +79,9 @@ class ProductRequest extends FormRequest
             'requires_online' => ['boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
+            'available_from' => ['nullable', 'date'],
+            'available_until' => ['nullable', 'date', Rule::when($this->filled('available_from'), ['after:available_from'])],
+            'purchase_limit' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'custom_fields' => ['array', 'max:'.self::MAX_CUSTOM_FIELDS],
             'custom_fields.*.label' => ['required', 'string', 'max:40', 'distinct:ignore_case'],
             'custom_fields.*.type' => ['required', Rule::enum(CustomFieldType::class)],
@@ -118,7 +123,12 @@ class ProductRequest extends FormRequest
      */
     public function usesDurationOptions(): bool
     {
-        return $this->durationOptionKeys() !== [];
+        return ! $this->isBundle() && $this->durationOptionKeys() !== [];
+    }
+
+    public function isBundle(): bool
+    {
+        return $this->selectedDisplayType() === ProductDisplayType::Bundle;
     }
 
     /**
@@ -155,6 +165,12 @@ class ProductRequest extends FormRequest
                 'type_attributes.enchantments' => ['array', 'max:15'],
                 'type_attributes.enchantments.*' => ['string', 'max:60'],
             ],
+            ProductDisplayType::Bundle => [
+                'type_attributes.items' => ['required', 'array', 'min:2', 'max:'.self::MAX_BUNDLE_ITEMS],
+                'type_attributes.items.*.product_id' => ['required', 'integer', 'distinct'],
+                'type_attributes.items.*.option' => ['required', 'string', 'max:20'],
+                'type_attributes.credits_owned_rank' => ['boolean'],
+            ],
             ProductDisplayType::Cosmetic => [
                 'type_attributes.tag_text' => ['required', 'string', 'max:30'],
                 'type_attributes.color' => ['required', self::HEX_COLOR],
@@ -188,7 +204,6 @@ class ProductRequest extends FormRequest
         return [
             'product_category_id' => 'kategori',
             'name' => 'nama produk',
-            'slug' => 'slug URL',
             'short_description' => 'deskripsi singkat',
             'badge' => 'badge',
             'price_coins' => 'harga normal',
@@ -223,6 +238,10 @@ class ProductRequest extends FormRequest
             'type_attributes.enchantments.*' => 'enchant',
             'images.image_path' => 'gambar item',
             'type_attributes.tag_text' => 'teks tag',
+            'type_attributes.items' => 'isi paket',
+            'available_from' => 'mulai dijual',
+            'available_until' => 'selesai dijual',
+            'purchase_limit' => 'batas beli',
         ];
     }
 
@@ -233,8 +252,6 @@ class ProductRequest extends FormRequest
     {
         return [
             'product_category_id.exists' => 'Pilih kategori yang ada di server ini.',
-            'slug.unique' => 'Slug ini sudah dipakai produk lain di kategori yang sama.',
-            'slug.alpha_dash' => 'Slug hanya boleh huruf, angka, strip (-), dan underscore (_).',
             'discount_value.required_with' => 'Isi nilai diskonnya.',
             'discount_value.lt' => 'Potongan harus lebih kecil dari harga normal.',
             'discount_value.max' => 'Diskon persen maksimal 99%.',
@@ -244,6 +261,11 @@ class ProductRequest extends FormRequest
             'custom_fields.*.label.distinct' => 'Nama isian tidak boleh sama.',
             'custom_fields.max' => 'Maksimal '.self::MAX_CUSTOM_FIELDS.' isian form.',
             'type_attributes.color.regex' => 'Warna harus format hex, mis. #f8d045.',
+            'type_attributes.items.required' => 'Pilih isi paketnya.',
+            'type_attributes.items.min' => 'Paket minimal berisi 2 produk.',
+            'type_attributes.items.max' => 'Paket maksimal berisi '.self::MAX_BUNDLE_ITEMS.' produk.',
+            'type_attributes.items.*.product_id.distinct' => 'Ada produk yang dipilih dua kali.',
+            'available_until.after' => 'Waktu selesai harus setelah waktu mulai.',
             'type_attributes.luckperms_group.required' => 'Kategori ini memakai upgrade bayar selisih, jadi grup LuckPerms wajib diisi.',
             'type_attributes.luckperms_group.regex' => 'Nama grup hanya huruf kecil, angka, titik, strip, dan underscore.',
             'type_attributes.equivalent_groups.*.regex' => 'Nama grup hanya huruf kecil, angka, titik, strip, dan underscore.',
@@ -255,7 +277,7 @@ class ProductRequest extends FormRequest
     }
 
     /**
-     * Textarea "satu per baris" diubah jadi array; slug otomatis dari nama; angka opsional kosong jadi null.
+     * Textarea "satu per baris" diubah jadi array; slug dibuat otomatis dari nama; angka opsional kosong jadi null.
      */
     protected function prepareForValidation(): void
     {
@@ -273,8 +295,13 @@ class ProductRequest extends FormRequest
             $typeAttributes['enchantments'] = $this->splitLines($typeAttributes['enchantments']);
         }
 
+        if ($this->isBundle()) {
+            $typeAttributes['items'] = $this->bundleItemRows($typeAttributes['items'] ?? []);
+            $typeAttributes['credits_owned_rank'] = filter_var($typeAttributes['credits_owned_rank'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        }
+
         $this->merge([
-            'slug' => Str::slug((string) ($this->input('slug') ?: $this->input('name'))),
+            'slug' => $this->automaticSlug(),
             'benefits' => $this->splitLines($this->input('benefits')),
             'delivery_commands' => $this->splitLines($this->input('delivery_commands')),
             'discount_type' => $this->filled('discount_type') ? $this->input('discount_type') : null,
@@ -286,7 +313,37 @@ class ProductRequest extends FormRequest
             'custom_fields' => $this->customFieldRows(),
             'type_attributes' => $typeAttributes,
             'duration_prices' => $this->durationPriceRows(),
+            'available_from' => $this->filled('available_from') ? $this->input('available_from') : null,
+            'available_until' => $this->filled('available_until') ? $this->input('available_until') : null,
+            'purchase_limit' => $this->filled('purchase_limit') ? $this->input('purchase_limit') : null,
+            ...($this->isBundle() ? ['fulfillment_mode' => FulfillmentMode::Automatic->value] : []),
         ]);
+    }
+
+    /**
+     * Baris isi paket dari form: "id-produk:pilihan" (mis. "12:permanen"). Baris kosong dibuang.
+     *
+     * @return list<array{product_id: int, option: string}>
+     */
+    private function bundleItemRows(mixed $rows): array
+    {
+        $items = [];
+
+        foreach ((array) $rows as $row) {
+            if (is_array($row)) {
+                $items[] = ['product_id' => (int) ($row['product_id'] ?? 0), 'option' => (string) ($row['option'] ?? '')];
+
+                continue;
+            }
+
+            [$productId, $option] = array_pad(explode(':', (string) $row, 2), 2, '');
+
+            if ($productId !== '') {
+                $items[] = ['product_id' => (int) $productId, 'option' => $option];
+            }
+        }
+
+        return $items;
     }
 
     /**
@@ -325,6 +382,11 @@ class ProductRequest extends FormRequest
                 $this->validateRankUpgradeIdentity($validator);
             },
             function (Validator $validator): void {
+                if ($this->isBundle() && ! $validator->errors()->has('type_attributes*')) {
+                    $this->validateBundleItems($validator);
+                }
+            },
+            function (Validator $validator): void {
                 if ($this->usesDurationOptions()) {
                     $this->validateDurationPrices($validator);
 
@@ -350,6 +412,48 @@ class ProductRequest extends FormRequest
      * Minimal satu durasi diberi harga; diskon tidak boleh menghabiskan harga; produk otomatis wajib punya command
      * di setiap durasi yang dijual.
      */
+    /**
+     * Isi paket: produk otomatis di server ini (bukan paket lain, bukan custom), pilihannya masih dijual dan punya command.
+     * Rank wajib pilihan Permanen, dan satu paket maksimal berisi satu rank.
+     */
+    private function validateBundleItems(Validator $validator): void
+    {
+        $rows = (array) $this->input('type_attributes.items', []);
+        $products = Product::query()
+            ->with('category')
+            ->whereKey(array_column($rows, 'product_id'))
+            ->whereHas('category', fn ($query) => $query->where('server_id', $this->currentServer()->id))
+            ->get()
+            ->keyBy('id');
+        $rankCount = 0;
+
+        foreach ($rows as $index => $row) {
+            $field = "type_attributes.items.{$index}.product_id";
+            $product = $products->get($row['product_id']);
+            $option = $product?->findPurchaseOption($row['option']);
+
+            $problem = match (true) {
+                $product === null => 'Produk ini tidak ditemukan di server ini.',
+                $product->isBundle() => "{$product->name} adalah paket. Paket tidak bisa berisi paket lain.",
+                $product->isCustom() => "{$product->name} adalah produk custom. Paket hanya boleh berisi produk otomatis.",
+                $option === null => "Pilihan {$product->name} ini sudah tidak dijual. Pilih lagi.",
+                array_filter($option->deliveryCommands, fn (string $command): bool => trim($command) !== '') === [] => "{$product->name} belum punya command pengiriman.",
+                $product->category->display_type === ProductDisplayType::Rank && $option->durationDays !== null => "Rank di dalam paket harus pilihan Permanen ({$product->name}).",
+                default => null,
+            };
+
+            if ($problem !== null) {
+                $validator->errors()->add($field, $problem);
+
+                continue;
+            }
+
+            if ($product->category->display_type === ProductDisplayType::Rank && ++$rankCount > 1) {
+                $validator->errors()->add($field, 'Satu paket maksimal berisi satu rank.');
+            }
+        }
+    }
+
     private function validateRankUpgradeIdentity(Validator $validator): void
     {
         $category = $this->selectedCategory();
@@ -442,6 +546,36 @@ class ProductRequest extends FormRequest
         }
 
         return $rows;
+    }
+
+    /**
+     * Slug dari nama produk, unik di kategorinya (nama kembar jadi "lunaris-2", "lunaris-3", ...).
+     * Produk yang diubah tanpa ganti nama & kategori tetap memakai slug lamanya, supaya link yang sudah dibagikan tidak putus.
+     */
+    private function automaticSlug(): string
+    {
+        /** @var Product|null $product */
+        $product = $this->route('product');
+        $categoryId = $this->integer('product_category_id');
+
+        if ($product !== null && $product->name === trim((string) $this->input('name')) && $product->product_category_id === $categoryId) {
+            return $product->slug;
+        }
+
+        $baseSlug = Str::limit(Str::slug((string) $this->input('name')), 60, '') ?: 'produk';
+        $takenSlugs = Product::query()
+            ->where('product_category_id', $categoryId)
+            ->when($product !== null, fn ($query) => $query->whereKeyNot($product->id))
+            ->where(fn ($query) => $query->where('slug', $baseSlug)->orWhere('slug', 'like', $baseSlug.'-%'))
+            ->pluck('slug')
+            ->all();
+
+        $slug = $baseSlug;
+        for ($suffix = 2; in_array($slug, $takenSlugs, true); $suffix++) {
+            $slug = "{$baseSlug}-{$suffix}";
+        }
+
+        return $slug;
     }
 
     /**

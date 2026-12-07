@@ -12,7 +12,7 @@ enum ProductDisplayType: string
     case Item = 'item';
     case Cosmetic = 'cosmetic';
 
-    /** Disiapkan untuk paket isi banyak produk — belum dikembangkan. */
+    /** Paket: gabungan beberapa produk otomatis dengan satu harga. */
     case Bundle = 'bundle';
 
     public function label(): string
@@ -22,7 +22,7 @@ enum ProductDisplayType: string
             self::Currency => 'Mata uang',
             self::Item => 'Item',
             self::Cosmetic => 'Kosmetik / Tag',
-            self::Bundle => 'Bundle',
+            self::Bundle => 'Paket',
         };
     }
 
@@ -33,7 +33,7 @@ enum ProductDisplayType: string
             self::Currency => 'Jumlah mata uang in-game, mis. $25.000 Balance.',
             self::Item => 'Gambar item dan deskripsi singkat, mis. Fishing Rod.',
             self::Cosmetic => 'Preview tag atau efek kosmetik.',
-            self::Bundle => 'Paket berisi beberapa produk sekaligus.',
+            self::Bundle => 'Gabungan beberapa produk dengan satu harga, bisa dijadwal dan dibatasi.',
         };
     }
 
@@ -47,16 +47,17 @@ enum ProductDisplayType: string
         return match ($this) {
             self::Rank => ['icon_path' => 'Ikon rank', 'prefix_path' => 'Gambar prefix'],
             self::Item => ['image_path' => 'Gambar item'],
+            self::Bundle => ['image_path' => 'Gambar paket'],
             default => [],
         };
     }
 
     /**
-     * Tipe yang sudah bisa dipilih admin. Bundle disiapkan tapi belum tersedia.
+     * Tipe yang sudah bisa dipilih admin.
      */
     public function isAvailable(): bool
     {
-        return $this !== self::Bundle;
+        return true;
     }
 
     /**

@@ -23,7 +23,7 @@ use LogicException;
  * Pesanan store, dibayar dengan Coin. Produk custom diproses admin: pemain mengirim kode ke WhatsApp admin.
  */
 #[Fillable([
-    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'option_label', 'grants_permanent_rank', 'upgrade_from_product_id', 'upgrade_from_name', 'upgrade_credit_coins', 'price_coins',
+    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'option_label', 'grants_permanent_rank', 'rank_product_id', 'upgrade_from_product_id', 'upgrade_from_name', 'upgrade_credit_coins', 'credit_label', 'price_coins',
     'fulfillment_mode', 'custom_inputs', 'status', 'admin_note', 'processed_at',
 ])]
 class Order extends Model
@@ -57,7 +57,7 @@ class Order extends Model
     /**
      * Beli produk: potong saldo Coin dan catat pesanan dalam satu transaksi (saldo dikunci supaya tidak bisa minus).
      *
-     * Kategori Rank berfitur upgrade: harga dihitung ulang setelah saldo dikunci, supaya dua pembelian bersamaan
+     * Rank berfitur upgrade dan paket: harga dihitung ulang setelah saldo dikunci, supaya dua pembelian bersamaan
      * tidak sama-sama mendapat potongan dari rank yang sama.
      *
      * @param  list<array{label: string, type: string, value: string}>  $customInputs
@@ -75,7 +75,13 @@ class Order extends Model
             $option = $quote->option;
             $price = $quote->priceCoins;
             $productName = $option->isDurationOption ? "{$product->name} ({$option->label()})" : $product->name;
-            $description = $quote->isUpgrade() ? "{$productName}, upgrade dari {$quote->upgradeFrom->name}" : $productName;
+            $description = match (true) {
+                $quote->isUpgrade() => "{$productName}, upgrade dari {$quote->upgradeFrom->name}",
+                $quote->hasCredit() => "{$productName}, {$quote->creditLabel()}",
+                default => $productName,
+            };
+
+            self::ensurePurchasable($wallet, $product);
 
             if ($wallet->coin_balance < $price) {
                 throw ValidationException::withMessages(['coins' => 'Saldo Coin kamu tidak cukup untuk membeli produk ini.']);
@@ -89,10 +95,12 @@ class Order extends Model
                 'product_name' => $productName,
                 'category_name' => $product->category->name,
                 'option_label' => $option->isDurationOption ? $option->label() : null,
-                'grants_permanent_rank' => $quote->grantsPermanentRank,
+                'grants_permanent_rank' => $quote->grantsPermanentRank(),
+                'rank_product_id' => $quote->grantedRank?->id,
                 'upgrade_from_product_id' => $quote->upgradeFrom?->id,
                 'upgrade_from_name' => $quote->upgradeFrom?->name,
-                'upgrade_credit_coins' => $quote->isUpgrade() ? $quote->creditCoins : null,
+                'upgrade_credit_coins' => $quote->hasCredit() ? $quote->creditCoins : null,
+                'credit_label' => $quote->hasCredit() ? $quote->creditLabel() : null,
                 'price_coins' => $price,
                 'fulfillment_mode' => $product->fulfillment_mode,
                 'custom_inputs' => $customInputs === [] ? null : $customInputs,
@@ -109,21 +117,53 @@ class Order extends Model
     }
 
     /**
-     * Hitung ulang harga rank dengan data terbaru (pesanan sebelumnya mungkin baru saja masuk).
+     * Jadwal jual dan batas beli per pemain. Dicek setelah saldo dikunci, jadi dua klik bersamaan tidak lolos dua-duanya.
+     *
+     * @throws ValidationException di luar jadwal atau batas sudah tercapai
+     */
+    private static function ensurePurchasable(Player $wallet, Product $product): void
+    {
+        if (! $product->isOnSale()) {
+            throw ValidationException::withMessages(['option' => 'Produk ini sedang tidak dijual.']);
+        }
+
+        if ($product->purchase_limit !== null && self::countPurchasesTowardsLimit($wallet, $product) >= $product->purchase_limit) {
+            throw ValidationException::withMessages(['option' => 'Kamu sudah mencapai batas pembelian produk ini.']);
+        }
+    }
+
+    /**
+     * Pembelian yang dihitung untuk batas: pesanan yang tidak ditolak, selama jadwal jual produk (tanpa jadwal = sejak awal).
+     */
+    public static function countPurchasesTowardsLimit(Player $player, Product $product): int
+    {
+        return self::query()
+            ->where('player_id', $player->id)
+            ->where('product_id', $product->id)
+            ->where('status', '!=', OrderStatus::Rejected)
+            ->when($product->available_from !== null, fn (Builder $query) => $query->where('created_at', '>=', $product->available_from))
+            ->count();
+    }
+
+    /**
+     * Hitung ulang harga rank / paket dengan data terbaru (pesanan sebelumnya mungkin baru saja masuk).
      *
      * @throws ValidationException rank sudah dimiliki atau harganya berubah
      */
     private static function confirmRankQuote(Player $wallet, Product $product, PurchaseQuote $quote): PurchaseQuote
     {
-        if (! $product->category->usesRankUpgrade()) {
+        if (! $product->isBundle() && ! $product->category->usesRankUpgrade()) {
             return $quote;
         }
 
-        $rankUpgrade = app(RankUpgrade::class);
-        $freshQuote = $rankUpgrade->quote($product, $quote->option, $rankUpgrade->standingFor($product->category, $wallet));
+        /** Pilihan asli produk: pilihan di quote paket sudah tanpa command (dipindah ke belakang isi paket). */
+        $option = $product->findPurchaseOption($quote->option->key) ?? $quote->option;
+        $freshQuote = app(RankUpgrade::class)->quoteFor($product, $option, $wallet);
 
         if ($freshQuote->isOwned) {
-            throw ValidationException::withMessages(['option' => 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
+            throw ValidationException::withMessages(['option' => $product->isBundle()
+                ? 'Kamu sudah punya rank di paket ini atau yang lebih tinggi.'
+                : 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
         }
 
         if ($freshQuote->priceCoins !== $quote->priceCoins) {

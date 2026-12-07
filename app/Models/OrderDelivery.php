@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\BundleItem;
 use App\DeliveryStatus;
 use App\FulfillmentMode;
 use Database\Factories\OrderDeliveryFactory;
@@ -78,7 +79,7 @@ class OrderDelivery extends Model
                 '{player}' => $player->name,
                 '{uuid}' => (string) $player->minecraft_uuid,
             ]), '/'), $commands),
-            'requires_online' => (bool) $product->requires_online,
+            'requires_online' => $product->requires_online || collect($product->bundleItems())->contains(fn (BundleItem $item): bool => (bool) $item->product->requires_online),
             'status' => DeliveryStatus::Waiting,
         ]);
     }

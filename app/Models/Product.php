@@ -2,17 +2,21 @@
 
 namespace App\Models;
 
+use App\BundleItem;
 use App\CustomFieldType;
 use App\DiscountType;
 use App\FulfillmentMode;
+use App\ProductDisplayType;
 use App\ProductOption;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -23,6 +27,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'product_category_id', 'name', 'slug', 'price_coins', 'discount_type', 'discount_value', 'badge', 'duration_days', 'duration_prices', 'fulfillment_mode',
     'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'sort_order', 'is_active',
+    'available_from', 'available_until', 'purchase_limit',
 ])]
 class Product extends Model
 {
@@ -61,6 +66,9 @@ class Product extends Model
             'type_attributes' => 'array',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
+            'available_from' => 'datetime',
+            'available_until' => 'datetime',
+            'purchase_limit' => 'integer',
         ];
     }
 
@@ -182,8 +190,10 @@ class Product extends Model
     public function purchaseOptions(): array
     {
         $options = [];
+        /** Paket selalu satu harga, walau kategorinya diberi pilihan durasi. */
+        $durationOptions = $this->isBundle() ? [] : ($this->category?->durationOptionDays() ?? []);
 
-        foreach ($this->category?->durationOptionDays() ?? [] as $durationDays) {
+        foreach ($durationOptions as $durationDays) {
             $price = $this->duration_prices[ProductOption::keyFor($durationDays)] ?? null;
 
             if (! is_array($price) || (int) ($price['price_coins'] ?? 0) < 1) {
@@ -236,6 +246,95 @@ class Product extends Model
     public function rankTier(): int
     {
         return (int) ($this->type_attributes['tier'] ?? 0);
+    }
+
+    public function isBundle(): bool
+    {
+        return $this->category?->display_type === ProductDisplayType::Bundle;
+    }
+
+    /**
+     * Isi paket dari type_attributes.items ([{product_id, option}]). Produk yang disembunyikan tetap dihitung;
+     * produk yang sudah tidak ada atau pilihannya sudah tidak dijual dilewati.
+     *
+     * @return list<BundleItem>
+     */
+    public function bundleItems(): array
+    {
+        if (! $this->isBundle()) {
+            return [];
+        }
+
+        return once(function (): array {
+            $rows = array_values(array_filter((array) ($this->type_attributes['items'] ?? []), is_array(...)));
+            $products = self::query()->with('category')->whereKey(array_column($rows, 'product_id'))->get()->keyBy('id');
+            $items = [];
+
+            foreach ($rows as $row) {
+                $product = $products->get((int) ($row['product_id'] ?? 0));
+                $option = $product?->findPurchaseOption((string) ($row['option'] ?? ''));
+
+                if ($option !== null) {
+                    $items[] = new BundleItem($product, $option);
+                }
+            }
+
+            return $items;
+        });
+    }
+
+    /**
+     * Paket di server yang sama yang berisi produk ini.
+     *
+     * @return Collection<int, self>
+     */
+    public function bundlesContaining(): Collection
+    {
+        return self::query()
+            ->whereHas('category', fn (Builder $query) => $query
+                ->where('display_type', ProductDisplayType::Bundle)
+                ->where('server_id', $this->category->server_id))
+            ->get()
+            ->filter(fn (self $bundle): bool => in_array($this->id, array_map(
+                fn (mixed $row): int => (int) (is_array($row) ? ($row['product_id'] ?? 0) : 0),
+                (array) ($bundle->type_attributes['items'] ?? []),
+            ), true))
+            ->values();
+    }
+
+    /**
+     * Rank permanen di dalam paket (maksimal satu).
+     */
+    public function bundleRankItem(): ?BundleItem
+    {
+        return collect($this->bundleItems())->first(fn (BundleItem $item): bool => $item->isRank());
+    }
+
+    /**
+     * Total harga satuan isi paket saat ini.
+     */
+    public function bundleValueCoins(): int
+    {
+        return array_sum(array_map(fn (BundleItem $item): int => $item->valueCoins(), $this->bundleItems()));
+    }
+
+    /**
+     * Saklar paket: ON = rank yang sudah dimiliki dipotong dari harga; OFF = paket ditutup bila rank-nya sudah dimiliki.
+     */
+    public function creditsOwnedRank(): bool
+    {
+        return (bool) ($this->type_attributes['credits_owned_rank'] ?? false);
+    }
+
+    /**
+     * Masih dalam jadwal jual (kolom kosong = tidak dibatasi).
+     */
+    public function isOnSale(?Carbon $now = null): bool
+    {
+        $now ??= now();
+
+        return ($this->available_from === null || $this->available_from->lte($now))
+            && ($this->available_until === null || $this->available_until->gt($now));
     }
 
     /**
@@ -329,6 +428,17 @@ class Product extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Masih dalam jadwal jual.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOnSale(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query->whereNull('available_from')->orWhere('available_from', '<=', now()))
+            ->where(fn (Builder $query) => $query->whereNull('available_until')->orWhere('available_until', '>', now()));
     }
 
     /**

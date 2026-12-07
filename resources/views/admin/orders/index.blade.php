@@ -78,7 +78,7 @@
                             </td>
                             <td class="col-span-2 md:px-5 md:py-4">
                                 <p class="truncate text-white">{{ $order->product_name }}</p>
-                                <p class="truncate text-xs text-iron-500">{{ $order->category_name }}{{ $order->upgrade_from_name ? ' · upgrade dari '.$order->upgrade_from_name : '' }}</p>
+                                <p class="truncate text-xs text-iron-500">{{ $order->category_name }}{{ $order->credit_label ? ' · '.$order->credit_label : '' }}</p>
                             </td>
                             <td class="hidden px-5 py-4 md:table-cell">
                                 <x-coin-price :amount="$order->price_coins" size="sm" />

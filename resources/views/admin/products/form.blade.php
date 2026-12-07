@@ -5,6 +5,7 @@
     @var string $action
     @var string $method  POST | PUT
     @var string $submitLabel
+    @var list<array{value: string, label: string, group: string, price: int, is_rank: bool, is_hidden: bool}> $bundleItemChoices
 --}}
 @php
     use App\DiscountType;
@@ -19,7 +20,12 @@
 
     $selectedCategoryId = (int) old('product_category_id', $product->product_category_id);
     $selectedType = $categories->firstWhere('id', $selectedCategoryId)?->display_type ?? $categories->first()?->display_type;
-    $usesDurations = (bool) ($categories->firstWhere('id', $selectedCategoryId) ?? $categories->first())?->hasDurationOptions();
+    /** Paket selalu satu harga, walau kategorinya diberi pilihan durasi. */
+    $hasDurationPricing = fn (\App\Models\ProductCategory $category): bool => $category->display_type !== ProductDisplayType::Bundle && $category->hasDurationOptions();
+    $currentCategory = $categories->firstWhere('id', $selectedCategoryId) ?? $categories->first();
+    $usesDurations = $currentCategory !== null && $hasDurationPricing($currentCategory);
+    $isBundle = $selectedType === ProductDisplayType::Bundle;
+    $dateTimeValue = fn (string $key): ?string => old($key, $product->{$key}?->format('Y-m-d\TH:i'));
     $attribute = fn (string $key, mixed $default = null): mixed => old("type_attributes.{$key}", $product->type_attributes[$key] ?? $default);
     $lines = fn (mixed $value): string => implode("\n", (array) $value);
     $typeTitles = [
@@ -27,6 +33,7 @@
         'currency' => ['Detail Balance', 'Jumlah Balance in-game yang diterima pemain.'],
         'item' => ['Detail item', 'Info item yang tampil di kartu dan halaman detail produk.'],
         'cosmetic' => ['Detail tag', 'Preview tag di kartu produk store.'],
+        'bundle' => ['Detail paket', 'Beberapa produk otomatis yang dijual sekaligus dengan satu harga.'],
     ];
 @endphp
 
@@ -46,7 +53,7 @@
                 <select id="product_category_id" name="product_category_id" class="admin-input" data-product-category
                     @error('product_category_id') aria-invalid="true" @enderror>
                     @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" data-display-type="{{ $category->display_type->value }}" data-duration-options="{{ $category->hasDurationOptions() ? '1' : '' }}" @selected($selectedCategoryId === $category->id)>
+                        <option value="{{ $category->id }}" data-display-type="{{ $category->display_type->value }}" data-duration-options="{{ $hasDurationPricing($category) ? '1' : '' }}" @selected($selectedCategoryId === $category->id)>
                             {{ $category->name }} — {{ $category->display_type->label() }}{{ $category->is_active ? '' : ' (disembunyikan)' }}
                         </option>
                     @endforeach
@@ -63,14 +70,15 @@
                 </div>
 
                 <div>
-                    <label for="slug" class="admin-label">Slug URL</label>
-                    <input id="slug" name="slug" type="text" value="{{ old('slug', $product->slug) }}" maxlength="70"
-                        class="admin-input font-mono" placeholder="otomatis dari nama" @error('slug') aria-invalid="true" @enderror>
-                    @error('slug')
-                        <p class="admin-error">{{ $message }}</p>
-                    @else
-                        <p class="admin-hint">Alamat halaman detail produk. Kosongkan untuk dibuat otomatis.</p>
-                    @enderror
+                    <p class="admin-label">Alamat halaman</p>
+                    <p class="mt-1.5 truncate rounded-lg bg-white/3 px-3.5 py-2.5 font-mono text-sm text-iron-300" title="{{ $product->exists ? $product->storeUrl() : '' }}">
+                        @if ($product->exists)
+                            …/{{ $product->category?->slug }}/<span class="text-white">{{ $product->slug }}</span>
+                        @else
+                            <span class="text-iron-500">dibuat otomatis dari nama</span>
+                        @endif
+                    </p>
+                    <p class="admin-hint">Otomatis dari nama produk. Nama yang sama di satu kategori diberi akhiran -2, -3, dst.</p>
                 </div>
             </div>
 
@@ -204,6 +212,10 @@
                             <span class="text-white">Steve</span><span class="text-iron-400">: halo semua!</span>
                         </div>
                         @break
+
+                    @case('bundle')
+                        @include('admin.products.bundle-fields', ['attribute' => $attribute, 'bundleItemChoices' => $bundleItemChoices])
+                        @break
                 @endswitch
             </fieldset>
         @endforeach
@@ -230,10 +242,10 @@
         </section>
 
         {{-- Pengiriman: otomatis (command) atau custom (isian + kode WhatsApp) --}}
-        @include('admin.products.fulfillment-section', ['lines' => $lines, 'usesDurations' => $usesDurations])
+        @include('admin.products.fulfillment-section', ['lines' => $lines, 'usesDurations' => $usesDurations, 'isBundle' => $isBundle])
 
         {{-- Harga & command per durasi (kategori berpilihan durasi). Satu panel per kategori, yang tampil mengikuti kategori terpilih. --}}
-        @foreach ($categories->filter->hasDurationOptions() as $durationCategory)
+        @foreach ($categories->filter($hasDurationPricing) as $durationCategory)
             @include('admin.products.duration-prices', [
                 'durationCategory' => $durationCategory,
                 'isSelected' => $durationCategory->id === ($selectedCategoryId ?: $categories->first()?->id),
@@ -302,6 +314,43 @@
             </div>
         </section>
         </fieldset>
+
+        {{-- Jadwal jual & batas beli --}}
+        <section class="card space-y-5 p-5 sm:p-6">
+            <div>
+                <h2 class="font-display text-xl text-white">Jadwal &amp; batas beli</h2>
+                <p class="mt-1 text-sm text-iron-400">Opsional. Cocok untuk paket event atau promo terbatas.</p>
+            </div>
+
+            <div>
+                <label for="available_from" class="admin-label">Mulai dijual</label>
+                <input id="available_from" name="available_from" type="datetime-local" value="{{ $dateTimeValue('available_from') }}"
+                    class="admin-input font-mono" @error('available_from') aria-invalid="true" @enderror>
+                @error('available_from') <p class="admin-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label for="available_until" class="admin-label">Berhenti dijual</label>
+                <input id="available_until" name="available_until" type="datetime-local" value="{{ $dateTimeValue('available_until') }}"
+                    class="admin-input font-mono" @error('available_until') aria-invalid="true" @enderror>
+                @error('available_until')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Kosongkan keduanya untuk dijual terus. Di luar jadwal, produk tidak tampil di store.</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="purchase_limit" class="admin-label">Batas beli per pemain</label>
+                <input id="purchase_limit" name="purchase_limit" type="number" min="1" max="1000" value="{{ old('purchase_limit', $product->purchase_limit) }}"
+                    class="admin-input font-mono" placeholder="Tanpa batas" @error('purchase_limit') aria-invalid="true" @enderror>
+                @error('purchase_limit')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Dihitung dari pesanan yang tidak ditolak selama jadwal jual.</p>
+                @enderror
+            </div>
+        </section>
 
         {{-- Tampilan di store --}}
         <section class="card space-y-5 p-5 sm:p-6">

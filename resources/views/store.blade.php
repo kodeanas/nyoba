@@ -294,6 +294,8 @@
                             @foreach ($products as $product)
                                 @if ($selectedCategory->display_type === ProductDisplayType::Rank)
                                     <x-rank-card :product="$product" :quotes="$cardQuotes[$product->id] ?? null" />
+                                @elseif ($selectedCategory->display_type === ProductDisplayType::Bundle)
+                                    <x-bundle-card :product="$product" :quotes="$cardQuotes[$product->id] ?? null" />
                                 @else
                                     <x-product-card :product="$product" />
                                 @endif

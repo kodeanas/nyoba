@@ -111,17 +111,17 @@ class ProductCategoryManagementTest extends TestCase
             ->assertSessionHasErrors('slug');
     }
 
-    public function test_bundle_type_is_shown_but_cannot_be_chosen_yet(): void
+    public function test_bundle_type_can_be_chosen(): void
     {
         $this->get(route('admin.product-categories.create'))
             ->assertOk()
             ->assertSee('value="bundle"', false)
-            ->assertSee('Segera');
+            ->assertDontSee('Segera');
 
         $this->post(route('admin.product-categories.store'), $this->validPayload(['display_type' => 'bundle']))
-            ->assertSessionHasErrors('display_type');
+            ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseCount('product_categories', 0);
+        $this->assertDatabaseHas('product_categories', ['display_type' => 'bundle']);
     }
 
     public function test_invalid_icon_is_rejected(): void

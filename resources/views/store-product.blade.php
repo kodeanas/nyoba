@@ -11,6 +11,7 @@
     @var \App\RankStanding $standing  rank permanen pemain di kategori ini
     @var non-empty-list<\App\PurchaseQuote> $quotes  harga tiap pilihan beli untuk pemain ini
     @var array<int, list<\App\PurchaseQuote>> $cardQuotes  harga produk lain (kartu di bawah)
+    @var int $purchaseCount  pembelian pemain yang dihitung untuk batas beli produk ini
 --}}
 @php
     use App\CustomFieldType;
@@ -41,6 +42,8 @@
     $hasDurationOptions = $quotes[0]->option->isDurationOption;
     $availableQuotes = array_values(array_filter($quotes, fn (PurchaseQuote $quote): bool => $quote->isAvailable()));
     $isFullyOwned = $availableQuotes === [];
+    $isLimitReached = $product->purchase_limit !== null && $purchaseCount >= $product->purchase_limit;
+    $bundleItems = $product->bundleItems();
     $selectedQuote = collect($availableQuotes)->first(fn (PurchaseQuote $quote): bool => $quote->option->key === old('option'))
         ?? $availableQuotes[0]
         ?? $quotes[0];
@@ -57,8 +60,8 @@
         ] : [
             ['label' => 'Harga '.$product->name, 'value' => $formatNumber($quote->option->finalPriceCoins()).' Coin', 'divider' => true],
         ]),
-        ...($quote->isUpgrade() ? [
-            ['label' => 'Potongan '.$quote->upgradeFrom->name, 'value' => '−'.$formatNumber($quote->creditCoins).' Coin', 'style' => 'positive'],
+        ...($quote->hasCredit() ? [
+            ['label' => $quote->creditLabel(), 'value' => '−'.$formatNumber($quote->creditCoins).' Coin', 'style' => 'positive'],
         ] : []),
         ['label' => 'Bayar', 'value' => $formatNumber($quote->priceCoins).' Coin', 'style' => 'strong'],
         ['label' => 'Saldo sekarang', 'value' => $formatNumber($coinBalance).' Coin'],
@@ -133,10 +136,59 @@
                             </div>
                             @break
 
+                        @case(ProductDisplayType::Bundle)
+                            <div class="relative flex flex-col items-center gap-5">
+                                @if ($imageUrl = $product->typeImageUrl('image_path'))
+                                    <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="max-h-48 w-auto object-contain [image-rendering:pixelated] drop-shadow-[0_12px_24px_rgb(0_0_0/0.6)]">
+                                @else
+                                    <x-icon name="package" class="size-32 text-(--accent)" />
+                                @endif
+                                <span class="rounded-full border-2 border-(--accent)/50 px-4 py-1 text-sm font-black uppercase tracking-widest text-(--accent)">{{ count($bundleItems) }} produk</span>
+                            </div>
+                            @break
+
                         @default
                             <x-icon :name="$category->icon" class="relative size-32 text-gold-300" />
                     @endswitch
                 </section>
+
+                {{-- Isi paket --}}
+                @if ($bundleItems !== [])
+                    @php
+                        $bundleValue = $product->bundleValueCoins();
+                    @endphp
+                    <section class="card min-w-0 p-5 sm:p-6 lg:col-start-1" aria-labelledby="bundle-heading">
+                        <h2 id="bundle-heading" class="font-display text-2xl text-white">Isi paket</h2>
+                        <ul class="mt-4 divide-y divide-white/5">
+                            @foreach ($bundleItems as $item)
+                                @php
+                                    $itemImageUrl = $item->product->typeImageUrl('icon_path') ?? $item->product->typeImageUrl('image_path');
+                                @endphp
+                                <li class="flex items-center gap-3 py-2.5">
+                                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-white/5">
+                                        @if ($itemImageUrl)
+                                            <img src="{{ $itemImageUrl }}" alt="" class="size-8 object-contain [image-rendering:pixelated]" loading="lazy">
+                                        @else
+                                            <x-icon :name="$item->product->category->icon" class="size-5 text-iron-300" />
+                                        @endif
+                                    </span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate font-semibold text-white">{{ $item->label() }}</span>
+                                        <span class="block text-xs text-iron-400">{{ $item->product->category->name }}</span>
+                                    </span>
+                                    <span class="shrink-0 text-sm text-iron-400">{{ $formatNumber($item->valueCoins()) }} Coin</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <div class="mt-3 flex items-center justify-between gap-3 border-t border-white/8 pt-3 text-sm">
+                            <span class="text-iron-400">Total kalau dibeli satuan</span>
+                            <span class="font-semibold text-iron-200">{{ $formatNumber($bundleValue) }} Coin</span>
+                        </div>
+                        @if ($bundleValue > $selectedQuote->option->finalPriceCoins())
+                            <p class="mt-1 text-right text-xs font-semibold text-emerald-400">Paket ini hemat {{ $formatNumber($bundleValue - $selectedQuote->option->finalPriceCoins()) }} Coin</p>
+                        @endif
+                    </section>
+                @endif
 
                 {{-- ============ KANAN: ringkasan & beli ============ --}}
                 <aside class="min-w-0 space-y-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-4 lg:row-start-1" id="beli">
@@ -171,13 +223,34 @@
                                     <dd>Rank ke-{{ $details['tier'] }} dari {{ $categoryProductCount }}</dd>
                                 </div>
                             @endif
+                            @if ($product->available_until)
+                                <div class="flex items-center gap-1.5 rounded-full bg-red-500/15 px-3 py-1 font-semibold text-red-300" title="{{ $product->available_until->format('d M Y H:i') }}">
+                                    <x-icon name="clock" class="size-3.5" />
+                                    <dt class="sr-only">Dijual sampai</dt>
+                                    <dd>Sampai {{ $product->available_until->translatedFormat('d M, H:i') }}</dd>
+                                </div>
+                            @endif
+                            @if ($product->purchase_limit)
+                                <div class="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 text-iron-200">
+                                    <x-icon name="package" class="size-3.5" />
+                                    <dt class="sr-only">Batas beli</dt>
+                                    <dd>Maks {{ $product->purchase_limit }}× per pemain · sisa {{ max($product->purchase_limit - $purchaseCount, 0) }}</dd>
+                                </div>
+                            @endif
                         </dl>
 
-                        @if ($isFullyOwned)
+                        @if ($isLimitReached)
+                            <div class="mt-5 flex items-start gap-3 rounded-xl bg-white/5 p-4 text-sm text-iron-200 ring-1 ring-white/10">
+                                <x-icon name="alert" class="mt-0.5 size-5 shrink-0 text-iron-400" />
+                                <p>Kamu sudah membeli produk ini {{ $purchaseCount }}× — batas pembelian per pemain sudah tercapai.</p>
+                            </div>
+                        @elseif ($isFullyOwned)
                             <div class="mt-5 flex items-start gap-3 rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-200 ring-1 ring-emerald-500/20">
                                 <x-icon name="check" class="mt-0.5 size-5 shrink-0 text-emerald-400" />
                                 <p>
-                                    @if ($standing->ownedProduct?->is($product))
+                                    @if ($product->isBundle())
+                                        Kamu sudah punya rank {{ $product->bundleRankItem()?->product->name }} atau yang lebih tinggi, jadi paket ini tidak bisa dibeli.
+                                    @elseif ($standing->ownedProduct?->is($product))
                                         Kamu sudah punya {{ $product->name }} permanen.
                                     @else
                                         Kamu sudah punya {{ $standing->ownedProduct?->name }} permanen, yang lebih tinggi dari {{ $product->name }}.
@@ -246,7 +319,7 @@
                                     $option = $quote->option;
                                 @endphp
                                 <div class="mt-5 rounded-xl bg-ink-950/60 p-4 ring-1 ring-white/5" data-option-panel="{{ $option->key }}" @if ($option->key !== $selectedQuote->option->key) hidden @endif>
-                                    @if ($option->hasDiscount() || $quote->isUpgrade())
+                                    @if ($option->hasDiscount() || $quote->hasCredit())
                                         @if ($option->hasDiscount())
                                             <div class="flex items-center justify-between gap-2 text-sm">
                                                 <span class="text-iron-400">Harga normal</span>
@@ -257,23 +330,23 @@
                                                 <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $option->discountLabel() }}</span>
                                             </div>
                                         @endif
-                                        @if ($quote->isUpgrade())
+                                        @if ($quote->hasCredit())
                                             <div @class(['flex items-center justify-between gap-2 text-sm', 'mt-1' => $option->hasDiscount()])>
                                                 <span class="text-iron-400">Harga {{ $product->name }}</span>
                                                 <span class="text-iron-200">{{ $formatNumber($option->finalPriceCoins()) }} Coin</span>
                                             </div>
                                             <div class="mt-1 flex items-center justify-between gap-2 text-sm">
-                                                <span class="text-iron-400">Potongan {{ $quote->upgradeFrom->name }}</span>
+                                                <span class="text-iron-400">{{ $quote->creditLabel() }}</span>
                                                 <span class="font-semibold text-emerald-400">−{{ $formatNumber($quote->creditCoins) }} Coin</span>
                                             </div>
                                         @endif
                                         <div class="my-3 border-t border-white/8"></div>
                                     @endif
                                     <div class="flex items-end justify-between gap-2">
-                                        <span class="text-xs font-bold uppercase tracking-wider text-iron-400">{{ $quote->isUpgrade() ? 'Bayar' : 'Harga' }}{{ $hasDurationOptions ? ' · '.$option->label() : '' }}</span>
+                                        <span class="text-xs font-bold uppercase tracking-wider text-iron-400">{{ $quote->hasCredit() ? 'Bayar' : 'Harga' }}{{ $hasDurationOptions ? ' · '.$option->label() : '' }}</span>
                                         <x-coin-price :amount="$quote->priceCoins" size="lg" />
                                     </div>
-                                    @if ($option->hasDiscount() || $quote->isUpgrade())
+                                    @if ($option->hasDiscount() || $quote->hasCredit())
                                         <p class="mt-2 text-right text-xs font-semibold text-emerald-400">Hemat {{ $formatNumber($option->priceCoins - $quote->priceCoins) }} Coin</p>
                                     @endif
                                 </div>
@@ -455,6 +528,8 @@
                     @foreach ($relatedProducts as $relatedProduct)
                         @if ($type === ProductDisplayType::Rank)
                             <x-rank-card :product="$relatedProduct" :quotes="$cardQuotes[$relatedProduct->id] ?? null" />
+                        @elseif ($type === ProductDisplayType::Bundle)
+                            <x-bundle-card :product="$relatedProduct" :quotes="$cardQuotes[$relatedProduct->id] ?? null" />
                         @else
                             <x-product-card :product="$relatedProduct" />
                         @endif

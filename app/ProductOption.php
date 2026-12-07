@@ -89,6 +89,16 @@ final readonly class ProductOption
     }
 
     /**
+     * Pilihan yang sama dengan command lain (mis. command paket dipindah ke belakang isi paketnya).
+     *
+     * @param  list<string>  $deliveryCommands
+     */
+    public function withDeliveryCommands(array $deliveryCommands): self
+    {
+        return new self($this->key, $this->durationDays, $this->priceCoins, $this->discountType, $this->discountValue, $deliveryCommands, $this->isDurationOption);
+    }
+
+    /**
      * Persen hemat dibulatkan, untuk label promo.
      */
     public function discountPercent(): int

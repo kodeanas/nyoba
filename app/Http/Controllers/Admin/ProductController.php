@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\BundleItem;
 use App\FulfillmentMode;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolveAdminServer;
@@ -52,6 +53,7 @@ class ProductController extends Controller
 
         return view('admin.products.create', [
             'categories' => $categories,
+            'bundleItemChoices' => $this->bundleItemChoices($request),
             'product' => new Product([
                 'product_category_id' => $category?->id,
                 'sort_order' => $category ? (int) $category->products()->max('sort_order') + 1 : 1,
@@ -77,6 +79,7 @@ class ProductController extends Controller
 
         return view('admin.products.edit', [
             'categories' => $this->selectableCategories($request),
+            'bundleItemChoices' => $this->bundleItemChoices($request),
             'product' => $product,
         ]);
     }
@@ -94,6 +97,12 @@ class ProductController extends Controller
     public function destroy(Request $request, Product $product): RedirectResponse
     {
         $this->ensureBelongsToCurrentServer($request, $product);
+
+        $bundleNames = $product->bundlesContaining()->pluck('name');
+        if ($bundleNames->isNotEmpty()) {
+            return redirect()->route('admin.products.index', ['kategori' => $product->product_category_id])
+                ->with('error', "{$product->name} masih dipakai di paket {$bundleNames->join(', ', ' dan ')}. Keluarkan dulu dari paketnya, atau sembunyikan produknya saja.");
+        }
 
         $product->delete();
 
@@ -207,7 +216,49 @@ class ProductController extends Controller
     }
 
     /**
-     * Kategori yang boleh dipakai produk: milik server ini dan tipenya sudah tersedia (Bundle belum).
+     * Pilihan isi paket: produk otomatis di server ini (bukan paket, bukan custom) per pilihan beli yang punya command.
+     * Rank hanya pilihan Permanen. Nilainya "id-produk:pilihan", sama dengan yang dibaca ProductRequest.
+     *
+     * @return list<array{value: string, label: string, group: string, price: int, is_rank: bool, is_hidden: bool}>
+     */
+    private function bundleItemChoices(Request $request): array
+    {
+        $products = Product::query()
+            ->with('category')
+            ->whereHas('category', fn ($query) => $query
+                ->where('server_id', $this->currentServer($request)->id)
+                ->where('display_type', '!=', ProductDisplayType::Bundle))
+            ->where('fulfillment_mode', FulfillmentMode::Automatic)
+            ->orderBy(ProductCategory::query()->select('sort_order')->whereColumn('product_categories.id', 'products.product_category_id'))
+            ->ordered()
+            ->get();
+        $choices = [];
+
+        foreach ($products as $product) {
+            foreach ($product->purchaseOptions() as $option) {
+                $item = new BundleItem($product, $option);
+                $hasCommands = array_filter($option->deliveryCommands, fn (string $command): bool => trim($command) !== '') !== [];
+
+                if (! $hasCommands || ($item->isRank() && $option->durationDays !== null)) {
+                    continue;
+                }
+
+                $choices[] = [
+                    'value' => "{$product->id}:{$option->key}",
+                    'label' => $item->label(),
+                    'group' => $product->category->name,
+                    'price' => $item->valueCoins(),
+                    'is_rank' => $item->isRank(),
+                    'is_hidden' => ! $product->is_active || ! $product->category->is_active,
+                ];
+            }
+        }
+
+        return $choices;
+    }
+
+    /**
+     * Kategori yang boleh dipakai produk: milik server ini dan tipenya sudah tersedia.
      *
      * @return Collection<int, ProductCategory>
      */

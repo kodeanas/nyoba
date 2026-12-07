@@ -2,12 +2,14 @@
     Cara pengiriman produk: Otomatis (command server) atau Custom (form isian + kode pesanan ke WhatsApp admin).
     @var \App\Models\Product $product
     @var \Closure(mixed): string $lines
+    @var bool $isBundle  paket selalu otomatis; command di sini jadi command tambahan setelah isi paket
 --}}
 @php
     use App\CustomFieldType;
     use App\FulfillmentMode;
 
-    $selectedMode = old('fulfillment_mode', $product->fulfillment_mode?->value ?? FulfillmentMode::Automatic->value);
+    $isBundle ??= false;
+    $selectedMode = $isBundle ? FulfillmentMode::Automatic->value : old('fulfillment_mode', $product->fulfillment_mode?->value ?? FulfillmentMode::Automatic->value);
     $customFields = array_values(old('custom_fields', $product->custom_fields ?? []));
     $fieldTypes = CustomFieldType::cases();
 @endphp
@@ -16,7 +18,7 @@
     <h2 class="font-display text-xl text-white">Pengiriman</h2>
     <p class="mt-1 text-sm text-iron-400">Bagaimana produk sampai ke pemain setelah dibayar dengan Coin.</p>
 
-    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+    <div class="mt-4 grid gap-3 sm:grid-cols-2" data-hide-for-type="bundle" @if ($isBundle) hidden @endif>
         @foreach (FulfillmentMode::cases() as $mode)
             <label class="group relative flex cursor-pointer gap-3 rounded-xl border-2 border-white/10 bg-ink-950/50 p-4 transition hover:border-white/25 has-checked:border-gold-400 has-checked:bg-gold-400/10 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
                 <input type="radio" name="fulfillment_mode" value="{{ $mode->value }}" class="sr-only" data-fulfillment-mode @checked($selectedMode === $mode->value)>
@@ -34,7 +36,10 @@
     <fieldset class="mt-5" data-fulfillment-panel="{{ FulfillmentMode::Automatic->value }}"
         @if ($selectedMode !== FulfillmentMode::Automatic->value) hidden disabled @endif>
         <fieldset class="min-w-0" data-pricing-single @if ($usesDurations ?? false) hidden disabled @endif>
-            <label for="delivery_commands" class="admin-label">Command pengiriman</label>
+            <label for="delivery_commands" class="admin-label">
+                <span data-hide-for-type="bundle" @if ($isBundle) hidden @endif>Command pengiriman</span>
+                <span data-show-for-type="bundle" @unless ($isBundle) hidden @endunless>Command tambahan <span class="font-normal normal-case tracking-normal text-iron-500">(opsional, setelah command isi paket)</span></span>
+            </label>
             <textarea id="delivery_commands" name="delivery_commands" rows="3" class="admin-input font-mono" placeholder="lp user {player} parent set lunaris"
                 @error('delivery_commands*') aria-invalid="true" @enderror>{{ $lines(old('delivery_commands', $product->delivery_commands ?? [])) }}</textarea>
             @error('delivery_commands*')

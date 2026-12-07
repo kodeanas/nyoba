@@ -320,9 +320,59 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
             fieldset.hidden = !isMatch;
             fieldset.disabled = !isMatch;
         });
+
+        // Paket selalu dikirim otomatis: pilihan cara pengiriman disembunyikan, command jadi "command tambahan".
+        form.querySelectorAll('[data-hide-for-type]').forEach((element) => {
+            element.hidden = element.dataset.hideForType === selectedType;
+        });
+        form.querySelectorAll('[data-show-for-type]').forEach((element) => {
+            element.hidden = element.dataset.showForType !== selectedType;
+        });
+        if (selectedType === 'bundle') {
+            const automaticMode = form.querySelector('[data-fulfillment-mode][value="automatic"]');
+            if (automaticMode && !automaticMode.checked) {
+                automaticMode.checked = true;
+                automaticMode.dispatchEvent(new Event('change'));
+            }
+        }
     };
 
     categorySelect?.addEventListener('change', showFieldsForSelectedCategory);
+
+    // Isi paket: tambah/hapus baris (selalu ada minimal satu baris, maks. data-max-items), total harga satuan ikut dihitung.
+    form.querySelectorAll('[data-bundle-items]').forEach((section) => {
+        const list = section.querySelector('[data-bundle-item-list]');
+        const template = section.querySelector('[data-bundle-item-template]');
+        const addButton = section.querySelector('[data-bundle-item-add]');
+        const total = section.querySelector('[data-bundle-total]');
+        const maxItems = Number(section.dataset.maxItems);
+
+        const refresh = () => {
+            const selects = list.querySelectorAll('[data-bundle-item-select]');
+            const sum = [...selects].reduce((carry, select) => carry + (Number(select.selectedOptions[0]?.dataset.price) || 0), 0);
+            total.textContent = sum.toLocaleString('id-ID');
+            addButton.disabled = selects.length >= maxItems;
+        };
+
+        addButton.addEventListener('click', () => {
+            list.insertAdjacentHTML('beforeend', template.innerHTML);
+            list.lastElementChild?.querySelector('select')?.focus();
+            refresh();
+        });
+        list.addEventListener('click', (event) => {
+            const row = event.target.closest('[data-bundle-item-remove]')?.closest('[data-bundle-item-row]');
+            if (!row) {
+                return;
+            }
+            if (list.children.length > 1) {
+                row.remove();
+            } else {
+                row.querySelector('select').value = '';
+            }
+            refresh();
+        });
+        list.addEventListener('change', refresh);
+    });
 
     // Kategori berpilihan durasi: harga & command per durasi menggantikan harga & command tunggal.
     const durationPanels = form.querySelectorAll('[data-duration-panel]');

@@ -50,10 +50,12 @@ class OrderController extends Controller
         ], $product->customFieldAttributeNames());
 
         $option = $product->findPurchaseOption($validated['option'] ?? null) ?? $product->purchaseOptions()[0];
-        $quote = $rankUpgrade->quote($product, $option, $rankUpgrade->standingFor($product->category, $player));
+        $quote = $rankUpgrade->quoteFor($product, $option, $player);
 
         if ($quote->isOwned) {
-            throw ValidationException::withMessages(['option' => 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
+            throw ValidationException::withMessages(['option' => $product->isBundle()
+                ? 'Kamu sudah punya rank di paket ini atau yang lebih tinggi.'
+                : 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
         }
 
         if (isset($validated['expected_price']) && (int) $validated['expected_price'] !== $quote->priceCoins) {

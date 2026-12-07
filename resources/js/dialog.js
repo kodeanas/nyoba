@@ -9,16 +9,22 @@ const TONE_CLASSES = {
     success: 'bg-emerald-500 text-ink-950 hover:bg-emerald-400',
 };
 
+/** Ikon pemberitahuan (pop up jadi rata tengah dengan ikon di atas judul). SVG statis, sama dengan ikon "alert" situs. */
+const NOTICE_ICONS = {
+    warning: { classes: 'bg-gold-400/15 text-gold-300 ring-gold-400/30', svg: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>' },
+    error: { classes: 'bg-red-500/15 text-red-300 ring-red-500/30', svg: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>' },
+};
+
 /**
  * Baris rincian (opsional) tampil sebagai tabel label–nilai di bawah pesan, mis. rincian pembelian.
  * style: 'strong' (nilai tebal/putih), 'strike' (dicoret), 'positive' / 'negative' (hijau / merah). divider: garis pemisah di atas baris.
  *
  * @typedef {{ label: string, value: string, style?: 'strong'|'strike'|'positive'|'negative', divider?: boolean }} DialogDetail
  *
- * @param {{ message: string, title?: string, details?: DialogDetail[], note?: string, confirmLabel?: string, cancelLabel?: string|null, tone?: keyof TONE_CLASSES, input?: { value?: string, placeholder?: string, readOnly?: boolean } }} options
+ * @param {{ message: string, title?: string, details?: DialogDetail[], note?: string, confirmLabel?: string, cancelLabel?: string|null, tone?: keyof TONE_CLASSES, icon?: keyof NOTICE_ICONS, input?: { value?: string, placeholder?: string, readOnly?: boolean } }} options
  * @returns {Promise<{ confirmed: boolean, value: string|null }>}
  */
-function openDialog({ message, title, details = [], note, confirmLabel = 'OK', cancelLabel = 'Batal', tone = 'primary', input }) {
+function openDialog({ message, title, details = [], note, confirmLabel = 'OK', cancelLabel = 'Batal', tone = 'primary', icon, input }) {
     return new Promise((resolve) => {
         const dialog = document.createElement('dialog');
         dialog.className =
@@ -26,7 +32,15 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
 
         const form = document.createElement('form');
         form.method = 'dialog';
-        form.className = 'p-5 sm:p-6';
+        const notice = NOTICE_ICONS[icon];
+        form.className = notice ? 'p-6 text-center' : 'p-5 sm:p-6';
+
+        if (notice) {
+            const badge = document.createElement('span');
+            badge.className = `mx-auto mb-4 grid size-14 place-items-center rounded-full ring-4 ${notice.classes}`;
+            badge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-7" aria-hidden="true">${notice.svg}</svg>`;
+            form.append(badge);
+        }
 
         if (title) {
             const heading = document.createElement('h2');
@@ -36,7 +50,7 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
         }
 
         const text = document.createElement('p');
-        text.className = title ? 'mt-2 text-sm text-iron-300' : 'text-base text-white';
+        text.className = title ? `mt-2 text-iron-300 ${notice ? 'text-base' : 'text-sm'}` : 'text-base text-white';
         text.textContent = message;
         form.append(text);
 
@@ -90,7 +104,7 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
         }
 
         const actions = document.createElement('div');
-        actions.className = 'mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end';
+        actions.className = notice ? 'mt-6 flex' : 'mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end';
 
         if (cancelLabel) {
             const cancelButton = document.createElement('button');
@@ -104,7 +118,7 @@ function openDialog({ message, title, details = [], note, confirmLabel = 'OK', c
         const confirmButton = document.createElement('button');
         confirmButton.type = 'submit';
         confirmButton.value = 'confirm';
-        confirmButton.className = `rounded-lg px-4 py-2.5 text-sm font-bold transition ${TONE_CLASSES[tone] ?? TONE_CLASSES.primary}`;
+        confirmButton.className = `rounded-lg px-4 py-2.5 text-sm font-bold transition ${notice ? 'w-full' : ''} ${TONE_CLASSES[tone] ?? TONE_CLASSES.primary}`;
         confirmButton.textContent = confirmLabel;
         actions.append(confirmButton);
 
@@ -161,11 +175,11 @@ export async function promptDialog(message, { value, placeholder, ...options } =
  * Pemberitahuan satu tombol (pengganti window.alert), mis. isian yang belum benar.
  *
  * @param {string} message
- * @param {{ title?: string, confirmLabel?: string }} [options]
+ * @param {{ title?: string, confirmLabel?: string, icon?: 'warning'|'error' }} [options]
  * @returns {Promise<void>}
  */
 export async function alertDialog(message, options = {}) {
-    await openDialog({ message, confirmLabel: 'Oke', cancelLabel: null, ...options });
+    await openDialog({ message, confirmLabel: 'Mengerti', cancelLabel: null, icon: 'warning', ...options });
 }
 
 /**

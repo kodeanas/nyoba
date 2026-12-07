@@ -84,14 +84,14 @@
                                         <x-icon name="pencil" class="size-5" />
                                     </label>
                                     <label for="custom_coins" class="sr-only">Jumlah Coin (jumlah lain)</label>
-                                    <input id="custom_coins" name="custom_coins" type="number" inputmode="numeric" step="1" value="{{ $customCoins }}"
+                                    <input id="custom_coins" name="custom_coins" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="{{ strlen((string) $customTopUp->maxCoins()) }}" value="{{ $customCoins }}"
                                         class="mt-3 w-full max-w-32 rounded-lg border-2 border-gold-500/40 bg-ink-950 px-2 py-1 text-center font-display text-2xl text-gold-300 [appearance:textfield] focus:border-gold-400 focus:outline-none sm:text-3xl [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                         data-custom-topup-coins @error('custom_coins') aria-invalid="true" @enderror>
                                     <span class="mt-1 text-xs font-semibold uppercase tracking-widest text-iron-400">Coin</span>
                                     <label for="custom-topup" class="mt-1 cursor-pointer text-xs text-iron-500">
                                         Jumlah lain · {{ number_format($customTopUp->minCoins(), 0, ',', '.') }}–{{ number_format($customTopUp->maxCoins(), 0, ',', '.') }}
                                     </label>
-                                    <span class="mt-3 w-full border-t border-white/8 pt-3 text-base font-bold text-white" data-custom-topup-total>{{ CoinPackage::formatRupiah($customTopUp->priceFor(max($customCoins, 0))) }}</span>
+                                    <span class="mt-3 w-full truncate border-t border-white/8 pt-3 text-base font-bold text-white" data-custom-topup-total>{{ CoinPackage::formatRupiah($customTopUp->priceFor(max($customCoins, 0))) }}</span>
                                 </div>
                                 <span class="absolute top-2 right-2 hidden size-5 place-items-center rounded-full bg-gold-400 text-ink-950 peer-checked:grid" aria-hidden="true">
                                     <x-icon name="check" class="size-3.5" />

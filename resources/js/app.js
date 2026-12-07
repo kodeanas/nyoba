@@ -292,6 +292,8 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
     const input = card.querySelector('[data-custom-topup-coins]');
     const total = card.querySelector('[data-custom-topup-total]');
     const pricePerCoin = Number(card.dataset.pricePerCoin);
+    const minCoins = Number(card.dataset.minCoins);
+    const maxCoins = Number(card.dataset.maxCoins);
 
     const update = () => {
         const coins = Math.max(parseInt(input.value, 10) || 0, 0);
@@ -301,14 +303,15 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
     input.addEventListener('focus', () => {
         choice.checked = true;
     });
+    // Hanya angka, panjangnya tidak lebih dari angka maksimal, dan tidak bisa melewati maksimal (langsung jadi maksimal).
     input.addEventListener('input', () => {
         choice.checked = true;
+        const digits = input.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, String(maxCoins).length);
+        input.value = digits !== '' && Number(digits) > maxCoins ? String(maxCoins) : digits;
         update();
     });
 
     // Jumlah di luar batas: tampilkan pop up dan jangan kirim form (server tetap memeriksa ulang).
-    const minCoins = Number(card.dataset.minCoins);
-    const maxCoins = Number(card.dataset.maxCoins);
     choice.form?.addEventListener('submit', async (event) => {
         if (!choice.checked) {
             return;
@@ -325,7 +328,7 @@ document.querySelectorAll('[data-custom-topup]').forEach((card) => {
 
         if (problem) {
             event.preventDefault();
-            await alertDialog(problem, { title: 'Jumlah Coin belum sesuai' });
+            await alertDialog(`${problem} Jumlah lain bisa diisi ${formatCoins(minCoins)}–${formatCoins(maxCoins)} Coin.`, { title: 'Jumlah Coin belum sesuai' });
             input.focus();
         }
     });

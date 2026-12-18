@@ -109,13 +109,23 @@
                     </span>
                 </div>
                 @if ($discordUrl = \App\Models\Setting::get(\App\Models\Setting::SOCIAL_DISCORD_URL))
+                @php
+                    /** Jumlah member asli dari API invite Discord (cache 15 menit); null = belum tersedia. */
+                    $discordCounts = app(\App\Services\DiscordInvite::class)->counts();
+                    $discordLabel = \App\Models\Setting::get(\App\Models\Setting::SOCIAL_DISCORD_LABEL) ?: 'Discord';
+                @endphp
                 <a href="{{ $discordUrl }}" target="_blank" rel="noopener" class="flex min-w-0 items-center gap-2 rounded-full border-2 border-slate-400/30 bg-ink-950/80 py-1.5 pr-2.5 pl-1 backdrop-blur-md hover:border-slate-400/60 sm:gap-3 sm:py-2.5 sm:pr-8 sm:pl-2.5 short:sm:py-2 short:sm:pr-6">
                     <span class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-500 text-white shadow-[0_0_24px_rgb(108_108_146/0.5)] sm:size-14 short:sm:size-11">
                         <x-icon name="discord" class="size-6 sm:size-8 short:sm:size-6" />
                     </span>
                     <span class="min-w-0 text-left">
-                        <span class="block truncate text-[13px] font-bold uppercase text-slate-300 sm:text-lg sm:tracking-wide short:sm:text-base">2.481 <span class="lg:hidden">Discord</span><span class="hidden lg:inline">Online di Discord</span></span>
-                        <span class="block truncate font-mono text-[11px] uppercase text-iron-300 sm:text-sm">{{ \App\Models\Setting::get(\App\Models\Setting::SOCIAL_DISCORD_LABEL) ?: 'Discord' }}</span>
+                        @if ($discordCounts)
+                            <span class="block truncate text-[13px] font-bold uppercase text-slate-300 sm:text-lg sm:tracking-wide short:sm:text-base">{{ number_format($discordCounts['members'], 0, ',', '.') }} <span class="lg:hidden">Discord</span><span class="hidden lg:inline">Member Discord</span></span>
+                            <span class="block truncate font-mono text-[11px] uppercase text-iron-300 sm:text-sm">{{ number_format($discordCounts['online'], 0, ',', '.') }} online · {{ $discordLabel }}</span>
+                        @else
+                            <span class="block truncate text-[13px] font-bold uppercase text-slate-300 sm:text-lg sm:tracking-wide short:sm:text-base">Gabung Discord</span>
+                            <span class="block truncate font-mono text-[11px] uppercase text-iron-300 sm:text-sm">{{ $discordLabel }}</span>
+                        @endif
                     </span>
                 </a>
                 @endif

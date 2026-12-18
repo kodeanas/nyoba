@@ -102,7 +102,9 @@
                             <span class="block font-semibold text-white">{{ $server->name }}</span>
                             <span class="block truncate text-xs text-iron-400">{{ $server->tagline ?: 'Belum ada tagline' }}</span>
                         </span>
-                        @if ($server->is_coming_soon)
+                        @if ($server->is_hidden)
+                            <span class="rounded-full bg-red-500/15 px-2.5 py-1 text-xs font-bold text-red-300">Disembunyikan</span>
+                        @elseif ($server->is_coming_soon)
                             <span class="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-iron-300">Coming Soon</span>
                         @else
                             <span class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-400">Aktif</span>
@@ -166,6 +168,15 @@
                                 <span class="block text-xs text-iron-400">Kartu di halaman pilih server tidak bisa diklik.</span>
                             </span>
                             <input type="checkbox" name="is_coming_soon" value="1" class="peer sr-only" @checked($isOldInput ? old('is_coming_soon') : $server->is_coming_soon)>
+                            <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-gold-400 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+                        </label>
+
+                        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                            <span>
+                                <span class="block text-sm font-semibold text-white">Sembunyikan</span>
+                                <span class="block text-xs text-iron-400">Server tidak tampil sama sekali di halaman pilih server.</span>
+                            </span>
+                            <input type="checkbox" name="is_hidden" value="1" class="peer sr-only" @checked($isOldInput ? old('is_hidden') : $server->is_hidden)>
                             <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-gold-400 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
                         </label>
 
@@ -331,7 +342,7 @@
                 <div>
                     <label for="staff_nicknames" class="admin-label">Nickname staff</label>
                     <textarea id="staff_nicknames" name="staff_nicknames" rows="3" maxlength="1000" class="admin-input font-mono"
-                        placeholder="EverAdmin&#10;Kael" @error('staff_nicknames') aria-invalid="true" @enderror>{{ old('staff_nicknames', implode("\n", $staffNicknames)) }}</textarea>
+                        placeholder="EvertaleAdmin" @error('staff_nicknames') aria-invalid="true" @enderror>{{ old('staff_nicknames', implode("\n", $staffNicknames)) }}</textarea>
                     @error('staff_nicknames')
                         <p class="admin-error">{{ $message }}</p>
                     @else

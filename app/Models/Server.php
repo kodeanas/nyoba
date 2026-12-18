@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
  */
 #[Fillable([
     'slug', 'name', 'logo_path', 'accent_color', 'address', 'bedrock_port', 'versions', 'modes',
-    'tagline', 'subtitle', 'description', 'is_coming_soon', 'sort_order', 'rules_intro', 'rules_updated_at',
+    'tagline', 'subtitle', 'description', 'is_coming_soon', 'is_hidden', 'sort_order', 'rules_intro', 'rules_updated_at',
 ])]
 class Server extends Model
 {
@@ -29,6 +29,7 @@ class Server extends Model
     {
         return [
             'is_coming_soon' => 'boolean',
+            'is_hidden' => 'boolean',
             'bedrock_port' => 'integer',
             'sort_order' => 'integer',
             'rules_updated_at' => 'datetime',

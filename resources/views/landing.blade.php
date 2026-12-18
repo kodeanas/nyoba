@@ -3,10 +3,10 @@
     use App\Models\Setting;
 
     /**
-     * Halaman pilih server. Logo, teks, dan data 4 server diatur di Global Setting.
+     * Halaman pilih server. Logo, teks, dan data server diatur di Global Setting; server yang disembunyikan tidak tampil.
      * Urutan: kiri-atas, kanan-atas, kiri-bawah, kanan-bawah (urutan server).
      */
-    $servers = Server::query()->ordered()->get();
+    $servers = Server::query()->where('is_hidden', false)->ordered()->get();
 
     /** Warna kartu per accent_color server (kelas Tailwind statis). */
     $accentStyles = [
@@ -79,6 +79,7 @@
                             @class([
                                 'group relative flex flex-col overflow-hidden rounded-2xl border-2 border-white/10 bg-linear-to-b to-ink-900/90 backdrop-blur-sm transition duration-300',
                                 $style['card'],
+                                'md:odd:last:col-span-2 md:odd:last:w-[calc(50%-0.625rem)] md:odd:last:justify-self-center',
                                 'hover:-translate-y-1.5' => ! $isComingSoon,
                                 'cursor-not-allowed select-none' => $isComingSoon,
                             ])>

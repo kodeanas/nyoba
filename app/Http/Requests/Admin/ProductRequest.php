@@ -154,7 +154,6 @@ class ProductRequest extends FormRequest
             ProductDisplayType::Rank => [
                 'type_attributes.tier' => ['required', 'integer', 'min:1', 'max:99'],
                 'type_attributes.color' => ['required', self::HEX_COLOR],
-                'type_attributes.tag_position' => ['nullable', Rule::in(array_keys(Product::TAG_POSITIONS))],
                 'type_attributes.luckperms_group' => [
                     $this->selectedCategory()?->usesRankUpgrade() ? 'required' : 'nullable',
                     'string', 'max:64', self::LUCKPERMS_GROUP,
@@ -176,7 +175,6 @@ class ProductRequest extends FormRequest
             ProductDisplayType::Cosmetic => [
                 'type_attributes.tag_text' => ['required', 'string', 'max:30'],
                 'type_attributes.color' => ['required', self::HEX_COLOR],
-                'type_attributes.tag_position' => ['nullable', Rule::in(array_keys(Product::TAG_POSITIONS))],
             ],
             default => [],
         };
@@ -241,7 +239,6 @@ class ProductRequest extends FormRequest
             'type_attributes.enchantments.*' => 'enchant',
             'images.image_path' => 'gambar item',
             'type_attributes.tag_text' => 'teks tag',
-            'type_attributes.tag_position' => 'posisi tag',
             'type_attributes.items' => 'isi paket',
             'available_from' => 'mulai dijual',
             'available_until' => 'selesai dijual',

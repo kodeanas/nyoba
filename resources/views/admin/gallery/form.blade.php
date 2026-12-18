@@ -103,7 +103,7 @@
         <section class="card p-5 sm:p-6">
             <label for="caption" class="admin-label">Keterangan</label>
             <textarea id="caption" name="caption" rows="5" maxlength="2200" required data-char-count
-                class="admin-input" placeholder="mis. Kastil Lunaris karya NalaBlu, dibangun 3 minggu full survival!" @error('caption') aria-invalid="true" @enderror>{{ old('caption', $post->caption) }}</textarea>
+                class="admin-input" placeholder="mis. Kastil Lunaris karya Panda, dibangun 3 minggu full survival!" @error('caption') aria-invalid="true" @enderror>{{ old('caption', $post->caption) }}</textarea>
             @error('caption')
                 <p class="admin-error">{{ $message }}</p>
             @else

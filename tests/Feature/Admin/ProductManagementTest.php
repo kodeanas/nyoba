@@ -480,19 +480,22 @@ class ProductManagementTest extends TestCase
         $this->assertCount(10, Product::query()->where('name', 'Custom Rank')->sole()->customFieldDefinitions());
     }
 
-    public function test_tag_product_stores_whether_the_tag_is_a_prefix_or_suffix(): void
+    public function test_tag_product_has_no_position_choice_because_tags_always_follow_the_nickname(): void
     {
         $tagCategory = ProductCategory::factory()->for($this->evertale)->ofType(ProductDisplayType::Cosmetic)->create(['name' => 'Tags']);
-        $payload = fn (string $position): array => $this->validRankPayload([
+
+        $this->get(route('admin.products.create', ['kategori' => $tagCategory->id]))
+            ->assertOk()
+            ->assertDontSee('Posisi tag')
+            ->assertSee('Tag selalu tampil setelah nickname.');
+
+        $this->post(route('admin.products.store'), $this->validRankPayload([
             'product_category_id' => $tagCategory->id,
             'name' => 'Rich Guy',
-            'type_attributes' => ['tag_text' => '[RICHGUY]', 'color' => '#c77be6', 'tag_position' => $position],
-        ]);
+            'type_attributes' => ['tag_text' => '[RICHGUY]', 'color' => '#c77be6', 'tag_position' => 'prefix'],
+        ]))->assertSessionHasNoErrors();
 
-        $this->post(route('admin.products.store'), $payload('suffix'))->assertSessionHasNoErrors();
-        $this->assertSame('suffix', Product::query()->where('name', 'Rich Guy')->sole()->type_attributes['tag_position']);
-
-        $this->post(route('admin.products.store'), $payload('tengah'))->assertSessionHasErrors('type_attributes.tag_position');
+        $this->assertSame(['tag_text' => '[RICHGUY]', 'color' => '#c77be6'], Product::query()->where('name', 'Rich Guy')->sole()->type_attributes);
     }
 
     public function test_custom_product_needs_at_least_one_valid_field_label(): void

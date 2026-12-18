@@ -31,6 +31,7 @@ class ServerProfileRequest extends FormRequest
             'subtitle' => ['nullable', 'string', 'max:200'],
             'description' => ['nullable', 'string', 'max:500'],
             'is_coming_soon' => ['boolean'],
+            'is_hidden' => ['boolean'],
         ];
     }
 
@@ -67,6 +68,7 @@ class ServerProfileRequest extends FormRequest
         $this->merge([
             'address' => trim((string) $this->input('address')),
             'is_coming_soon' => $this->boolean('is_coming_soon'),
+            'is_hidden' => $this->boolean('is_hidden'),
         ]);
     }
 }

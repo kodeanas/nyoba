@@ -137,7 +137,7 @@
                 <div class="mt-5">
                     <label for="nickname" class="text-xs font-bold uppercase tracking-wider text-iron-400">Nickname Minecraft</label>
                     <input id="nickname" name="nickname" type="text" value="{{ old('nickname') }}" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" required
-                        placeholder="contoh: NalaBlu" data-nickname-input
+                        placeholder="contoh: Panda" data-nickname-input
                         @class([
                             'mt-2 w-full rounded-xl border-2 bg-ink-950/70 px-4 py-3 font-mono text-lg font-bold text-gold-300 placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:text-iron-500 focus:outline-none',
                             'border-red-500/70 focus:border-red-400' => $errors->has('nickname'),

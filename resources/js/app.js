@@ -687,14 +687,6 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
         });
     });
 
-    // Prefix / suffix: tag di preview pindah ke depan / belakang nickname.
-    form.querySelectorAll('[data-tag-position]').forEach((radio) => {
-        radio.addEventListener('change', () => {
-            tagPreviews.forEach((preview) => {
-                preview.hidden = preview.dataset.tagSlot !== radio.value;
-            });
-        });
-    });
 });
 
 /**

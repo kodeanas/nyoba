@@ -144,6 +144,23 @@ class BrandingSettingTest extends TestCase
             ->assertSee('Segera Hadir');
     }
 
+    public function test_hidden_servers_are_left_out_of_the_landing_page(): void
+    {
+        $jackals = Server::query()->where('slug', 'jackalsid')->sole();
+        $this->get(route('landing'))->assertSee('alt="JackalsID"', false);
+
+        $this->put(route('admin.settings.servers.update', $jackals), [
+            'name' => 'JackalsID', 'address' => $jackals->address, 'is_coming_soon' => '1', 'is_hidden' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue($jackals->refresh()->is_hidden);
+        $this->get(route('admin.settings', ['tab' => 'server']))->assertSee('Disembunyikan');
+        $this->get(route('landing'))
+            ->assertOk()
+            ->assertDontSee('alt="JackalsID"', false)
+            ->assertSee('alt="EvertaleMC"', false);
+    }
+
     public function test_server_seeder_never_overwrites_admin_changes(): void
     {
         $this->evertale->update(['name' => 'Evertale Baru', 'tagline' => 'Tagline dari admin']);

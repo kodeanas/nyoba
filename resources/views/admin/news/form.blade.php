@@ -170,7 +170,7 @@
                     <img src="https://mc-heads.net/avatar/{{ old('author_name', $post->author_name) ?: 'MHF_Question' }}/64" alt="" width="40" height="40"
                         class="size-10 shrink-0 rounded-md bg-ink-700 [image-rendering:pixelated]" data-nickname-preview>
                     <input id="author_name" name="author_name" type="text" value="{{ old('author_name', $post->author_name) }}" maxlength="16" required
-                        class="admin-input mt-0 font-mono" placeholder="EverAdmin" data-nickname-input @error('author_name') aria-invalid="true" @enderror>
+                        class="admin-input mt-0 font-mono" placeholder="EvertaleAdmin" data-nickname-input @error('author_name') aria-invalid="true" @enderror>
                 </div>
                 @error('author_name') <p class="admin-error">{{ $message }}</p> @enderror
             </div>

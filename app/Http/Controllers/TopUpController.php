@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\CustomCoinTopUp;
-use App\Exceptions\MidtransException;
+use App\Exceptions\PaymentGatewayException;
 use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
+use App\PaymentGateway;
 use App\Services\MidtransSnap;
+use App\Services\Tripay;
 use App\TopUpStatus;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -17,14 +20,15 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Top up Coin pemain: pilih paket atau ketik jumlah custom → bayar QRIS di popup Midtrans → Coin masuk setelah Midtrans mengonfirmasi.
+ * Top up Coin pemain: pilih paket atau ketik jumlah custom → bayar QRIS (popup Midtrans atau QR Tripay di halaman)
+ * → Coin masuk setelah penyedia pembayaran mengonfirmasi.
  */
 class TopUpController extends Controller
 {
-    /** Maksimal checkout baru per pemain per jam (mencegah spam transaksi Midtrans). */
+    /** Maksimal checkout baru per pemain per jam (mencegah spam transaksi di penyedia pembayaran). */
     private const CHECKOUTS_PER_HOUR = 10;
 
-    /** Jeda minimal cek status ke Midtrans saat pemain membuka/refresh halaman top up. */
+    /** Jeda minimal cek status ke penyedia saat pemain membuka/refresh halaman top up. */
     private const STATUS_CHECK_COOLDOWN_SECONDS = 5;
 
     private const HISTORY_LIMIT = 10;
@@ -32,7 +36,7 @@ class TopUpController extends Controller
     /** Nilai pilihan "Jumlah lain" di form top up (selain id paket). */
     public const CUSTOM_CHOICE = 'custom';
 
-    public function index(Request $request, MidtransSnap $midtrans): View|RedirectResponse
+    public function index(Request $request): View|RedirectResponse
     {
         $player = StoreAccessController::currentPlayer($request);
 
@@ -52,11 +56,11 @@ class TopUpController extends Controller
                 ->withQueryString()
                 ->fragment('mutasi-coin'),
             'transactionSearch' => (string) $request->string('cari_mutasi')->trim(),
-            'paymentAvailable' => $midtrans->isConfigured(),
+            'paymentAvailable' => PaymentGateway::active()->isConfigured(),
         ]);
     }
 
-    public function store(Request $request, MidtransSnap $midtrans): RedirectResponse
+    public function store(Request $request, MidtransSnap $midtrans, Tripay $tripay): RedirectResponse
     {
         $player = StoreAccessController::currentPlayer($request);
 
@@ -82,21 +86,23 @@ class TopUpController extends Controller
         $package = $isCustom ? null : CoinPackage::query()->findOrFail($validated['coin_package_id']);
         $coinAmount = $isCustom ? (int) $validated['custom_coins'] : $package->coin_amount;
 
+        $gateway = PaymentGateway::active();
+
         $unfinished = $player->coinTopUps()
             ->where('coin_package_id', $package?->id)
             ->when($isCustom, fn ($query) => $query->where('coin_amount', $coinAmount))
+            ->where('gateway', $gateway)
             ->where('status', TopUpStatus::Pending)
-            ->whereNotNull('snap_token')
             ->where('expires_at', '>', now()->addMinutes(5))
             ->latestFirst()
             ->first();
 
-        if ($unfinished !== null && $midtrans->issuedRedirectUrl($unfinished->snap_redirect_url)) {
+        if ($unfinished?->canBePaid()) {
             return redirect()->route('evertalemc.topups.show', $unfinished)
                 ->with('status', 'Kamu masih punya pembayaran dengan jumlah ini yang belum selesai. Lanjutkan di sini.');
         }
 
-        if (! $midtrans->isConfigured()) {
+        if (! $gateway->isConfigured()) {
             return back()->with('error', 'Top up sedang tidak tersedia. Coba lagi nanti atau hubungi admin.');
         }
 
@@ -110,24 +116,37 @@ class TopUpController extends Controller
 
         RateLimiter::hit($rateKey, 3600);
 
-        $topUp = $isCustom ? CoinTopUp::checkoutCustom($player, $coinAmount) : CoinTopUp::checkout($player, $package);
+        $topUp = $isCustom ? CoinTopUp::checkoutCustom($player, $coinAmount, $gateway) : CoinTopUp::checkout($player, $package, $gateway);
+        $returnUrl = route('evertalemc.topups.show', $topUp);
 
         try {
-            $snap = $midtrans->createTransaction($topUp, route('evertalemc.topups.show', $topUp));
-        } catch (MidtransException $exception) {
+            if ($gateway === PaymentGateway::Tripay) {
+                $transaction = $tripay->createTransaction($topUp, $returnUrl, $gateway->callbackUrl());
+
+                $topUp->update([
+                    'gateway_transaction_id' => $transaction['reference'],
+                    'gateway_status' => strtolower($transaction['status']),
+                    'checkout_url' => $transaction['checkout_url'],
+                    'qr_url' => $transaction['qr_url'],
+                    'qr_string' => $transaction['qr_string'],
+                ]);
+            } else {
+                $snap = $midtrans->createTransaction($topUp, $returnUrl);
+
+                $topUp->update(['snap_token' => $snap['token'], 'snap_redirect_url' => $snap['redirect_url']]);
+            }
+        } catch (PaymentGatewayException $exception) {
             Log::error($exception->getMessage(), ['top_up' => $topUp->code]);
-            $topUp->update(['status' => TopUpStatus::Failed, 'note' => 'Gagal membuat transaksi Midtrans.']);
+            $topUp->update(['status' => TopUpStatus::Failed, 'note' => "Gagal membuat transaksi {$gateway->label()}."]);
 
             return back()->with('error', 'Pembayaran gagal dibuat. Coba beberapa saat lagi.');
         }
-
-        $topUp->update(['snap_token' => $snap['token'], 'snap_redirect_url' => $snap['redirect_url']]);
 
         return redirect()->route('evertalemc.topups.show', $topUp)->with('open_payment', true);
     }
 
     /**
-     * Detail top up. Selama masih menunggu, status dicek langsung ke Midtrans setiap kali halaman dibuka
+     * Detail top up. Selama masih menunggu, status dicek langsung ke penyedia setiap kali halaman dibuka
      * (dibatasi jedanya) supaya pemain tidak perlu menunggu notifikasi.
      */
     public function show(Request $request, CoinTopUp $coinTopUp, MidtransSnap $midtrans): View|RedirectResponse
@@ -141,23 +160,46 @@ class TopUpController extends Controller
         abort_unless($coinTopUp->player_id === $player->id, 404);
 
         $coinTopUp->setRelation('player', $player);
-
-        if ($coinTopUp->isPending() && $midtrans->isConfigured()
-            && Cache::add('topup-status-check:'.$coinTopUp->id, true, self::STATUS_CHECK_COOLDOWN_SECONDS)) {
-            try {
-                $coinTopUp->syncWithGateway($midtrans);
-                $player->refresh();
-            } catch (MidtransException $exception) {
-                Log::warning($exception->getMessage(), ['top_up' => $coinTopUp->code]);
-            }
-        }
+        $this->refreshPendingStatus($coinTopUp);
+        $player->refresh();
 
         return view('topups.show', [
             'player' => $player,
             'topUp' => $coinTopUp,
-            'canBePaid' => $coinTopUp->canBePaid() && $midtrans->issuedRedirectUrl($coinTopUp->snap_redirect_url),
+            'canBePaid' => $coinTopUp->canBePaid(),
             'snapJsUrl' => $midtrans->snapJsUrl(),
             'clientKey' => $midtrans->clientKey(),
         ]);
+    }
+
+    /**
+     * Status top up untuk halaman QR yang sedang terbuka (dicek berkala oleh JS); halaman di-reload saat berubah.
+     */
+    public function status(Request $request, CoinTopUp $coinTopUp): JsonResponse
+    {
+        $player = StoreAccessController::currentPlayer($request);
+
+        abort_unless($player !== null && $coinTopUp->player_id === $player->id, 404);
+
+        $this->refreshPendingStatus($coinTopUp);
+
+        return response()->json(['status' => $coinTopUp->status->value]);
+    }
+
+    /**
+     * Cek status ke penyedia selama top up masih menunggu, paling sering sekali per jeda cooldown.
+     */
+    private function refreshPendingStatus(CoinTopUp $coinTopUp): void
+    {
+        if (! $coinTopUp->isPending() || ! $coinTopUp->gateway->isConfigured()
+            || ! Cache::add('topup-status-check:'.$coinTopUp->id, true, self::STATUS_CHECK_COOLDOWN_SECONDS)) {
+            return;
+        }
+
+        try {
+            $coinTopUp->syncWithGateway();
+        } catch (PaymentGatewayException $exception) {
+            Log::warning($exception->getMessage(), ['top_up' => $coinTopUp->code]);
+        }
     }
 }

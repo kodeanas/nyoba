@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\PaymentGateway;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Global Setting. Tiap tab mengirim isiannya sendiri; kolom yang tidak dikirim tidak diubah.
@@ -41,6 +44,25 @@ class SettingRequest extends FormRequest
             'social_tiktok_url' => self::URL_RULES,
             'social_youtube_url' => self::URL_RULES,
             'social_instagram_url' => self::URL_RULES,
+            'payment_gateway' => ['sometimes', 'required', Rule::enum(PaymentGateway::class)],
+        ];
+    }
+
+    /**
+     * Penyedia pembayaran yang kuncinya belum diisi tidak boleh diaktifkan (checkout pemain akan gagal).
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $gateway = PaymentGateway::tryFrom((string) $this->input('payment_gateway'));
+
+                if ($gateway !== null && ! $validator->errors()->has('payment_gateway') && ! $gateway->isConfigured()) {
+                    $validator->errors()->add('payment_gateway', "Kunci {$gateway->label()} belum diisi di .env, jadi belum bisa dipakai.");
+                }
+            },
         ];
     }
 
@@ -71,6 +93,7 @@ class SettingRequest extends FormRequest
             'social_tiktok_url' => 'link TikTok',
             'social_youtube_url' => 'link YouTube',
             'social_instagram_url' => 'link Instagram',
+            'payment_gateway' => 'penyedia pembayaran',
         ];
     }
 

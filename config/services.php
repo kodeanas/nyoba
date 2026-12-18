@@ -40,6 +40,14 @@ return [
         'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
     ],
 
+    'tripay' => [
+        'merchant_code' => env('TRIPAY_MERCHANT_CODE'),
+        'api_key' => env('TRIPAY_API_KEY'),
+        'private_key' => env('TRIPAY_PRIVATE_KEY'),
+        'is_production' => (bool) env('TRIPAY_IS_PRODUCTION', false),
+        'customer_email_domain' => env('TRIPAY_CUSTOMER_EMAIL_DOMAIN', 'player.evertalemc.id'),
+    ],
+
     /*
     | Plugin server EvertaleMC → /api/webbridge/*. Masing-masing harus sama persis dengan `secret` di config.yml plugin-nya.
     | secret: EvertaleWebStatistic (status, ekonomi, sinkron pemain). store_secret: plugin pengiriman pesanan (/deliveries/*).

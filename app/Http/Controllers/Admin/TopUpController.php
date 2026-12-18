@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exceptions\MidtransException;
+use App\Exceptions\PaymentGatewayException;
 use App\Http\Controllers\Controller;
 use App\Models\CoinTopUp;
-use App\Services\MidtransSnap;
+use App\PaymentGateway;
 use App\TopUpStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Riwayat top up Coin (semua server). Status mengikuti Midtrans; admin bisa memaksa cek ulang bila notifikasi telat.
+ * Riwayat top up Coin (semua server). Status mengikuti penyedia pembayaran (Midtrans / Tripay); admin bisa memaksa
+ * cek ulang bila notifikasi telat.
  */
 class TopUpController extends Controller
 {
-    public function index(Request $request, MidtransSnap $midtrans): View
+    public function index(Request $request): View
     {
         $status = TopUpStatus::tryFrom((string) $request->query('status')) ?? TopUpStatus::Paid;
         $search = trim((string) $request->query('cari'));
@@ -40,9 +41,7 @@ class TopUpController extends Controller
             'search' => $search,
             'revenueToday' => (int) (clone $paid)->where('paid_at', '>=', today())->sum('price'),
             'revenueThisMonth' => (int) (clone $paid)->where('paid_at', '>=', today()->startOfMonth())->sum('price'),
-            'midtransConfigured' => $midtrans->isConfigured(),
-            'midtransProduction' => $midtrans->isProduction(),
-            'notificationUrl' => route('midtrans.notification'),
+            'activeGateway' => PaymentGateway::active(),
         ]);
     }
 
@@ -54,20 +53,20 @@ class TopUpController extends Controller
     }
 
     /**
-     * Cek ulang status ke Midtrans — untuk pemain yang sudah bayar tapi Coin belum masuk.
+     * Cek ulang status ke penyedia pembayaran — untuk pemain yang sudah bayar tapi Coin belum masuk.
      */
-    public function sync(CoinTopUp $coinTopUp, MidtransSnap $midtrans): RedirectResponse
+    public function sync(CoinTopUp $coinTopUp): RedirectResponse
     {
         $previousStatus = $coinTopUp->status;
 
         try {
-            $coinTopUp->syncWithGateway($midtrans);
-        } catch (MidtransException $exception) {
+            $coinTopUp->syncWithGateway();
+        } catch (PaymentGatewayException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
         $message = $coinTopUp->status === $previousStatus
-            ? "Status {$coinTopUp->code} di Midtrans: ".($coinTopUp->gateway_status ?? 'belum ada transaksi').'. Tidak ada perubahan.'
+            ? "Status {$coinTopUp->code} di {$coinTopUp->gateway->label()}: ".($coinTopUp->gateway_status ?? 'belum ada transaksi').'. Tidak ada perubahan.'
             : "Status {$coinTopUp->code} diperbarui: {$coinTopUp->status->label()}.";
 
         return redirect()->route('admin.topups.show', $coinTopUp)->with('status', $message);

@@ -20,8 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (): string => route('admin.login'));
         $middleware->redirectUsersTo(fn (): string => route('admin.dashboard'));
 
-        /** Notifikasi pembayaran dikirim server Midtrans (tanpa token CSRF); keasliannya dicek lewat signature + Status API. */
-        $middleware->validateCsrfTokens(except: ['pembayaran/midtrans/notifikasi']);
+        /** Notifikasi pembayaran dikirim server Midtrans/Tripay (tanpa token CSRF); keasliannya dicek lewat signature + API status. */
+        $middleware->validateCsrfTokens(except: ['pembayaran/midtrans/notifikasi', 'pembayaran/tripay/callback']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -8,13 +8,14 @@ use App\Http\Requests\Admin\SettingRequest;
 use App\Models\Product;
 use App\Models\Server;
 use App\Models\Setting;
+use App\PaymentGateway;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 /**
- * Global Setting — berlaku untuk semua server. Dibagi per tab: Tampilan, Server, Sosial media, Lainnya.
+ * Global Setting — berlaku untuk semua server. Dibagi per tab: Tampilan, Server, Sosial media, Pembayaran, Lainnya.
  */
 class SettingController extends Controller
 {
@@ -22,6 +23,7 @@ class SettingController extends Controller
         'tampilan' => 'Logo & teks',
         'server' => 'Server',
         'sosial' => 'Sosial media',
+        'pembayaran' => 'Pembayaran',
         'lainnya' => 'WhatsApp & komentar',
     ];
 
@@ -35,6 +37,7 @@ class SettingController extends Controller
         'social_tiktok_url' => Setting::SOCIAL_TIKTOK_URL,
         'social_youtube_url' => Setting::SOCIAL_YOUTUBE_URL,
         'social_instagram_url' => Setting::SOCIAL_INSTAGRAM_URL,
+        'payment_gateway' => Setting::PAYMENT_GATEWAY,
     ];
 
     /** Kolom daftar (satu item per baris). */
@@ -60,6 +63,8 @@ class SettingController extends Controller
             'whatsappAdminNumber' => Setting::get(Setting::WHATSAPP_ADMIN_NUMBER),
             'staffNicknames' => Setting::list(Setting::STAFF_NICKNAMES),
             'bannedWords' => Setting::list(Setting::BANNED_WORDS),
+            'gateways' => PaymentGateway::cases(),
+            'activeGateway' => PaymentGateway::active(),
         ]);
     }
 

@@ -1203,6 +1203,43 @@ document.querySelectorAll('[data-snap-checkout]').forEach((checkout) => {
     }
 });
 
+/*
+ * Top up Coin (QR Tripay di halaman): cek status berkala, reload saat sudah tidak menunggu.
+ * Status tetap diverifikasi server ke Tripay — JS hanya memicu tampilan ulang.
+ */
+document.querySelectorAll('[data-topup-status-poll]').forEach((container) => {
+    const url = container.dataset.topupStatusPoll;
+    const initialStatus = container.dataset.topupStatus;
+    const intervalMs = 8000;
+    let timer = null;
+
+    const check = async () => {
+        if (document.hidden) {
+            return;
+        }
+
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
+
+            if (!response.ok) {
+                return;
+            }
+
+            const data = await response.json();
+
+            if (data.status && data.status !== initialStatus) {
+                window.clearInterval(timer);
+                window.location.reload();
+            }
+        } catch {
+            /* Jaringan putus sebentar: coba lagi di putaran berikutnya. */
+        }
+    };
+
+    timer = window.setInterval(check, intervalMs);
+    document.addEventListener('visibilitychange', check);
+});
+
 /* Form paket Coin (admin): tampilkan kurs Rupiah per Coin saat jumlah/harga diketik. */
 document.querySelectorAll('[data-coin-package-form]').forEach((form) => {
     const amountInput = form.querySelector('[data-coin-amount]');

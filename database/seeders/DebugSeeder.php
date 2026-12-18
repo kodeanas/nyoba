@@ -279,7 +279,7 @@ class DebugSeeder extends Seeder
         $topUp = CoinTopUp::checkout($player, $package);
         $topUp->forceFill(['created_at' => now()->subDays($daysAgo)])->save();
 
-        $topUp->applyGatewayStatus([
+        $topUp->applyMidtransStatus([
             'order_id' => $topUp->code,
             'transaction_status' => 'settlement',
             'status_code' => '200',
@@ -304,7 +304,7 @@ class DebugSeeder extends Seeder
         ])->save();
 
         $failedTopUp = CoinTopUp::checkout($failed, $package);
-        $failedTopUp->applyGatewayStatus([
+        $failedTopUp->applyMidtransStatus([
             'order_id' => $failedTopUp->code,
             'transaction_status' => 'deny',
             'status_code' => '202',

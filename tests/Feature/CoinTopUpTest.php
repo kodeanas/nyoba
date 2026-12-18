@@ -8,7 +8,6 @@ use App\Models\CoinPackage;
 use App\Models\CoinTopUp;
 use App\Models\Player;
 use App\Models\Setting;
-use App\Services\MidtransSnap;
 use App\TopUpStatus;
 use Database\Seeders\ServerSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -360,7 +359,7 @@ class CoinTopUpTest extends TestCase
         $topUp = CoinTopUp::factory()->for($this->player)->create(['price' => 50_000]);
         $this->fakeStatusApi($topUp, 'settlement', ['gross_amount' => '1000.00']);
 
-        $topUp->syncWithGateway(app(MidtransSnap::class));
+        $topUp->syncWithGateway();
 
         $this->assertSame(TopUpStatus::Pending, $topUp->refresh()->status);
         $this->assertSame(0, $this->player->refresh()->coin_balance);

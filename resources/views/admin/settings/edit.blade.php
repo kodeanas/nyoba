@@ -6,11 +6,13 @@
     @var string|null $whatsappAdminNumber  format 62…
     @var list<string> $staffNicknames
     @var list<string> $bannedWords
+    @var list<\App\PaymentGateway> $gateways
+    @var \App\PaymentGateway $activeGateway
 --}}
 @php
     use App\Models\Setting;
 
-    $tabIcons = ['tampilan' => 'image', 'server' => 'grid', 'sosial' => 'share', 'lainnya' => 'settings'];
+    $tabIcons = ['tampilan' => 'image', 'server' => 'grid', 'sosial' => 'share', 'pembayaran' => 'coins', 'lainnya' => 'settings'];
     $openServer = old('server_slug', $servers->first()?->slug);
 @endphp
 
@@ -216,6 +218,68 @@
                         @error($field) <p class="admin-error">{{ $message }}</p> @enderror
                     </div>
                 @endforeach
+            </section>
+
+            <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
+        </form>
+    @elseif ($tab === 'pembayaran')
+        {{-- ============ PEMBAYARAN ============ --}}
+        <form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-3xl space-y-6" novalidate>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="tab" value="pembayaran">
+
+            <section class="card space-y-5 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">Penyedia pembayaran top up</h2>
+                    <p class="mt-1 text-sm text-iron-400">Dipakai untuk top up Coin baru. Top up yang sudah dibuat tetap dicek ke penyedia tempat ia dibuat.</p>
+                </div>
+
+                <fieldset class="space-y-3">
+                    <legend class="sr-only">Pilih penyedia pembayaran</legend>
+                    @foreach ($gateways as $gateway)
+                        @php $isConfigured = $gateway->isConfigured(); @endphp
+                        <div class="rounded-xl border border-white/10 p-4 has-checked:border-gold-400 has-checked:bg-gold-400/5">
+                            <label class="flex cursor-pointer items-start gap-3">
+                                <input type="radio" name="payment_gateway" value="{{ $gateway->value }}" class="mt-1 accent-gold-400"
+                                    @checked(old('payment_gateway', $activeGateway->value) === $gateway->value)>
+                                <span class="min-w-0 flex-1">
+                                    <span class="flex flex-wrap items-center gap-2">
+                                        <span class="font-semibold text-white">{{ $gateway->label() }}</span>
+                                        @if ($isConfigured)
+                                            <span @class(['rounded-full px-2.5 py-0.5 text-xs font-bold', 'bg-emerald-500/15 text-emerald-400' => $gateway->isProduction(), 'bg-frost-400/15 text-frost-300' => ! $gateway->isProduction()])>
+                                                {{ $gateway->isProduction() ? 'Production' : 'Sandbox (uji coba)' }}
+                                            </span>
+                                        @else
+                                            <span class="rounded-full bg-red-500/15 px-2.5 py-0.5 text-xs font-bold text-red-300">Kunci belum diisi</span>
+                                        @endif
+                                    </span>
+                                    <span class="mt-1 block text-sm text-iron-400">
+                                        @if ($gateway === \App\PaymentGateway::Tripay)
+                                            QR tampil langsung di halaman top up. Atur biaya QRIS <span class="text-iron-200">ditanggung merchant</span> di dashboard Tripay supaya pemain bayar pas sesuai harga.
+                                        @else
+                                            QRIS lewat popup Midtrans Snap.
+                                        @endif
+                                    </span>
+                                </span>
+                            </label>
+
+                            <div class="mt-3 border-t border-white/5 pt-3 sm:ml-7">
+                                <p class="text-xs text-iron-400">{{ $gateway->callbackSettingHint() }}:</p>
+                                <div class="mt-1.5 flex items-center gap-2">
+                                    <code class="min-w-0 flex-1 truncate rounded bg-ink-950 px-2 py-1.5 font-mono text-xs text-gold-300">{{ $gateway->callbackUrl() }}</code>
+                                    <button type="button" data-copy="{{ $gateway->callbackUrl() }}" class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-iron-200 hover:bg-white/10">
+                                        <x-icon name="copy" class="size-3.5" /> <span data-copy-label>Salin</span>
+                                    </button>
+                                </div>
+                                @unless ($isConfigured)
+                                    <p class="mt-2 text-xs text-iron-400">Isi di file .env server: <span class="font-mono text-iron-200">{{ implode(', ', $gateway->requiredEnvKeys()) }}</span></p>
+                                @endunless
+                            </div>
+                        </div>
+                    @endforeach
+                    @error('payment_gateway') <p class="admin-error">{{ $message }}</p> @enderror
+                </fieldset>
             </section>
 
             <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>

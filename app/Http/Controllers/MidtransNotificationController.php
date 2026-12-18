@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\MidtransException;
+use App\Exceptions\PaymentGatewayException;
 use App\Models\CoinTopUp;
+use App\PaymentGateway;
 use App\Services\MidtransSnap;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -25,7 +26,7 @@ class MidtransNotificationController extends Controller
             return response('Invalid signature', 403);
         }
 
-        $topUp = CoinTopUp::query()->where('code', $payload['order_id'])->first();
+        $topUp = CoinTopUp::query()->where('code', $payload['order_id'])->where('gateway', PaymentGateway::Midtrans)->first();
 
         /** Order tak dikenal (mis. tombol "Test notification" di dashboard): jawab 200 supaya Midtrans tidak mengulang. */
         if ($topUp === null) {
@@ -33,8 +34,8 @@ class MidtransNotificationController extends Controller
         }
 
         try {
-            $topUp->syncWithGateway($midtrans);
-        } catch (MidtransException $exception) {
+            $topUp->syncWithGateway();
+        } catch (PaymentGatewayException $exception) {
             Log::error($exception->getMessage(), ['top_up' => $topUp->code]);
 
             /** 503 → Midtrans mengirim ulang notifikasi nanti. */

@@ -52,6 +52,9 @@ class Setting extends Model
 
     public const CUSTOM_TOPUP_MAX_PRICE = 'custom_topup_max_price';
 
+    /** Penyedia pembayaran top up Coin untuk checkout baru: "midtrans" / "tripay" (lihat App\PaymentGateway). */
+    public const PAYMENT_GATEWAY = 'payment_gateway';
+
     /** Folder upload logo network. */
     public const IMAGE_DIRECTORY = 'branding';
 

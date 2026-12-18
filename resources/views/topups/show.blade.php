@@ -1,7 +1,7 @@
 {{--
-    Detail satu top up: tombol bayar (popup QRIS Midtrans) selama masih menunggu, atau hasilnya.
-    Popup terbuka otomatis setelah checkout. Callback popup hanya me-reload halaman — Coin ditambahkan server
-    setelah status diverifikasi ke Midtrans.
+    Detail satu top up selama masih menunggu: tombol popup QRIS Midtrans (terbuka otomatis setelah checkout) atau
+    QR Tripay langsung di halaman (statusnya dicek berkala). Setelahnya tampil hasilnya. Coin ditambahkan server
+    setelah status diverifikasi ke penyedia pembayaran, bukan dari browser.
     @var \App\Models\Player $player
     @var \App\Models\CoinTopUp $topUp
     @var string $snapJsUrl
@@ -9,6 +9,7 @@
     @var bool $canBePaid
 --}}
 @php
+    use App\PaymentGateway;
     use App\TopUpStatus;
 @endphp
 
@@ -44,7 +45,26 @@
             <p class="relative mt-1 text-2xl font-bold text-white">{{ $topUp->formattedPrice() }}</p>
             <span class="relative mt-3 inline-block rounded-full px-3 py-1 text-xs font-bold {{ $topUp->status->badgeClasses() }}">{{ $topUp->status->label() }}</span>
 
-            @if ($canBePaid)
+            @if ($canBePaid && $topUp->gateway === PaymentGateway::Tripay)
+                <div class="relative mx-auto mt-6 max-w-xs" data-topup-status-poll="{{ route('evertalemc.topups.status', $topUp) }}" data-topup-status="{{ $topUp->status->value }}">
+                    @if ($topUp->qr_url)
+                        <div class="rounded-2xl bg-white p-3">
+                            <img src="{{ $topUp->qr_url }}" alt="QR code QRIS untuk membayar {{ $topUp->formattedPrice() }}" width="300" height="300" class="mx-auto aspect-square w-full">
+                        </div>
+                        <p class="mt-3 text-sm text-iron-300">Scan pakai m-banking atau e-wallet yang mendukung QRIS. Halaman ini berubah sendiri setelah pembayaran masuk.</p>
+                    @endif
+                    <p class="mt-2 text-xs text-iron-400">
+                        Bayar sebelum <span class="font-semibold text-white">{{ $topUp->expires_at->format('H:i') }} WIB</span>.
+                        Sudah bayar tapi status belum berubah?
+                        <a href="{{ route('evertalemc.topups.show', $topUp) }}" class="font-semibold text-gold-300 hover:underline">Cek lagi</a>
+                    </p>
+                    @if ($topUp->checkout_url)
+                        <a href="{{ $topUp->checkout_url }}" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-300 hover:underline">
+                            <x-icon name="external" /> {{ $topUp->qr_url ? 'Buka di halaman pembayaran Tripay' : 'Bayar di halaman Tripay' }}
+                        </a>
+                    @endif
+                </div>
+            @elseif ($canBePaid)
                 <div class="relative mx-auto mt-6 max-w-sm" data-snap-checkout data-snap-token="{{ $topUp->snap_token }}" @if (session('open_payment')) data-snap-auto-open @endif>
                     <button type="button" data-snap-pay class="btn-block w-full bg-gold-400 py-3 text-ink-950">
                         <x-icon name="coins" /> Bayar dengan QRIS
@@ -127,7 +147,7 @@
         </a>
     </div>
 
-    @if ($canBePaid && $clientKey)
+    @if ($canBePaid && $topUp->gateway === PaymentGateway::Midtrans && $clientKey)
         <script src="{{ $snapJsUrl }}" data-client-key="{{ $clientKey }}"></script>
     @endif
 </x-layouts.app>

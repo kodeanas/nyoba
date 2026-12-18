@@ -30,6 +30,7 @@ use App\Http\Controllers\RulesController;
 use App\Http\Controllers\StoreAccessController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\TopUpController;
+use App\Http\Controllers\TripayCallbackController;
 use App\Http\Controllers\VoteController;
 use App\Http\Middleware\ResolveAdminServer;
 use Illuminate\Support\Facades\Route;
@@ -59,11 +60,13 @@ Route::get('/kepala-pemain/{textureId}', PlayerHeadController::class)
 Route::get('/evertalemc/pesanan', [OrderController::class, 'index'])->name('evertalemc.orders.index');
 Route::get('/evertalemc/pesanan/{order}', [OrderController::class, 'show'])->name('evertalemc.orders.show');
 
-/* Top up Coin (Rupiah → Coin) via Midtrans QRIS. Coin masuk hanya setelah dikonfirmasi Midtrans. */
+/* Top up Coin (Rupiah → Coin) via QRIS Midtrans / Tripay. Coin masuk hanya setelah dikonfirmasi penyedia pembayaran. */
 Route::get('/evertalemc/topup', [TopUpController::class, 'index'])->name('evertalemc.topups.index');
 Route::post('/evertalemc/topup', [TopUpController::class, 'store'])->name('evertalemc.topups.store');
 Route::get('/evertalemc/topup/{coinTopUp}', [TopUpController::class, 'show'])->name('evertalemc.topups.show');
+Route::get('/evertalemc/topup/{coinTopUp}/status', [TopUpController::class, 'status'])->middleware('throttle:30,1')->name('evertalemc.topups.status');
 Route::post('/pembayaran/midtrans/notifikasi', MidtransNotificationController::class)->middleware('throttle:120,1')->name('midtrans.notification');
+Route::post('/pembayaran/tripay/callback', TripayCallbackController::class)->middleware('throttle:120,1')->name('tripay.callback');
 
 /* Berita (global untuk semua server). Komentar & like memakai nickname dari gerbang store. */
 Route::get('/evertalemc/berita', [NewsController::class, 'index'])->name('evertalemc.news.index');

@@ -1,21 +1,19 @@
 {{--
-    Riwayat top up Coin (semua server), per status, plus status koneksi Midtrans.
+    Riwayat top up Coin (semua server), per status, plus penyedia pembayaran yang sedang aktif.
     @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\CoinTopUp> $topUps
     @var \App\TopUpStatus $selectedStatus
     @var \Illuminate\Support\Collection<string, int> $statusCounts
     @var string $search
     @var int $revenueToday
     @var int $revenueThisMonth
-    @var bool $midtransConfigured
-    @var bool $midtransProduction
-    @var string $notificationUrl
+    @var \App\PaymentGateway $activeGateway
 --}}
 @php
     use App\Models\CoinPackage;
     use App\TopUpStatus;
 @endphp
 
-<x-layouts.admin title="Top Up" active="topups" description="Pembelian Coin pakai QRIS (Midtrans) dari semua server. Status mengikuti Midtrans.">
+<x-layouts.admin title="Top Up" active="topups" description="Pembelian Coin pakai QRIS dari semua server. Status mengikuti penyedia pembayaran.">
     <div class="mb-6 grid gap-4 lg:grid-cols-[1fr_1fr_1.4fr]">
         <div class="card p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-iron-500">Pemasukan hari ini</p>
@@ -27,22 +25,23 @@
         </div>
         <div class="card p-4">
             <div class="flex items-center justify-between gap-2">
-                <p class="text-xs font-bold uppercase tracking-wider text-iron-500">Midtrans</p>
-                @if ($midtransConfigured)
-                    <span @class(['rounded-full px-2.5 py-0.5 text-xs font-bold', 'bg-emerald-500/15 text-emerald-400' => $midtransProduction, 'bg-frost-400/15 text-frost-300' => ! $midtransProduction])>
-                        {{ $midtransProduction ? 'Production' : 'Sandbox (uji coba)' }}
+                <p class="text-xs font-bold uppercase tracking-wider text-iron-500">Pembayaran: <span class="text-white">{{ $activeGateway->label() }}</span></p>
+                @if ($activeGateway->isConfigured())
+                    <span @class(['rounded-full px-2.5 py-0.5 text-xs font-bold', 'bg-emerald-500/15 text-emerald-400' => $activeGateway->isProduction(), 'bg-frost-400/15 text-frost-300' => ! $activeGateway->isProduction()])>
+                        {{ $activeGateway->isProduction() ? 'Production' : 'Sandbox (uji coba)' }}
                     </span>
                 @else
                     <span class="rounded-full bg-red-500/15 px-2.5 py-0.5 text-xs font-bold text-red-300">Kunci belum diisi</span>
                 @endif
             </div>
-            <p class="mt-2 text-xs text-iron-400">Isi di dashboard Midtrans → Settings → Configuration → <span class="text-iron-200">Payment Notification URL</span>:</p>
+            <p class="mt-2 text-xs text-iron-400">{{ $activeGateway->callbackSettingHint() }}:</p>
             <div class="mt-1.5 flex items-center gap-2">
-                <code class="min-w-0 flex-1 truncate rounded bg-ink-950 px-2 py-1.5 font-mono text-xs text-gold-300">{{ $notificationUrl }}</code>
-                <button type="button" data-copy="{{ $notificationUrl }}" class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-iron-200 hover:bg-white/10">
+                <code class="min-w-0 flex-1 truncate rounded bg-ink-950 px-2 py-1.5 font-mono text-xs text-gold-300">{{ $activeGateway->callbackUrl() }}</code>
+                <button type="button" data-copy="{{ $activeGateway->callbackUrl() }}" class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-iron-200 hover:bg-white/10">
                     <x-icon name="copy" class="size-3.5" /> <span data-copy-label>Salin</span>
                 </button>
             </div>
+            <a href="{{ route('admin.settings', ['tab' => 'pembayaran']) }}" class="mt-2 inline-block text-xs font-semibold text-gold-300 hover:underline">Ganti penyedia di Global Setting</a>
         </div>
     </div>
 
@@ -96,7 +95,7 @@
                         <tr class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-4 transition hover:bg-white/3 md:table-row md:p-0">
                             <td class="md:px-5 md:py-4">
                                 <p class="font-mono font-bold text-gold-300">{{ $topUp->code }}</p>
-                                <p class="text-xs text-iron-500">{{ $topUp->package_name }}</p>
+                                <p class="text-xs text-iron-500">{{ $topUp->package_name }} · {{ $topUp->gateway->label() }}</p>
                             </td>
                             <td class="row-start-2 md:px-5 md:py-4">
                                 <div class="flex items-center gap-2">

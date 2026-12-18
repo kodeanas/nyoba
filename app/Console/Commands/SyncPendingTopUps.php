@@ -2,41 +2,45 @@
 
 namespace App\Console\Commands;
 
-use App\Exceptions\MidtransException;
+use App\Exceptions\PaymentGatewayException;
 use App\Models\CoinTopUp;
-use App\Services\MidtransSnap;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Jaring pengaman bila notifikasi Midtrans tidak sampai: top up yang masih "menunggu" padahal batas waktunya lewat
- * dicek ulang ke Status API (lunas → Coin masuk, tidak ada transaksi → kedaluwarsa).
+ * Jaring pengaman bila notifikasi Midtrans / callback Tripay tidak sampai: top up yang masih "menunggu" padahal
+ * batas waktunya lewat dicek ulang ke penyedianya (lunas → Coin masuk, tidak ada transaksi → kedaluwarsa).
  */
 #[Signature('topup:sinkron')]
-#[Description('Cek ulang ke Midtrans semua top up Coin yang masih menunggu setelah batas waktunya lewat')]
+#[Description('Cek ulang ke penyedia pembayaran semua top up Coin yang masih menunggu setelah batas waktunya lewat')]
 class SyncPendingTopUps extends Command
 {
-    public function handle(MidtransSnap $midtrans): int
+    public function handle(): int
     {
-        if (! $midtrans->isConfigured()) {
-            $this->components->warn('Kunci Midtrans belum diisi di .env — dilewati.');
-
-            return self::SUCCESS;
-        }
-
         $checked = 0;
+        $skipped = 0;
         $failed = 0;
 
-        CoinTopUp::query()->awaitingExpiryCheck()->with('player')->lazyById()->each(function (CoinTopUp $topUp) use ($midtrans, &$checked, &$failed): void {
+        CoinTopUp::query()->awaitingExpiryCheck()->with('player')->lazyById()->each(function (CoinTopUp $topUp) use (&$checked, &$skipped, &$failed): void {
+            if (! $topUp->gateway->isConfigured()) {
+                $skipped++;
+
+                return;
+            }
+
             try {
-                $topUp->syncWithGateway($midtrans);
+                $topUp->syncWithGateway();
                 $checked++;
-            } catch (MidtransException $exception) {
+            } catch (PaymentGatewayException $exception) {
                 $failed++;
                 $this->components->error("{$topUp->code}: {$exception->getMessage()}");
             }
         });
+
+        if ($skipped > 0) {
+            $this->components->warn("{$skipped} top up dilewati karena kunci penyedianya belum diisi di .env.");
+        }
 
         $this->components->info("{$checked} top up dicek ulang, {$failed} gagal.");
 

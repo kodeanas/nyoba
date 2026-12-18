@@ -1,5 +1,5 @@
 {{--
-    Detail top up + tombol cek ulang status ke Midtrans.
+    Detail top up + tombol cek ulang status ke penyedia pembayaran (Midtrans / Tripay).
     @var \App\Models\CoinTopUp $topUp
 --}}
 <x-layouts.admin :title="'Top Up '.$topUp->code" active="topups" :description="$topUp->package_name.' · '.$topUp->player->name">
@@ -14,7 +14,7 @@
             <section class="card p-5 sm:p-6">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wider text-iron-400">Kode / order_id Midtrans</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-iron-400">Kode / {{ $topUp->gateway === \App\PaymentGateway::Tripay ? 'merchant_ref' : 'order_id' }} {{ $topUp->gateway->label() }}</p>
                         <p class="font-mono text-2xl font-bold text-gold-300 sm:text-3xl">{{ $topUp->code }}</p>
                     </div>
                     <span class="rounded-full px-3 py-1 text-xs font-bold {{ $topUp->status->badgeClasses() }}">{{ $topUp->status->label() }}</span>
@@ -81,16 +81,17 @@
 
         <aside class="space-y-4">
             <section class="card p-5">
-                <h2 class="font-display text-lg text-white">Midtrans</h2>
+                <h2 class="font-display text-lg text-white">{{ $topUp->gateway->label() }}</h2>
                 <dl class="mt-3 space-y-2 text-sm">
+                    <div class="flex justify-between gap-3"><dt class="text-iron-400">Mode</dt><dd class="text-white">{{ $topUp->gateway_mode === 'production' ? 'Production' : ($topUp->gateway_mode === 'sandbox' ? 'Sandbox' : '—') }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-iron-400">Status</dt><dd class="font-mono text-white">{{ $topUp->gateway_status ?? '—' }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-iron-400">Metode</dt><dd class="font-mono text-white">{{ $topUp->payment_type ?? '—' }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="shrink-0 text-iron-400">Transaction ID</dt><dd class="truncate font-mono text-xs text-white" title="{{ $topUp->gateway_transaction_id }}">{{ $topUp->gateway_transaction_id ?? '—' }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="shrink-0 text-iron-400">{{ $topUp->gateway === \App\PaymentGateway::Tripay ? 'Reference' : 'Transaction ID' }}</dt><dd class="truncate font-mono text-xs text-white" title="{{ $topUp->gateway_transaction_id }}">{{ $topUp->gateway_transaction_id ?? '—' }}</dd></div>
                 </dl>
                 <form method="POST" action="{{ route('admin.topups.sync', $topUp) }}" class="mt-4">
                     @csrf
                     <button type="submit" class="btn-block w-full bg-white/10 text-sm text-white hover:bg-white/15">
-                        <x-icon name="clock" /> Cek ulang status ke Midtrans
+                        <x-icon name="clock" /> Cek ulang status ke {{ $topUp->gateway->label() }}
                     </button>
                 </form>
                 <p class="mt-2 text-xs text-iron-500">Pakai ini kalau pemain sudah bayar tapi Coin belum masuk. Coin tidak akan masuk dua kali.</p>

@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\CoinTransactionType;
 use App\CustomCoinTopUp;
-use App\Exceptions\MidtransException;
+use App\Exceptions\PaymentGatewayException;
+use App\PaymentGateway;
 use App\Services\MidtransSnap;
+use App\Services\Tripay;
 use App\TopUpStatus;
 use Database\Factories\CoinTopUpFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,12 +20,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Top up Coin lewat Midtrans Snap (QRIS). Coin HANYA ditambahkan dari status yang sudah diverifikasi ke API Midtrans
- * (notifikasi webhook / cek status), tidak pernah dari callback browser.
+ * Top up Coin lewat QRIS Midtrans Snap atau Tripay. Coin HANYA ditambahkan dari status yang sudah diverifikasi
+ * ke API penyedia (notifikasi webhook / cek status), tidak pernah dari callback browser.
  */
 #[Fillable([
-    'code', 'player_id', 'coin_package_id', 'package_name', 'coin_amount', 'price', 'status',
-    'snap_token', 'snap_redirect_url', 'gateway_transaction_id', 'gateway_status', 'payment_type',
+    'code', 'player_id', 'coin_package_id', 'package_name', 'coin_amount', 'price', 'status', 'gateway', 'gateway_mode',
+    'snap_token', 'snap_redirect_url', 'checkout_url', 'qr_url', 'qr_string', 'gateway_transaction_id', 'gateway_status', 'payment_type',
     'note', 'expires_at', 'paid_at', 'reversed_at',
 ])]
 class CoinTopUp extends Model
@@ -39,6 +41,9 @@ class CoinTopUp extends Model
 
     /** transaction_status Midtrans setelah lunas yang membatalkan pembayaran. */
     private const REVERSAL_GATEWAY_STATUSES = ['refund', 'partial_refund', 'chargeback', 'partial_chargeback'];
+
+    /** Status Tripay yang berarti pembayaran tidak jadi. */
+    private const TRIPAY_UNPAID_STATUSES = ['EXPIRED' => TopUpStatus::Expired, 'FAILED' => TopUpStatus::Failed];
 
     /** Tanpa 0/O/1/I/L supaya tidak salah baca saat pemain komplain. */
     private const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -56,6 +61,7 @@ class CoinTopUp extends Model
             'coin_amount' => 'integer',
             'price' => 'integer',
             'status' => TopUpStatus::class,
+            'gateway' => PaymentGateway::class,
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
             'reversed_at' => 'datetime',
@@ -63,12 +69,14 @@ class CoinTopUp extends Model
     }
 
     /**
-     * Checkout paket: catat top up "Menunggu pembayaran". Token Snap diminta setelahnya oleh controller.
+     * Checkout paket: catat top up "Menunggu pembayaran". Transaksi di penyedia dibuat setelahnya oleh controller.
      */
-    public static function checkout(Player $player, CoinPackage $package): self
+    public static function checkout(Player $player, CoinPackage $package, PaymentGateway $gateway = PaymentGateway::Midtrans): self
     {
         return self::query()->create([
             'code' => self::generateUniqueCode(),
+            'gateway' => $gateway,
+            'gateway_mode' => $gateway->mode(),
             'player_id' => $player->id,
             'coin_package_id' => $package->id,
             'package_name' => $package->name,
@@ -82,10 +90,12 @@ class CoinTopUp extends Model
     /**
      * Checkout jumlah custom (tanpa paket): harga mengikuti kurs CustomCoinTopUp. Jumlahnya sudah divalidasi controller.
      */
-    public static function checkoutCustom(Player $player, int $coins): self
+    public static function checkoutCustom(Player $player, int $coins, PaymentGateway $gateway = PaymentGateway::Midtrans): self
     {
         return self::query()->create([
             'code' => self::generateUniqueCode(),
+            'gateway' => $gateway,
+            'gateway_mode' => $gateway->mode(),
             'player_id' => $player->id,
             'coin_package_id' => null,
             'package_name' => CustomCoinTopUp::PACKAGE_NAME,
@@ -97,22 +107,19 @@ class CoinTopUp extends Model
     }
 
     /**
-     * Ambil status terbaru dari Midtrans lalu terapkan. Bila transaksi tidak pernah dibuat di Midtrans
-     * dan batas waktunya lewat, top up ditandai kedaluwarsa.
+     * Ambil status terbaru dari penyedia tempat top up ini dibuat lalu terapkan. Bila transaksi tidak pernah
+     * dibuat di penyedia dan batas waktunya lewat, top up ditandai kedaluwarsa.
      *
-     * @throws MidtransException
+     * @throws PaymentGatewayException
      */
-    public function syncWithGateway(MidtransSnap $midtrans): void
+    public function syncWithGateway(): void
     {
-        $status = $midtrans->fetchStatus($this->code);
+        $applied = match ($this->gateway) {
+            PaymentGateway::Tripay => $this->syncWithTripay(app(Tripay::class)),
+            default => $this->syncWithMidtrans(app(MidtransSnap::class)),
+        };
 
-        if ($status !== null) {
-            $this->applyGatewayStatus($status);
-
-            return;
-        }
-
-        if ($this->isPending() && $this->isPastPaymentWindow()) {
+        if (! $applied && $this->isPending() && $this->isPastPaymentWindow()) {
             $this->transitionLocked(function (self $topUp): void {
                 if ($topUp->isPending()) {
                     $topUp->status = TopUpStatus::Expired;
@@ -126,7 +133,7 @@ class CoinTopUp extends Model
      *
      * @param  array<string, mixed>  $gateway  respons Status API Midtrans
      */
-    public function applyGatewayStatus(array $gateway): void
+    public function applyMidtransStatus(array $gateway): void
     {
         $this->transitionLocked(function (self $topUp) use ($gateway): void {
             if (($gateway['order_id'] ?? null) !== $topUp->code) {
@@ -156,8 +163,49 @@ class CoinTopUp extends Model
             match (true) {
                 $isPaid => $topUp->markPaid(),
                 in_array($transactionStatus, self::FAILED_GATEWAY_STATUSES, true) && $topUp->status === TopUpStatus::Paid => $topUp->reverse(),
-                in_array($transactionStatus, self::FAILED_GATEWAY_STATUSES, true) => $topUp->markUnpaid($transactionStatus),
+                in_array($transactionStatus, self::FAILED_GATEWAY_STATUSES, true) => $topUp->markUnpaid($transactionStatus === 'expire' ? TopUpStatus::Expired : TopUpStatus::Failed),
                 in_array($transactionStatus, self::REVERSAL_GATEWAY_STATUSES, true) && $topUp->status === TopUpStatus::Paid => $topUp->reverse(),
+                default => null,
+            };
+        });
+    }
+
+    /**
+     * Terapkan detail transaksi dari API Tripay. Idempoten seperti applyMidtransStatus().
+     *
+     * @param  array<string, mixed>  $gateway  data dari endpoint transaction/detail Tripay
+     */
+    public function applyTripayStatus(array $gateway): void
+    {
+        $this->transitionLocked(function (self $topUp) use ($gateway): void {
+            if (($gateway['merchant_ref'] ?? null) !== $topUp->code) {
+                Log::warning('Tripay: merchant_ref tidak cocok.', ['top_up' => $topUp->code, 'gateway_merchant_ref' => $gateway['merchant_ref'] ?? null]);
+
+                return;
+            }
+
+            $status = strtoupper((string) ($gateway['status'] ?? ''));
+
+            $topUp->gateway_status = strtolower($status);
+            $topUp->gateway_transaction_id = $gateway['reference'] ?? $topUp->gateway_transaction_id;
+            $topUp->payment_type = isset($gateway['payment_method']) ? strtolower((string) $gateway['payment_method']) : $topUp->payment_type;
+
+            /** amount = yang dibayar pemain (harga + biaya yang dibebankan ke pemain, bila ada). */
+            $paidForTopUp = (int) ($gateway['amount'] ?? 0) - (int) ($gateway['fee_customer'] ?? 0);
+
+            if ($status === 'PAID' && $paidForTopUp !== $topUp->price) {
+                Log::critical('Tripay: nominal dibayar tidak sama dengan harga top up. Coin tidak ditambahkan.', [
+                    'top_up' => $topUp->code, 'price' => $topUp->price, 'amount' => $gateway['amount'] ?? null, 'fee_customer' => $gateway['fee_customer'] ?? null,
+                ]);
+                $topUp->note = 'Nominal dari Tripay tidak cocok ('.($gateway['amount'] ?? '-').'). Periksa manual.';
+
+                return;
+            }
+
+            match (true) {
+                $status === 'PAID' => $topUp->markPaid(),
+                $status === 'REFUND' && $topUp->status === TopUpStatus::Paid => $topUp->reverse(),
+                isset(self::TRIPAY_UNPAID_STATUSES[$status]) => $topUp->markUnpaid(self::TRIPAY_UNPAID_STATUSES[$status]),
                 default => null,
             };
         });
@@ -174,11 +222,20 @@ class CoinTopUp extends Model
     }
 
     /**
-     * Popup pembayaran masih bisa dibuka.
+     * Pembayaran masih bisa dilanjutkan: belum lewat batas waktu, transaksinya sudah dibuat di penyedia,
+     * dan dibuat dengan mode kunci (Sandbox/Production) yang sedang dipakai.
      */
     public function canBePaid(): bool
     {
-        return $this->isPending() && filled($this->snap_token) && ! $this->isPastPaymentWindow();
+        if (! $this->isPending() || $this->isPastPaymentWindow()) {
+            return false;
+        }
+
+        return match ($this->gateway) {
+            PaymentGateway::Tripay => filled($this->gateway_transaction_id) && (filled($this->qr_url) || filled($this->checkout_url))
+                && $this->gateway_mode === PaymentGateway::Tripay->mode(),
+            default => filled($this->snap_token) && app(MidtransSnap::class)->issuedRedirectUrl($this->snap_redirect_url),
+        };
     }
 
     public function formattedPrice(): string
@@ -219,7 +276,7 @@ class CoinTopUp extends Model
     }
 
     /**
-     * Masih menunggu tapi batas waktunya sudah lewat — dicek ulang ke Midtrans oleh scheduler.
+     * Masih menunggu tapi batas waktunya sudah lewat — dicek ulang ke penyedia oleh scheduler.
      *
      * @param  Builder<self>  $query
      */
@@ -231,6 +288,40 @@ class CoinTopUp extends Model
     public function getRouteKeyName(): string
     {
         return 'code';
+    }
+
+    /**
+     * @return bool true bila status dari Midtrans diterapkan; false bila transaksinya belum ada di Midtrans.
+     *
+     * @throws PaymentGatewayException
+     */
+    private function syncWithMidtrans(MidtransSnap $midtrans): bool
+    {
+        $status = $midtrans->fetchStatus($this->code);
+
+        if ($status === null) {
+            return false;
+        }
+
+        $this->applyMidtransStatus($status);
+
+        return true;
+    }
+
+    /**
+     * @return bool true bila status dari Tripay diterapkan; false bila transaksinya belum pernah dibuat di Tripay.
+     *
+     * @throws PaymentGatewayException
+     */
+    private function syncWithTripay(Tripay $tripay): bool
+    {
+        if (blank($this->gateway_transaction_id)) {
+            return false;
+        }
+
+        $this->applyTripayStatus($tripay->fetchDetail($this->gateway_transaction_id));
+
+        return true;
     }
 
     /**
@@ -266,13 +357,13 @@ class CoinTopUp extends Model
         $this->paid_at = now();
     }
 
-    private function markUnpaid(string $transactionStatus): void
+    private function markUnpaid(TopUpStatus $status): void
     {
         if ($this->status !== TopUpStatus::Pending) {
             return;
         }
 
-        $this->status = $transactionStatus === 'expire' ? TopUpStatus::Expired : TopUpStatus::Failed;
+        $this->status = $status;
     }
 
     /**
@@ -284,7 +375,7 @@ class CoinTopUp extends Model
         $deducted = min($this->coin_amount, $wallet->coin_balance);
 
         if ($deducted > 0) {
-            $wallet->applyCoinChange(-$deducted, CoinTransactionType::TopUpReversal, "Top up {$this->code} dibatalkan Midtrans ({$this->gateway_status})", $this);
+            $wallet->applyCoinChange(-$deducted, CoinTransactionType::TopUpReversal, "Top up {$this->code} dibatalkan {$this->gateway->label()} ({$this->gateway_status})", $this);
         }
 
         $this->status = TopUpStatus::Reversed;
@@ -293,7 +384,7 @@ class CoinTopUp extends Model
         if ($deducted < $this->coin_amount) {
             $shortfall = $this->coin_amount - $deducted;
             $this->note = "Saldo pemain kurang saat pembatalan: {$shortfall} Coin tidak bisa ditarik (sudah terpakai).";
-            Log::warning("Midtrans: top up {$this->code} dibatalkan, {$shortfall} Coin sudah terpakai.");
+            Log::warning("{$this->gateway->label()}: top up {$this->code} dibatalkan, {$shortfall} Coin sudah terpakai.");
         }
     }
 

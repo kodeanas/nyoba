@@ -22,7 +22,7 @@
         },
         default => '#f2c14e',
     };
-    $itemImageUrl = $product->typeImageUrl('image_path');
+    $coverUrl = $product->coverImageUrl();
     $cheapestOption = $product->cheapestOption();
     $optionCount = count($product->purchaseOptions());
     /** Label diskon kartu: diskon terbesar di antara pilihan durasi. */
@@ -52,6 +52,9 @@
         @switch($type)
             @case(ProductDisplayType::Currency)
                 <span class="text-center">
+                    @if ($coverUrl)
+                        <img src="{{ $coverUrl }}" alt="" loading="lazy" data-pixel-image class="mx-auto mb-3 h-20 w-auto max-w-full object-contain transition group-hover:scale-105">
+                    @endif
                     <span class="block text-xs font-semibold uppercase tracking-widest text-iron-400">Balance</span>
                     <span class="mt-1 block font-display text-3xl text-gold-300 transition group-hover:scale-105">${{ number_format($details['amount'] ?? 0, 0, ',', '.') }}</span>
                 </span>
@@ -59,6 +62,9 @@
 
             @case(ProductDisplayType::Cosmetic)
                 <span class="w-full text-center font-mono text-sm">
+                    @if ($coverUrl)
+                        <img src="{{ $coverUrl }}" alt="" loading="lazy" data-pixel-image class="mx-auto mb-3 h-20 w-auto max-w-full object-contain transition group-hover:scale-105">
+                    @endif
                     <span class="block text-lg font-bold transition group-hover:scale-105" style="color: {{ $accent }}">{{ $details['tag_text'] ?? $product->name }}</span>
                     <span class="mt-2 block truncate text-xs text-iron-500"><span class="text-white">Steve</span> <span style="color: {{ $accent }}">{{ $details['tag_text'] ?? '' }}</span>: halo semua!</span>
                 </span>
@@ -66,8 +72,8 @@
 
             @case(ProductDisplayType::Item)
                 <span class="flex flex-col items-center gap-3">
-                    @if ($itemImageUrl)
-                        <img src="{{ $itemImageUrl }}" alt="" class="size-16 object-contain [image-rendering:pixelated] transition group-hover:scale-110">
+                    @if ($coverUrl)
+                        <img src="{{ $coverUrl }}" alt="" loading="lazy" data-pixel-image class="h-20 w-auto max-w-full object-contain transition group-hover:scale-110">
                     @else
                         <x-icon :name="$product->category->icon" class="size-12 text-(--accent) transition group-hover:scale-110" />
                     @endif

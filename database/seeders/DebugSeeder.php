@@ -139,7 +139,7 @@ class DebugSeeder extends Seeder
                 'price' => 9999000, 'sort_order' => 50,
                 'short_description' => 'Produk dengan nama, harga, dan daftar benefit yang sangat panjang untuk menguji tata letak kartu dan halaman detail di berbagai ukuran layar.',
                 'benefits' => ['Lure III', 'Luck of the Sea III', 'Mending', 'Unbreaking III', 'Peluang treasure +50%', 'Partikel ombak', 'Suara ombak saat menarik ikan', 'Tidak hilang saat mati', 'Bisa diwariskan ke teman satu clan'],
-                'type_attributes' => ['rarity' => 'Common', 'enchantments' => ['Lure III', 'Luck of the Sea III', 'Mending', 'Unbreaking III'], 'image_path' => null],
+                'type_attributes' => ['rarity' => 'Common', 'enchantments' => ['Lure III', 'Luck of the Sea III', 'Mending', 'Unbreaking III']],
                 'delivery_commands' => ['customrod give {player} penjaga-samudra'],
             ],
             'tags' => [

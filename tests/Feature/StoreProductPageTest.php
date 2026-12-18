@@ -78,6 +78,30 @@ class StoreProductPageTest extends TestCase
             ->assertSeeInOrder(['Enchant', 'Lure III', 'Luck of the Sea III', 'Mending']);
     }
 
+    public function test_list_shows_only_the_first_image_and_the_detail_page_shows_all(): void
+    {
+        Product::query()->where('slug', 'joran-leviathan')->sole()->update(['images' => ['products/utama.png', 'products/kedua.png']]);
+
+        $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'NalaBlu', 'edition' => 'java']])
+            ->get(route('evertalemc.store.category', 'fishing-rod'))
+            ->assertSee('storage/products/utama.png', false)
+            ->assertDontSee('storage/products/kedua.png', false);
+
+        $this->visitAsPlayer('fishing-rod', 'joran-leviathan')
+            ->assertSeeInOrder(['storage/products/utama.png', 'storage/products/kedua.png'], false)
+            ->assertSee('Gambar berikutnya');
+    }
+
+    public function test_rank_keeps_its_icon_in_front_of_the_extra_images(): void
+    {
+        $product = Product::query()->where('slug', 'lunaris')->sole();
+        $product->update(['images' => ['products/kit.png']]);
+
+        $this->assertStringContainsString('images/ranks/', (string) $product->coverImageUrl());
+        $this->visitAsPlayer('rank', 'lunaris')
+            ->assertSeeInOrder(['Ikon Lunaris', 'storage/products/kit.png'], false);
+    }
+
     public function test_tag_detail_previews_the_tag_with_the_player_name(): void
     {
         $this->visitAsPlayer('tags', 'legend')

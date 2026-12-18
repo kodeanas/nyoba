@@ -12,7 +12,7 @@
     $quote = ($quotes ?? [PurchaseQuote::fullPrice($product->purchaseOptions()[0])])[0];
     $items = $product->bundleItems();
     $bundleValue = $product->bundleValue();
-    $imageUrl = $product->typeImageUrl('image_path');
+    $imageUrl = $product->coverImageUrl();
     $shownItems = array_slice($items, 0, 4);
     $hiddenItemCount = count($items) - count($shownItems);
     /** Coret: total harga satuan bila lebih mahal; selain itu harga normal paket bila sedang diskon. */
@@ -37,7 +37,7 @@
 
     @if ($imageUrl)
         <a href="{{ $detailUrl }}" class="relative mt-4 grid min-h-28 place-items-center rounded-xl bg-ink-950/60 px-3 py-4 ring-1 ring-white/5" tabindex="-1" aria-hidden="true">
-            <img src="{{ $imageUrl }}" alt="" loading="lazy" class="max-h-24 w-auto object-contain [image-rendering:pixelated] transition group-hover:scale-105">
+            <img src="{{ $imageUrl }}" alt="" loading="lazy" class="max-h-24 w-auto object-contain transition group-hover:scale-105" data-pixel-image>
         </a>
     @endif
 

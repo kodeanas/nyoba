@@ -38,7 +38,7 @@ enum ProductDisplayType: string
     }
 
     /**
-     * Gambar yang di-upload untuk tipe ini: key di type_attributes => label form.
+     * Gambar berperan khusus untuk tipe ini: key di type_attributes => label form. Gambar biasa ada di products.images.
      *
      * @return array<string, string>
      */
@@ -46,8 +46,6 @@ enum ProductDisplayType: string
     {
         return match ($this) {
             self::Rank => ['icon_path' => 'Ikon rank', 'prefix_path' => 'Gambar prefix'],
-            self::Item => ['image_path' => 'Gambar item'],
-            self::Bundle => ['image_path' => 'Gambar paket'],
             default => [],
         };
     }

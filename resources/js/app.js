@@ -727,7 +727,164 @@ document.querySelectorAll('[data-discount]').forEach((section) => {
 });
 
 /**
- * Upload gambar produk: [data-image-input] menampilkan preview file terpilih di [data-image-preview];
+ * Gambar produk: pixel art kecil (maks 128 px) tetap tajam saat dibesarkan; foto/render besar dibiarkan halus.
+ */
+document.querySelectorAll('[data-pixel-image]').forEach((image) => {
+    const apply = () => {
+        if (Math.max(image.naturalWidth, image.naturalHeight) <= 128) {
+            image.style.imageRendering = 'pixelated';
+        }
+    };
+
+    if (image.complete) {
+        apply();
+    } else {
+        image.addEventListener('load', apply, { once: true });
+    }
+});
+
+/**
+ * Slider gambar di detail produk: geser langsung (scroll-snap), tombol [data-slider-step], atau [data-slider-thumbnail].
+ */
+document.querySelectorAll('[data-product-slider]').forEach((slider) => {
+    const track = slider.querySelector('[data-slider-track]');
+    const steps = slider.querySelectorAll('[data-slider-step]');
+    const thumbnails = [...slider.querySelectorAll('[data-slider-thumbnail]')];
+
+    if (thumbnails.length === 0) {
+        return;
+    }
+
+    const currentIndex = () => Math.round(track.scrollLeft / track.clientWidth);
+    const goTo = (index) => {
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        track.scrollTo({ left: index * track.clientWidth, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    };
+    const update = () => {
+        const index = currentIndex();
+        thumbnails.forEach((thumbnail, position) => thumbnail.setAttribute('aria-current', String(position === index)));
+        steps.forEach((step) => {
+            const target = index + Number(step.dataset.sliderStep);
+            step.disabled = target < 0 || target >= thumbnails.length;
+        });
+    };
+
+    thumbnails.forEach((thumbnail, index) => thumbnail.addEventListener('click', () => goTo(index)));
+    steps.forEach((step) => step.addEventListener('click', () => goTo(currentIndex() + Number(step.dataset.sliderStep))));
+    track.addEventListener('scroll', update, { passive: true });
+    update();
+});
+
+/**
+ * Gambar produk di admin: kumpulkan file dari beberapa kali pilih, urutkan (seret / panah), hapus.
+ * Setiap perubahan menyusun ulang isi input file sesuai urutan tampil, sehingga "new:N" selalu = file ke-N.
+ */
+document.querySelectorAll('[data-product-images]').forEach((section) => {
+    const list = section.querySelector('[data-images-list]');
+    const input = section.querySelector('[data-images-input]');
+    const template = section.querySelector('[data-image-template]');
+    const message = section.querySelector('[data-images-message]');
+    const maxImages = Number(section.dataset.maxImages);
+    const files = new Map();
+    let dragged = null;
+
+    const items = () => [...list.querySelectorAll('[data-image-item]')];
+
+    const sync = () => {
+        const transfer = new DataTransfer();
+
+        items().forEach((item, index, all) => {
+            if (files.has(item)) {
+                item.querySelector('[data-image-token]').value = `new:${transfer.files.length}`;
+                transfer.items.add(files.get(item));
+            }
+            item.querySelector('[data-image-move="-1"]').disabled = index === 0;
+            item.querySelector('[data-image-move="1"]').disabled = index === all.length - 1;
+        });
+
+        input.files = transfer.files;
+    };
+
+    const showMessage = (text) => {
+        message.textContent = text;
+        message.hidden = text === '';
+    };
+
+    input.addEventListener('change', () => {
+        const room = Math.max(maxImages - items().length, 0);
+        const chosen = [...input.files];
+
+        chosen.slice(0, room).forEach((file) => {
+            const item = template.content.querySelector('[data-image-item]').cloneNode(true);
+            item.querySelector('img').src = URL.createObjectURL(file);
+            files.set(item, file);
+            list.append(item);
+        });
+
+        showMessage(chosen.length > room ? `Maksimal ${maxImages} gambar per produk. Sisanya tidak ditambahkan.` : '');
+        sync();
+    });
+
+    list.addEventListener('click', (event) => {
+        const item = event.target.closest('[data-image-item]');
+        const moveButton = event.target.closest('[data-image-move]');
+
+        if (moveButton) {
+            if (moveButton.dataset.imageMove === '-1') {
+                item.previousElementSibling?.before(item);
+            } else {
+                item.nextElementSibling?.after(item);
+            }
+            sync();
+            (moveButton.disabled ? item.querySelector('[data-image-move]:not(:disabled)') : moveButton)?.focus();
+        } else if (event.target.closest('[data-image-delete]')) {
+            if (files.has(item)) {
+                URL.revokeObjectURL(item.querySelector('img').src);
+                files.delete(item);
+            }
+            item.remove();
+            showMessage('');
+            sync();
+        }
+    });
+
+    list.addEventListener('dragstart', (event) => {
+        dragged = event.target.closest('[data-image-item]');
+        event.dataTransfer.effectAllowed = 'move';
+        dragged?.classList.add('opacity-40');
+    });
+
+    list.addEventListener('dragover', (event) => {
+        if (!dragged) {
+            return;
+        }
+
+        event.preventDefault();
+        const target = event.target.closest('[data-image-item]');
+
+        if (target && target !== dragged) {
+            const all = items();
+            if (all.indexOf(dragged) < all.indexOf(target)) {
+                target.after(dragged);
+            } else {
+                target.before(dragged);
+            }
+        }
+    });
+
+    list.addEventListener('drop', (event) => dragged && event.preventDefault());
+
+    list.addEventListener('dragend', () => {
+        dragged?.classList.remove('opacity-40');
+        dragged = null;
+        sync();
+    });
+
+    sync();
+});
+
+/**
+ * Upload ikon & prefix rank: [data-image-input] menampilkan preview file terpilih di [data-image-preview];
  * centang [data-image-remove] meredupkan gambar lama (dan batal bila memilih file baru).
  */
 document.querySelectorAll('[data-image-upload]').forEach((field) => {

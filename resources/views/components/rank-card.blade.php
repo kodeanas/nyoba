@@ -12,7 +12,7 @@
     $detailUrl ??= $product->storeUrl();
     $rank = $product->type_attributes ?? [];
     $color = $rank['color'] ?? '#f2c14e';
-    $iconUrl = $product->typeImageUrl('icon_path');
+    $iconUrl = $product->coverImageUrl();
     $prefixUrl = $product->typeImageUrl('prefix_path');
     $quotes = collect($quotes ?? array_map(PurchaseQuote::fullPrice(...), $product->purchaseOptions()));
     $availableQuotes = $quotes->filter->isAvailable();
@@ -45,7 +45,7 @@
     <a href="{{ $detailUrl }}" class="relative mx-auto mt-4 grid size-24 place-items-center" tabindex="-1" aria-hidden="true">
         @if ($iconUrl)
             <img src="{{ $iconUrl }}" alt="" loading="lazy" decoding="async"
-                class="size-24 [image-rendering:pixelated] drop-shadow-[0_8px_16px_rgb(0_0_0/0.5)] transition group-hover:scale-110">
+                data-pixel-image class="size-24 object-contain drop-shadow-[0_8px_16px_rgb(0_0_0/0.5)] transition group-hover:scale-110">
         @else
             <x-icon name="crown" class="size-16 text-(--rank) transition group-hover:scale-110" />
         @endif

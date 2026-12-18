@@ -15,6 +15,7 @@ use App\ProductOption;
 use App\Rupiah;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -31,6 +32,9 @@ class ProductRequest extends FormRequest
     private const LUCKPERMS_GROUP = 'regex:/^[a-z0-9_.-]+$/';
 
     private const MAX_IMAGE_KILOBYTES = 2048;
+
+    /** Jumlah gambar per produk (di luar ikon & prefix rank). */
+    public const MAX_IMAGES = 8;
 
     public function authorize(): bool
     {
@@ -181,13 +185,18 @@ class ProductRequest extends FormRequest
     }
 
     /**
-     * Upload gambar sesuai tipe (ikon/prefix rank, gambar item). Gambar lama tetap dipakai bila tidak di-upload ulang.
+     * Gambar produk (urutannya di image_order) dan gambar khusus tipe (ikon/prefix rank).
      *
      * @return array<string, array<mixed>>
      */
     private function imageRules(): array
     {
-        $rules = [];
+        $rules = [
+            'gallery_images' => ['array'],
+            'gallery_images.*' => ['image', 'mimes:png,jpg,jpeg,webp,gif', 'max:'.self::MAX_IMAGE_KILOBYTES],
+            'image_order' => ['array'],
+            'image_order.*' => ['nullable', 'string', 'max:255'],
+        ];
 
         foreach (array_keys($this->selectedDisplayType()?->imageFields() ?? []) as $key) {
             $rules["images.{$key}"] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,gif', 'max:'.self::MAX_IMAGE_KILOBYTES];
@@ -195,6 +204,38 @@ class ProductRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * Gambar produk sesuai urutan di form: path gambar lama atau file baru ("new:N" di image_order = gallery_images[N]).
+     * Path yang bukan milik produk ini diabaikan; file baru tanpa urutan ditaruh paling belakang.
+     *
+     * @return list<string|UploadedFile>
+     */
+    public function orderedImages(): array
+    {
+        $product = $this->route('product');
+        $savedPaths = $product instanceof Product ? $product->images ?? [] : [];
+        $uploads = array_filter((array) $this->file('gallery_images', []), fn (mixed $file): bool => $file instanceof UploadedFile);
+        $order = $this->has('image_order') ? array_unique(array_filter((array) $this->input('image_order'), is_string(...))) : $savedPaths;
+        $images = [];
+
+        foreach ($order as $token) {
+            if (in_array($token, $savedPaths, true)) {
+                $images[] = $token;
+
+                continue;
+            }
+
+            $index = str_starts_with($token, 'new:') ? substr($token, 4) : null;
+
+            if ($index !== null && isset($uploads[$index])) {
+                $images[] = $uploads[$index];
+                unset($uploads[$index]);
+            }
+        }
+
+        return [...$images, ...array_values($uploads)];
     }
 
     /**
@@ -237,7 +278,8 @@ class ProductRequest extends FormRequest
             'type_attributes.rarity' => 'kelangkaan',
             'type_attributes.enchantments' => 'enchant',
             'type_attributes.enchantments.*' => 'enchant',
-            'images.image_path' => 'gambar item',
+            'gallery_images' => 'gambar produk',
+            'gallery_images.*' => 'gambar produk',
             'type_attributes.tag_text' => 'teks tag',
             'type_attributes.items' => 'isi paket',
             'available_from' => 'mulai dijual',
@@ -385,6 +427,11 @@ class ProductRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 $this->validateRankUpgradeIdentity($validator);
+            },
+            function (Validator $validator): void {
+                if (count($this->orderedImages()) > self::MAX_IMAGES) {
+                    $validator->errors()->add('gallery_images', 'Maksimal '.self::MAX_IMAGES.' gambar per produk.');
+                }
             },
             function (Validator $validator): void {
                 if ($this->isBundle() && ! $validator->errors()->has('type_attributes*')) {

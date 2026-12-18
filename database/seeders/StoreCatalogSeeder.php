@@ -167,7 +167,7 @@ class StoreCatalogSeeder extends Seeder
 
     private function seedFishingRods(Server $server): void
     {
-        /** Item custom. image_path masih kosong — upload gambar lewat admin nanti. */
+        /** Item custom. Gambar di-upload lewat admin nanti. */
         $rods = [
             [
                 'slug' => 'joran-nelayan', 'name' => 'Joran Nelayan', 'rarity' => 'Rare', 'price' => 20000, 'badge' => null,
@@ -199,7 +199,6 @@ class StoreCatalogSeeder extends Seeder
                 'type_attributes' => [
                     'rarity' => $rod['rarity'],
                     'enchantments' => $rod['enchantments'],
-                    'image_path' => null,
                 ],
                 'delivery_commands' => ["customrod give {player} {$rod['slug']}"],
                 'sort_order' => $sortOrder + 1,

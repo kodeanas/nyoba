@@ -186,7 +186,6 @@
                                 </select>
                                 @error('type_attributes.rarity') <p class="admin-error">{{ $message }}</p> @enderror
                             </div>
-                            @include('admin.products.image-upload-field', ['key' => 'image_path', 'label' => 'Gambar item', 'hint' => 'PNG/JPG/WEBP/GIF, maks. 2 MB.'])
                         </div>
                         <div>
                             <label for="item_enchantments" class="admin-label">Enchant <span class="font-normal normal-case tracking-normal text-iron-500">(satu per baris, opsional)</span></label>
@@ -220,6 +219,8 @@
                 @endswitch
             </fieldset>
         @endforeach
+
+        @include('admin.products.images-section')
 
         {{-- Benefit --}}
         <section class="card p-5 sm:p-6">

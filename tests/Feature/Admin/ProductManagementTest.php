@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\DiscountType;
+use App\Http\Requests\Admin\ProductRequest;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\ProductDisplayType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -324,73 +326,146 @@ class ProductManagementTest extends TestCase
         ]);
     }
 
-    private function itemWithImage(ProductCategory $category, string $imagePath): Product
+    private function itemWithImages(ProductCategory $category, string ...$imagePaths): Product
     {
         return Product::factory()->for($category, 'category')->create([
             'slug' => 'joran-badai',
-            'type_attributes' => ['rarity' => 'Epic', 'image_path' => $imagePath],
+            'type_attributes' => ['rarity' => 'Epic'],
+            'images' => $imagePaths,
         ]);
     }
 
-    public function test_admin_can_upload_an_item_image(): void
+    public function test_uploaded_images_are_stored_in_upload_order(): void
     {
         Storage::fake('public');
 
         $this->post(route('admin.products.store'), $this->validItemPayload($this->itemCategory(), [
-            'images' => ['image_path' => UploadedFile::fake()->image('joran.png', 64, 64)],
+            'gallery_images' => [UploadedFile::fake()->image('depan.png', 64, 64), UploadedFile::fake()->image('samping.jpg', 64, 64)],
         ]))->assertSessionHasNoErrors();
 
         $product = Product::query()->sole();
-        $path = $product->type_attributes['image_path'];
 
-        $this->assertStringStartsWith(Product::IMAGE_DIRECTORY.'/', $path);
-        Storage::disk('public')->assertExists($path);
-        $this->assertSame(asset('storage/'.$path), $product->typeImageUrl('image_path'));
+        $this->assertCount(2, $product->images);
+        $this->assertStringEndsWith('.png', $product->images[0]);
+        $this->assertStringEndsWith('.jpg', $product->images[1]);
+        $this->assertStringStartsWith(Product::IMAGE_DIRECTORY.'/', $product->images[0]);
+        Storage::disk('public')->assertExists($product->images);
+        $this->assertSame(asset('storage/'.$product->images[0]), $product->coverImageUrl());
         $this->assertSame(['Lure III', 'Mending'], $product->type_attributes['enchantments']);
     }
 
-    public function test_updating_without_a_new_upload_keeps_the_current_image(): void
+    public function test_updating_without_image_fields_keeps_the_current_images(): void
     {
         Storage::fake('public');
         $category = $this->itemCategory();
-        $product = $this->itemWithImage($category, 'products/lama.png');
+        $product = $this->itemWithImages($category, 'products/a.png', 'products/b.png');
 
         $this->put(route('admin.products.update', $product), $this->validItemPayload($category, ['slug' => 'joran-badai']))
             ->assertSessionHasNoErrors();
 
+        $this->assertSame(['products/a.png', 'products/b.png'], $product->fresh()->images);
+    }
+
+    public function test_admin_can_reorder_images_and_place_a_new_one_first(): void
+    {
+        Storage::fake('public');
+        $category = $this->itemCategory();
+        $product = $this->itemWithImages($category, 'products/a.png', 'products/b.png');
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
+            'slug' => 'joran-badai',
+            'gallery_images' => [UploadedFile::fake()->image('baru.jpg')],
+            'image_order' => ['', 'new:0', 'products/b.png', 'products/a.png'],
+        ]))->assertSessionHasNoErrors();
+
+        $images = $product->fresh()->images;
+        $this->assertCount(3, $images);
+        $this->assertStringEndsWith('.jpg', $images[0]);
+        $this->assertSame(['products/b.png', 'products/a.png'], array_slice($images, 1));
+    }
+
+    public function test_removed_images_are_deleted_and_the_rest_are_kept(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('products/a.png', 'x');
+        Storage::disk('public')->put('products/b.png', 'x');
+        $category = $this->itemCategory();
+        $product = $this->itemWithImages($category, 'products/a.png', 'products/b.png');
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
+            'slug' => 'joran-badai',
+            'image_order' => ['', 'products/b.png'],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(['products/b.png'], $product->fresh()->images);
+        Storage::disk('public')->assertMissing('products/a.png');
+        Storage::disk('public')->assertExists('products/b.png');
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
+            'slug' => 'joran-badai',
+            'image_order' => [''],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertNull($product->fresh()->images);
+        Storage::disk('public')->assertMissing('products/b.png');
+    }
+
+    public function test_image_paths_of_other_products_are_ignored(): void
+    {
+        Storage::fake('public');
+        $category = $this->itemCategory();
+        $product = $this->itemWithImages($category, 'products/a.png');
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
+            'slug' => 'joran-badai',
+            'image_order' => ['', 'products/milik-produk-lain.png', '../.env', 'new:5', 'products/a.png'],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(['products/a.png'], $product->fresh()->images);
+    }
+
+    public function test_a_product_cannot_have_more_than_the_maximum_number_of_images(): void
+    {
+        Storage::fake('public');
+        $category = $this->itemCategory();
+        $paths = array_map(fn (int $number): string => "products/{$number}.png", range(1, ProductRequest::MAX_IMAGES));
+        $product = $this->itemWithImages($category, ...$paths);
+
+        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
+            'slug' => 'joran-badai',
+            'gallery_images' => [UploadedFile::fake()->image('lebih.png')],
+            'image_order' => ['', ...$paths, 'new:0'],
+        ]))->assertSessionHasErrors('gallery_images');
+
+        $this->assertSame($paths, $product->fresh()->images);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_edit_form_lists_images_in_order(): void
+    {
+        $product = $this->itemWithImages($this->itemCategory(), 'products/b.png', 'products/a.png');
+
+        $this->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertSeeInOrder(['Gambar produk', 'value="products/b.png"', 'value="products/a.png"'], false);
+    }
+
+    public function test_migration_moves_the_single_image_to_the_image_list_and_back(): void
+    {
+        $product = $this->itemWithImages($this->itemCategory());
+        $migration = require database_path('migrations/2026_12_18_184709_add_images_to_products_table.php');
+        $migration->down();
+        DB::table('products')->where('id', $product->id)->update(['type_attributes' => json_encode(['rarity' => 'Epic', 'image_path' => 'products/lama.png'])]);
+
+        $migration->up();
+
+        $this->assertSame(['products/lama.png'], $product->fresh()->images);
+        $this->assertSame(['rarity' => 'Epic'], $product->fresh()->type_attributes);
+
+        $migration->down();
+
         $this->assertSame('products/lama.png', $product->fresh()->type_attributes['image_path']);
-    }
-
-    public function test_uploading_a_new_image_replaces_and_deletes_the_old_one(): void
-    {
-        Storage::fake('public');
-        Storage::disk('public')->put('products/lama.png', 'x');
-        $category = $this->itemCategory();
-        $product = $this->itemWithImage($category, 'products/lama.png');
-
-        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
-            'slug' => 'joran-badai',
-            'images' => ['image_path' => UploadedFile::fake()->image('baru.png')],
-        ]))->assertSessionHasNoErrors();
-
-        Storage::disk('public')->assertMissing('products/lama.png');
-        Storage::disk('public')->assertExists($product->fresh()->type_attributes['image_path']);
-    }
-
-    public function test_admin_can_remove_an_image(): void
-    {
-        Storage::fake('public');
-        Storage::disk('public')->put('products/lama.png', 'x');
-        $category = $this->itemCategory();
-        $product = $this->itemWithImage($category, 'products/lama.png');
-
-        $this->put(route('admin.products.update', $product), $this->validItemPayload($category, [
-            'slug' => 'joran-badai',
-            'remove_images' => ['image_path' => '1'],
-        ]))->assertSessionHasNoErrors();
-
-        Storage::disk('public')->assertMissing('products/lama.png');
-        $this->assertNull($product->fresh()->type_attributes['image_path']);
+        $migration->up();
     }
 
     public function test_bundled_rank_images_are_never_deleted_when_replaced(): void
@@ -417,8 +492,8 @@ class ProductManagementTest extends TestCase
         Storage::fake('public');
 
         $this->post(route('admin.products.store'), $this->validItemPayload($this->itemCategory(), [
-            'images' => ['image_path' => UploadedFile::fake()->create('virus.php', 10, 'text/x-php')],
-        ]))->assertSessionHasErrors('images.image_path');
+            'gallery_images' => [UploadedFile::fake()->create('virus.php', 10, 'text/x-php')],
+        ]))->assertSessionHasErrors('gallery_images.0');
 
         $this->assertDatabaseCount('products', 0);
         $this->assertSame([], Storage::disk('public')->allFiles());
@@ -428,7 +503,7 @@ class ProductManagementTest extends TestCase
     {
         Storage::fake('public');
         Storage::disk('public')->put('products/joran.png', 'x');
-        $product = $this->itemWithImage($this->itemCategory(), 'products/joran.png');
+        $product = $this->itemWithImages($this->itemCategory(), 'products/joran.png');
 
         $this->delete(route('admin.products.destroy', $product))->assertSessionHas('status');
 

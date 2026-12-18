@@ -89,68 +89,118 @@
 
         <div class="mt-5 grid gap-6 lg:grid-cols-[1fr_24rem] lg:items-start">
             {{-- HP: visual → ringkasan & beli → detail. Desktop: detail di kiri, ringkasan menempel di kanan. --}}
-                {{-- Visual per tipe --}}
-                <section class="card relative grid min-h-72 min-w-0 place-items-center overflow-hidden px-6 py-10 lg:col-start-1" aria-label="Tampilan {{ $product->name }}">
+                {{--
+                    Gambar produk + visual per tipe dalam satu slider (geser, panah, thumbnail; perilakunya di app.js, [data-product-slider]).
+                    Rank: ikon & prefix di depan. Balance/tag: gambar dulu, lalu visualnya. Selain itu ikon pengganti hanya bila belum ada gambar.
+                --}}
+                @php
+                    $imageUrls = $product->imageUrls();
+                    $hasTypeVisual = $imageUrls === [] || match ($type) {
+                        ProductDisplayType::Rank => $product->typeImageUrl('icon_path') !== null || $product->typeImageUrl('prefix_path') !== null,
+                        ProductDisplayType::Currency, ProductDisplayType::Cosmetic => true,
+                        default => false,
+                    };
+                    /** null = visual per tipe, selain itu URL gambar. */
+                    $slides = match (true) {
+                        ! $hasTypeVisual => $imageUrls,
+                        $type === ProductDisplayType::Rank => [null, ...$imageUrls],
+                        default => [...$imageUrls, null],
+                    };
+                    $hasSlider = count($slides) > 1;
+                    $visualLabel = match ($type) {
+                        ProductDisplayType::Item => $details['rarity'] ?? null,
+                        ProductDisplayType::Bundle => count($bundleItems).' produk',
+                        default => null,
+                    };
+                    $arrowClass = 'absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-ink-950/80 text-white ring-1 ring-white/15 transition hover:text-gold-300 disabled:pointer-events-none disabled:opacity-30';
+                @endphp
+                <section class="card relative min-w-0 overflow-hidden lg:col-start-1" aria-label="Tampilan {{ $product->name }}" data-product-slider>
                     <div class="pointer-events-none absolute top-1/2 left-1/2 size-80 -translate-1/2 rounded-full bg-(--accent) opacity-20 blur-3xl"></div>
 
-                    @switch($type)
-                        @case(ProductDisplayType::Rank)
-                            <div class="relative flex flex-col items-center gap-6">
-                                @if ($iconUrl = $product->typeImageUrl('icon_path'))
-                                    <img src="{{ $iconUrl }}" alt="Ikon {{ $product->name }}" class="size-40 [image-rendering:pixelated] drop-shadow-[0_12px_24px_rgb(0_0_0/0.6)] sm:size-48">
-                                @else
-                                    <x-icon name="crown" class="size-32 text-(--accent)" />
-                                @endif
-                                @if ($prefixUrl = $product->typeImageUrl('prefix_path'))
-                                    <img src="{{ $prefixUrl }}" alt="Prefix {{ $product->name }}" class="h-12 w-auto [image-rendering:pixelated] sm:h-14">
-                                @endif
-                            </div>
-                            @break
+                    <div class="relative">
+                        <div class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]" data-slider-track @if ($hasSlider) tabindex="0" role="group" aria-label="Gambar {{ $product->name }}, geser untuk melihat lainnya" @endif>
+                            @foreach ($slides as $slideUrl)
+                                <div class="grid min-h-72 w-full shrink-0 snap-center grid-cols-1 place-items-center px-6 py-10">
+                                    @if ($slideUrl)
+                                        <img src="{{ $slideUrl }}" alt="{{ $product->name }}" data-pixel-image @if (! $loop->first) loading="lazy" @endif
+                                            class="h-52 w-full object-contain drop-shadow-[0_12px_24px_rgb(0_0_0/0.6)] sm:h-72">
+                                    @else
+                                        @switch($type)
+                                            @case(ProductDisplayType::Rank)
+                                                <div class="relative flex flex-col items-center gap-6">
+                                                    @if ($iconUrl = $product->typeImageUrl('icon_path'))
+                                                        <img src="{{ $iconUrl }}" alt="Ikon {{ $product->name }}" class="size-40 [image-rendering:pixelated] drop-shadow-[0_12px_24px_rgb(0_0_0/0.6)] sm:size-48">
+                                                    @else
+                                                        <x-icon name="crown" class="size-32 text-(--accent)" />
+                                                    @endif
+                                                    @if ($prefixUrl = $product->typeImageUrl('prefix_path'))
+                                                        <img src="{{ $prefixUrl }}" alt="Prefix {{ $product->name }}" class="h-12 w-auto [image-rendering:pixelated] sm:h-14">
+                                                    @endif
+                                                </div>
+                                                @break
 
-                        @case(ProductDisplayType::Currency)
-                            <div class="relative text-center">
-                                <p class="text-sm font-semibold uppercase tracking-[0.3em] text-iron-400">Balance in-game</p>
-                                <p class="mt-2 font-display text-5xl text-gold-300 sm:text-7xl">${{ $formatNumber((int) ($details['amount'] ?? 0)) }}</p>
-                            </div>
-                            @break
+                                            @case(ProductDisplayType::Currency)
+                                                <div class="relative text-center">
+                                                    <p class="text-sm font-semibold uppercase tracking-[0.3em] text-iron-400">Balance in-game</p>
+                                                    <p class="mt-2 font-display text-5xl text-gold-300 sm:text-7xl">${{ $formatNumber((int) ($details['amount'] ?? 0)) }}</p>
+                                                </div>
+                                                @break
 
-                        @case(ProductDisplayType::Cosmetic)
-                            <div class="relative w-full max-w-md text-center font-mono">
-                                <p class="text-4xl font-bold sm:text-5xl" style="color: {{ $accent }}">{{ $details['tag_text'] ?? $product->name }}</p>
-                                <div class="mt-8 rounded-lg bg-ink-950/80 px-4 py-3 text-left text-sm ring-1 ring-white/10">
-                                    <p class="text-iron-500">Preview chat</p>
-                                    <p class="mt-1 truncate"><span class="text-white">{{ $player['name'] }}</span> <span style="color: {{ $accent }}">{{ $details['tag_text'] ?? '' }}</span><span class="text-iron-400">: halo semua!</span></p>
+                                            @case(ProductDisplayType::Cosmetic)
+                                                <div class="relative w-full max-w-md text-center font-mono">
+                                                    <p class="text-4xl font-bold sm:text-5xl" style="color: {{ $accent }}">{{ $details['tag_text'] ?? $product->name }}</p>
+                                                    <div class="mt-8 rounded-lg bg-ink-950/80 px-4 py-3 text-left text-sm ring-1 ring-white/10">
+                                                        <p class="text-iron-500">Preview chat</p>
+                                                        <p class="mt-1 truncate"><span class="text-white">{{ $player['name'] }}</span> <span style="color: {{ $accent }}">{{ $details['tag_text'] ?? '' }}</span><span class="text-iron-400">: halo semua!</span></p>
+                                                    </div>
+                                                </div>
+                                                @break
+
+                                            @case(ProductDisplayType::Item)
+                                                <div class="relative flex flex-col items-center gap-5">
+                                                    <x-icon :name="$category->icon" class="size-32 text-(--accent)" />
+                                                </div>
+                                                @break
+
+                                            @case(ProductDisplayType::Bundle)
+                                                <div class="relative flex flex-col items-center gap-5">
+                                                    <x-icon name="package" class="size-32 text-(--accent)" />
+                                                </div>
+                                                @break
+
+                                            @default
+                                                <x-icon :name="$category->icon" class="relative size-32 text-gold-300" />
+                                        @endswitch
+                                    @endif
                                 </div>
-                            </div>
-                            @break
+                            @endforeach
+                        </div>
 
-                        @case(ProductDisplayType::Item)
-                            <div class="relative flex flex-col items-center gap-5">
-                                @if ($imageUrl = $product->typeImageUrl('image_path'))
-                                    <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="size-40 object-contain [image-rendering:pixelated] drop-shadow-[0_12px_24px_rgb(0_0_0/0.6)] sm:size-48">
-                                @else
-                                    <x-icon :name="$category->icon" class="size-32 text-(--accent)" />
-                                @endif
-                                @if (! empty($details['rarity']))
-                                    <span class="rounded-full border-2 border-(--accent)/50 px-4 py-1 text-sm font-black uppercase tracking-widest text-(--accent)">{{ $details['rarity'] }}</span>
-                                @endif
-                            </div>
-                            @break
+                        @if ($hasSlider)
+                            <button type="button" data-slider-step="-1" aria-label="Gambar sebelumnya" class="{{ $arrowClass }} left-3"><x-icon name="arrow-right" class="size-5 rotate-180" /></button>
+                            <button type="button" data-slider-step="1" aria-label="Gambar berikutnya" class="{{ $arrowClass }} right-3"><x-icon name="arrow-right" class="size-5" /></button>
+                        @endif
+                    </div>
 
-                        @case(ProductDisplayType::Bundle)
-                            <div class="relative flex flex-col items-center gap-5">
-                                @if ($imageUrl = $product->typeImageUrl('image_path'))
-                                    <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="max-h-48 w-auto object-contain [image-rendering:pixelated] drop-shadow-[0_12px_24px_rgb(0_0_0/0.6)]">
-                                @else
-                                    <x-icon name="package" class="size-32 text-(--accent)" />
-                                @endif
-                                <span class="rounded-full border-2 border-(--accent)/50 px-4 py-1 text-sm font-black uppercase tracking-widest text-(--accent)">{{ count($bundleItems) }} produk</span>
-                            </div>
-                            @break
+                    @if ($visualLabel)
+                        <p class="relative -mt-4 pb-6 text-center"><span class="inline-block rounded-full border-2 border-(--accent)/50 px-4 py-1 text-sm font-black uppercase tracking-widest text-(--accent)">{{ $visualLabel }}</span></p>
+                    @endif
 
-                        @default
-                            <x-icon :name="$category->icon" class="relative size-32 text-gold-300" />
-                    @endswitch
+                    @if ($hasSlider)
+                        <div class="relative flex gap-2 overflow-x-auto border-t border-white/8 bg-ink-950/40 p-3">
+                            @foreach ($slides as $slideUrl)
+                                @php $thumbnailUrl = $slideUrl ?? $product->typeImageUrl('icon_path'); @endphp
+                                <button type="button" data-slider-thumbnail aria-label="Lihat gambar {{ $loop->iteration }}" @if ($loop->first) aria-current="true" @endif
+                                    class="grid size-16 shrink-0 place-items-center rounded-lg border-2 border-white/10 bg-ink-950 p-1 transition hover:border-white/30 aria-[current=true]:border-gold-400">
+                                    @if ($thumbnailUrl)
+                                        <img src="{{ $thumbnailUrl }}" alt="" loading="lazy" data-pixel-image class="size-13 object-contain">
+                                    @else
+                                        <x-icon :name="$category->icon" class="size-6 text-(--accent)" />
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                 </section>
 
                 {{-- Isi paket --}}
@@ -163,7 +213,7 @@
                         <ul class="mt-4 divide-y divide-white/5">
                             @foreach ($bundleItems as $item)
                                 @php
-                                    $itemImageUrl = $item->product->typeImageUrl('icon_path') ?? $item->product->typeImageUrl('image_path');
+                                    $itemImageUrl = $item->product->coverImageUrl();
                                 @endphp
                                 <li class="flex items-center gap-3 py-2.5">
                                     <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-white/5">

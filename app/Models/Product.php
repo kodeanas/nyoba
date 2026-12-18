@@ -27,7 +27,7 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'product_category_id', 'name', 'slug', 'price', 'discount_type', 'discount_value', 'badge', 'duration_days', 'duration_prices', 'fulfillment_mode',
-    'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'sort_order', 'is_active', 'is_featured',
+    'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'images', 'sort_order', 'is_active', 'is_featured',
     'available_from', 'available_until', 'purchase_limit',
 ])]
 class Product extends Model
@@ -65,6 +65,7 @@ class Product extends Model
             'fulfillment_mode' => FulfillmentMode::class,
             'custom_fields' => 'array',
             'type_attributes' => 'array',
+            'images' => 'array',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
             'is_featured' => 'boolean',
@@ -78,8 +79,7 @@ class Product extends Model
     public const IMAGE_DIRECTORY = 'products';
 
     /**
-     * URL gambar di type_attributes (ikon/prefix rank, gambar item).
-     * Path "images/..." = aset bawaan di folder public; selain itu = hasil upload di disk public.
+     * URL gambar berperan khusus di type_attributes (ikon/prefix rank).
      */
     public function typeImageUrl(string $key): ?string
     {
@@ -89,6 +89,32 @@ class Product extends Model
             return null;
         }
 
+        return self::imagePathUrl($path);
+    }
+
+    /**
+     * Semua gambar produk, sesuai urutan yang diatur admin.
+     *
+     * @return list<string>
+     */
+    public function imageUrls(): array
+    {
+        return array_map(self::imagePathUrl(...), $this->images ?? []);
+    }
+
+    /**
+     * Gambar utama di list: ikon rank bila ada, selain itu gambar produk pertama.
+     */
+    public function coverImageUrl(): ?string
+    {
+        return $this->typeImageUrl('icon_path') ?? $this->imageUrls()[0] ?? null;
+    }
+
+    /**
+     * Path "images/..." = aset bawaan di folder public; selain itu = hasil upload di disk public.
+     */
+    public static function imagePathUrl(string $path): string
+    {
         return self::isBundledImage($path) ? asset($path) : asset('storage/'.$path);
     }
 

@@ -69,6 +69,3 @@
     <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
 </label>
 
-<div class="sm:max-w-sm">
-    @include('admin.products.image-upload-field', ['key' => 'image_path', 'fieldId' => 'image_bundle_path', 'label' => 'Gambar paket', 'hint' => 'PNG/JPG/WEBP/GIF, maks. 2 MB.'])
-</div>

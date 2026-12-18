@@ -1,13 +1,12 @@
 {{--
-    Upload gambar produk (disimpan di type_attributes[$key]). Kosongkan untuk tetap memakai gambar lama.
+    Upload gambar khusus tipe, mis. ikon rank (disimpan di type_attributes[$key]). Kosongkan untuk tetap memakai gambar lama.
     @var \App\Models\Product $product
-    @var string $key  key di type_attributes, mis. image_path
+    @var string $key  key di type_attributes, mis. icon_path
     @var string $label
     @var string $hint
-    @var string|null $fieldId  id input bila key yang sama dipakai di dua fieldset
 --}}
 @php
-    $id = $fieldId ?? "image_{$key}";
+    $id = "image_{$key}";
     $currentUrl = $product->typeImageUrl($key);
 @endphp
 

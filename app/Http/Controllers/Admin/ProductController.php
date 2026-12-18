@@ -15,6 +15,7 @@ use App\ProductDisplayType;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -89,7 +90,12 @@ class ProductController extends Controller
     {
         $this->ensureBelongsToCurrentServer($request, $product);
 
+        $previousImages = $product->images ?? [];
         $product->update($this->productAttributes($request, $product));
+
+        foreach (array_diff($previousImages, $product->images ?? []) as $removedPath) {
+            $this->deleteUploadedImage($removedPath);
+        }
 
         return redirect()->route('admin.products.index', ['kategori' => $product->product_category_id])
             ->with('status', "Produk {$product->name} berhasil diperbarui.");
@@ -107,7 +113,7 @@ class ProductController extends Controller
 
         $product->delete();
 
-        foreach ($product->type_attributes ?? [] as $value) {
+        foreach ([...array_values($product->type_attributes ?? []), ...($product->images ?? [])] as $value) {
             $this->deleteUploadedImage($value);
         }
 
@@ -147,7 +153,7 @@ class ProductController extends Controller
      */
     private function productAttributes(ProductRequest $request, ?Product $product): array
     {
-        $attributes = $this->withPricing($request, $request->safe()->except(['images', 'remove_images']), $product);
+        $attributes = $this->withPricing($request, $request->safe()->except(['images', 'remove_images', 'gallery_images', 'image_order']), $product);
         $previousTypeAttributes = $product?->type_attributes ?? [];
         $typeAttributes = $attributes['type_attributes'] ?? [];
         $imageKeys = array_keys($request->selectedDisplayType()?->imageFields() ?? []);
@@ -176,6 +182,10 @@ class ProductController extends Controller
         return [
             ...$attributes,
             'type_attributes' => $typeAttributes,
+            'images' => array_map(
+                fn (string|UploadedFile $image): string => $image instanceof UploadedFile ? $image->store(Product::IMAGE_DIRECTORY, 'public') : $image,
+                $request->orderedImages(),
+            ) ?: null,
             'custom_fields' => $request->validated('fulfillment_mode') === FulfillmentMode::Manual->value
                 ? $this->customFieldsWithKeys($attributes['custom_fields'] ?? [])
                 : null,

@@ -46,7 +46,7 @@ class CustomProductSeeder extends Seeder
                 'slug' => 'custom-rod', 'name' => 'Custom Rod', 'price' => 150000, 'sort_order' => 100,
                 'short_description' => 'Joran dengan nama dan enchant pilihanmu sendiri.',
                 'benefits' => ['Nama joran bebas', 'Enchant sesuai permintaan (disetujui admin)', 'Tidak hilang saat mati'],
-                'type_attributes' => ['rarity' => 'Legendary', 'enchantments' => [], 'image_path' => null],
+                'type_attributes' => ['rarity' => 'Legendary', 'enchantments' => []],
                 'custom_fields' => [
                     ['key' => 'nama-joran', 'label' => 'Nama joran', 'type' => CustomFieldType::Text->value, 'required' => true, 'placeholder' => 'mis. Pemburu Paus'],
                     ['key' => 'enchant-yang-diinginkan', 'label' => 'Enchant yang diinginkan', 'type' => CustomFieldType::Textarea->value, 'required' => true, 'placeholder' => 'mis. Lure III, Mending'],

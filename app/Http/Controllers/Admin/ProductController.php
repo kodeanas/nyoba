@@ -7,6 +7,7 @@ use App\FulfillmentMode;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolveAdminServer;
 use App\Http\Requests\Admin\ProductRequest;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
@@ -129,12 +130,12 @@ class ProductController extends Controller
         }
 
         $submittedPrices = array_intersect_key($attributes['duration_prices'] ?? [], array_flip($request->durationOptionKeys()));
-        $prices = array_filter(array_map(fn (array $row): int => (int) ($row['price_coins'] ?? 0), $submittedPrices));
+        $prices = array_filter(array_map(fn (array $row): int => (int) ($row['price'] ?? 0), $submittedPrices));
 
         return [
             ...$attributes,
             'duration_prices' => array_replace($product?->duration_prices ?? [], $submittedPrices),
-            'price_coins' => $prices === [] ? (int) ($product?->price_coins ?? 1) : min($prices),
+            'price' => $prices === [] ? (int) ($product?->price ?? Order::MINIMUM_PAYMENT) : min($prices),
         ];
     }
 
@@ -247,7 +248,7 @@ class ProductController extends Controller
                     'value' => "{$product->id}:{$option->key}",
                     'label' => $item->label(),
                     'group' => $product->category->name,
-                    'price' => $item->valueCoins(),
+                    'price' => $item->value(),
                     'is_rank' => $item->isRank(),
                     'is_hidden' => ! $product->is_active || ! $product->category->is_active,
                 ];

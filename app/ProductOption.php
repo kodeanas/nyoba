@@ -19,7 +19,7 @@ final readonly class ProductOption
     public function __construct(
         public string $key,
         public ?int $durationDays,
-        public int $priceCoins,
+        public int $price,
         public ?DiscountType $discountType,
         public ?int $discountValue,
         public array $deliveryCommands,
@@ -61,30 +61,30 @@ final readonly class ProductOption
     }
 
     /**
-     * Potongan dalam Coin (0 bila tanpa diskon).
+     * Potongan dalam Rupiah (0 bila tanpa diskon).
      */
-    public function discountCoins(): int
+    public function discountAmount(): int
     {
-        return $this->hasDiscount() ? $this->discountType->discountCoins($this->priceCoins, $this->discountValue) : 0;
+        return $this->hasDiscount() ? $this->discountType->discountAmount($this->price, $this->discountValue) : 0;
     }
 
     /**
      * Harga yang dibayar pemain setelah diskon.
      */
-    public function finalPriceCoins(): int
+    public function finalPrice(): int
     {
-        return $this->priceCoins - $this->discountCoins();
+        return $this->price - $this->discountAmount();
     }
 
     /**
-     * Label diskon singkat, mis. "-25%" atau "-50 Coin".
+     * Label diskon singkat, mis. "-25%" atau "-Rp5.000".
      */
     public function discountLabel(): ?string
     {
         return match (true) {
             ! $this->hasDiscount() => null,
             $this->discountType === DiscountType::Percent => "-{$this->discountValue}%",
-            default => '-'.number_format($this->discountValue, 0, ',', '.').' Coin',
+            default => '-'.Rupiah::format($this->discountValue),
         };
     }
 
@@ -95,7 +95,7 @@ final readonly class ProductOption
      */
     public function withDeliveryCommands(array $deliveryCommands): self
     {
-        return new self($this->key, $this->durationDays, $this->priceCoins, $this->discountType, $this->discountValue, $deliveryCommands, $this->isDurationOption);
+        return new self($this->key, $this->durationDays, $this->price, $this->discountType, $this->discountValue, $deliveryCommands, $this->isDurationOption);
     }
 
     /**
@@ -103,6 +103,6 @@ final readonly class ProductOption
      */
     public function discountPercent(): int
     {
-        return (int) round($this->discountCoins() / max($this->priceCoins, 1) * 100);
+        return (int) round($this->discountAmount() / max($this->price, 1) * 100);
     }
 }

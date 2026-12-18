@@ -45,14 +45,7 @@ class Setting extends Model
 
     public const SOCIAL_INSTAGRAM_URL = 'social_instagram_url';
 
-    /** Top up Coin jumlah custom: nyala ("1") / mati ("0"), dan batas total bayarnya dalam Rupiah. Kosong = bawaan. */
-    public const CUSTOM_TOPUP_ENABLED = 'custom_topup_enabled';
-
-    public const CUSTOM_TOPUP_MIN_PRICE = 'custom_topup_min_price';
-
-    public const CUSTOM_TOPUP_MAX_PRICE = 'custom_topup_max_price';
-
-    /** Penyedia pembayaran top up Coin untuk checkout baru: "midtrans" / "tripay" (lihat App\PaymentGateway). */
+    /** Penyedia pembayaran pesanan untuk checkout baru: "midtrans" / "tripay" (lihat App\PaymentGateway). */
     public const PAYMENT_GATEWAY = 'payment_gateway';
 
     /** Folder upload logo network. */

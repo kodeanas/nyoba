@@ -12,14 +12,14 @@
 @php
     /**
      * Data contoh statis — nanti diganti data dari backend.
-     * Semua barang di store dibayar pakai Coin (Coin dibeli pakai Rupiah).
+     * Semua barang di store dibayar langsung pakai QRIS (Rupiah).
      */
 
     /** Kotak "Produk Unggulan" di sidebar berita (contoh, sedang disembunyikan). */
     $sidebarFeaturedProducts = [
-        ['name' => '$150.000 Balance', 'oldCoins' => '65', 'coins' => '50', 'color' => 'bg-gold-400'],
-        ['name' => 'Rank Crescent', 'oldCoins' => '100', 'coins' => '75', 'color' => 'bg-emerald-500'],
-        ['name' => 'Crate Key Mythic', 'oldCoins' => '20', 'coins' => '15', 'color' => 'bg-amethyst-500'],
+        ['name' => '$150.000 Balance', 'oldPrice' => 65000, 'price' => 50000, 'color' => 'bg-gold-400'],
+        ['name' => 'Rank Crescent', 'oldPrice' => 100000, 'price' => 75000, 'color' => 'bg-emerald-500'],
+        ['name' => 'Crate Key Mythic', 'oldPrice' => 20000, 'price' => 15000, 'color' => 'bg-amethyst-500'],
     ];
 
     /** Username Minecraft (avatar diambil dari skin via mc-heads.net). */
@@ -262,7 +262,7 @@
                                     <p class="truncate text-sm font-semibold text-white">{{ $product['name'] }}</p>
                                     <span class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">25% OFF</span>
                                 </div>
-                                <x-coin-price :amount="$product['coins']" :old="$product['oldCoins']" size="sm" />
+                                <x-price :amount="$product['price']" :old="$product['oldPrice']" size="sm" />
                             </div>
                         </li>
                     @endforeach

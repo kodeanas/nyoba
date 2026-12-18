@@ -11,7 +11,7 @@
 @endphp
 
 <x-layouts.admin title="Produk" active="products"
-    description="Produk store {{ $adminServer->name }}. Harga dalam Coin, berlaku untuk dompet Coin semua server.">
+    description="Produk store {{ $adminServer->name }}. Harga dalam Rupiah, dibayar pemain lewat QRIS.">
     @if ($hasSelectableCategory)
         <x-slot:actions>
             <a href="{{ $createUrl }}" class="btn-block bg-gold-400 text-sm text-ink-950">
@@ -118,8 +118,8 @@
                                         $cheapestOption = $product->cheapestOption();
                                     @endphp
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <x-coin-price :amount="$cheapestOption->finalPriceCoins()"
-                                            :old="$cheapestOption->hasDiscount() ? $cheapestOption->priceCoins : null" :from="$product->hasDurationOptions() && count($product->purchaseOptions()) > 1" size="sm" />
+                                        <x-price :amount="$cheapestOption->finalPrice()"
+                                            :old="$cheapestOption->hasDiscount() ? $cheapestOption->price : null" :from="$product->hasDurationOptions() && count($product->purchaseOptions()) > 1" size="sm" />
                                         @if ($cheapestOption->hasDiscount())
                                             <span class="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-black text-red-300">{{ $cheapestOption->discountLabel() }}</span>
                                         @endif

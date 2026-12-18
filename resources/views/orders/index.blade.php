@@ -18,10 +18,6 @@
                 <h1 class="font-display text-3xl text-white sm:text-4xl">Pesanan saya</h1>
                 <p class="mt-1 text-sm text-iron-400">Akun <span class="font-semibold text-white">{{ $player->name }}</span> · {{ $player->editionLabel() }}</p>
             </div>
-            <div class="rounded-xl border border-gold-500/30 bg-gold-900/40 px-4 py-2 text-right">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Saldo kamu</p>
-                <x-coin-price :amount="$player->coin_balance" />
-            </div>
         </div>
 
         @if ($orders->isEmpty())
@@ -43,7 +39,7 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="font-mono text-sm font-bold text-gold-300">{{ $order->code }}</span>
-                                    <span class="rounded-full px-2 py-0.5 text-[11px] font-bold {{ $order->status->badgeClasses() }}">{{ $order->status->shortLabel() }}</span>
+                                    <span class="rounded-full px-2 py-0.5 text-[11px] font-bold {{ $order->status->badgeClasses() }}">{{ $order->status->label() }}</span>
                                 </div>
                                 <p class="mt-1 truncate font-semibold text-white">{{ $order->product_name }} <span class="font-normal text-iron-400">· {{ $order->category_name }}</span></p>
                                 <p class="text-xs text-iron-500">{{ $order->created_at->format('d M Y, H:i') }}</p>
@@ -52,7 +48,7 @@
                                 @endif
                             </div>
                             <div class="flex shrink-0 items-center gap-3">
-                                <x-coin-price :amount="$order->price_coins" size="sm" />
+                                <x-price :amount="$order->price" size="sm" />
                                 <x-icon name="arrow-right" class="text-iron-500" />
                             </div>
                         </a>

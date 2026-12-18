@@ -10,7 +10,7 @@ use App\Models\Product;
 final readonly class PurchaseQuote
 {
     /**
-     * @param  int  $creditCoins  potongan dari rank yang sudah dimiliki
+     * @param  int  $credit  potongan dari rank yang sudah dimiliki
      * @param  Product|null  $upgradeFrom  rank permanen lama yang dihitung sebagai potongan (upgrade)
      * @param  list<string>  $extraCommands  command tambahan setelah command produk (isi paket, hapus rank permanen lama)
      * @param  Product|null  $grantedRank  rank permanen yang didapat pemain dari pembelian ini
@@ -18,8 +18,8 @@ final readonly class PurchaseQuote
      */
     public function __construct(
         public ProductOption $option,
-        public int $priceCoins,
-        public int $creditCoins = 0,
+        public int $price,
+        public int $credit = 0,
         public ?Product $upgradeFrom = null,
         public bool $isOwned = false,
         public array $extraCommands = [],
@@ -32,7 +32,7 @@ final readonly class PurchaseQuote
      */
     public static function fullPrice(ProductOption $option): self
     {
-        return new self($option, $option->finalPriceCoins());
+        return new self($option, $option->finalPrice());
     }
 
     public function isUpgrade(): bool
@@ -42,7 +42,7 @@ final readonly class PurchaseQuote
 
     public function hasCredit(): bool
     {
-        return $this->creditCoins > 0;
+        return $this->credit > 0;
     }
 
     /**

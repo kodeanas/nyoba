@@ -6,11 +6,13 @@ use App\CustomFieldType;
 use App\DiscountType;
 use App\FulfillmentMode;
 use App\Http\Middleware\ResolveAdminServer;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
 use App\ProductDisplayType;
 use App\ProductOption;
+use App\Rupiah;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -60,12 +62,12 @@ class ProductRequest extends FormRequest
             'short_description' => ['nullable', 'string', 'max:160'],
             'badge' => ['nullable', 'string', 'max:30'],
             ...($this->usesDurationOptions() ? $this->durationPriceRules() : [
-                'price_coins' => ['required', 'integer', 'min:1', 'max:1000000'],
+                'price' => ['required', 'integer', 'min:'.Order::MINIMUM_PAYMENT, 'max:'.Order::MAXIMUM_PAYMENT],
                 'discount_type' => ['nullable', Rule::enum(DiscountType::class)],
                 'discount_value' => [
                     'nullable', 'required_with:discount_type', 'integer', 'min:1',
                     Rule::when($this->input('discount_type') === DiscountType::Percent->value, ['max:99']),
-                    Rule::when($this->input('discount_type') === DiscountType::Fixed->value, ['lt:price_coins']),
+                    Rule::when($this->input('discount_type') === DiscountType::Fixed->value, ['lt:price']),
                 ],
                 'duration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
                 'delivery_commands' => ['array', 'max:10', Rule::requiredIf(fn (): bool => ! $this->isBundle() && $this->input('fulfillment_mode') === FulfillmentMode::Automatic->value)],
@@ -104,7 +106,7 @@ class ProductRequest extends FormRequest
             $prefix = "duration_prices.{$key}";
             $discountType = $this->input("{$prefix}.discount_type");
 
-            $rules["{$prefix}.price_coins"] = ['nullable', 'integer', 'min:1', 'max:1000000'];
+            $rules["{$prefix}.price"] = ['nullable', 'integer', 'min:'.Order::MINIMUM_PAYMENT, 'max:'.Order::MAXIMUM_PAYMENT];
             $rules["{$prefix}.discount_type"] = ['nullable', Rule::enum(DiscountType::class)];
             $rules["{$prefix}.discount_value"] = [
                 'nullable', "required_with:{$prefix}.discount_type", 'integer', 'min:1',
@@ -207,7 +209,7 @@ class ProductRequest extends FormRequest
             'name' => 'nama produk',
             'short_description' => 'deskripsi singkat',
             'badge' => 'badge',
-            'price_coins' => 'harga normal',
+            'price' => 'harga normal',
             'discount_type' => 'jenis diskon',
             'discount_value' => 'nilai diskon',
             'duration_days' => 'durasi',
@@ -215,7 +217,7 @@ class ProductRequest extends FormRequest
             'benefits.*' => 'benefit',
             'delivery_commands' => 'command pengiriman',
             'delivery_commands.*' => 'command pengiriman',
-            'duration_prices.*.price_coins' => 'harga',
+            'duration_prices.*.price' => 'harga',
             'duration_prices.*.discount_type' => 'jenis diskon',
             'duration_prices.*.discount_value' => 'nilai diskon',
             'duration_prices.*.delivery_commands' => 'command',
@@ -254,6 +256,10 @@ class ProductRequest extends FormRequest
     {
         return [
             'product_category_id.exists' => 'Pilih kategori yang ada di server ini.',
+            'price.min' => 'Harga minimal '.Rupiah::format(Order::MINIMUM_PAYMENT).'.',
+            'price.max' => 'Harga maksimal '.Rupiah::format(Order::MAXIMUM_PAYMENT).' (batas QRIS per transaksi).',
+            'duration_prices.*.price.min' => 'Harga minimal '.Rupiah::format(Order::MINIMUM_PAYMENT).'.',
+            'duration_prices.*.price.max' => 'Harga maksimal '.Rupiah::format(Order::MAXIMUM_PAYMENT).' (batas QRIS per transaksi).',
             'discount_value.required_with' => 'Isi nilai diskonnya.',
             'discount_value.lt' => 'Potongan harus lebih kecil dari harga normal.',
             'discount_value.max' => 'Diskon persen maksimal 99%.',
@@ -351,7 +357,7 @@ class ProductRequest extends FormRequest
     /**
      * Baris harga per durasi: isian kosong jadi null, command "satu per baris" jadi array.
      *
-     * @return array<string, array{price_coins: mixed, discount_type: mixed, discount_value: mixed, delivery_commands: list<string>}>
+     * @return array<string, array{price: mixed, discount_type: mixed, discount_value: mixed, delivery_commands: list<string>}>
      */
     private function durationPriceRows(): array
     {
@@ -362,7 +368,7 @@ class ProductRequest extends FormRequest
             $hasDiscountType = filled($row['discount_type'] ?? null);
 
             $rows[(string) $key] = [
-                'price_coins' => filled($row['price_coins'] ?? null) ? $row['price_coins'] : null,
+                'price' => filled($row['price'] ?? null) ? $row['price'] : null,
                 'discount_type' => $hasDiscountType ? $row['discount_type'] : null,
                 'discount_value' => $hasDiscountType && filled($row['discount_value'] ?? null) ? $row['discount_value'] : null,
                 'delivery_commands' => $this->splitLines($row['delivery_commands'] ?? null),
@@ -373,7 +379,7 @@ class ProductRequest extends FormRequest
     }
 
     /**
-     * Harga setelah diskon persen tidak boleh jadi 0 Coin.
+     * Harga setelah diskon tidak boleh di bawah nominal QRIS terkecil.
      *
      * @return array<int, callable(Validator): void>
      */
@@ -397,14 +403,14 @@ class ProductRequest extends FormRequest
 
                 $discountType = DiscountType::tryFrom((string) $this->input('discount_type'));
 
-                if ($validator->errors()->hasAny(['price_coins', 'discount_value']) || $discountType === null) {
+                if ($validator->errors()->hasAny(['price', 'discount_value']) || $discountType === null) {
                     return;
                 }
 
-                $priceCoins = $this->integer('price_coins');
+                $price = $this->integer('price');
 
-                if ($priceCoins - $discountType->discountCoins($priceCoins, $this->integer('discount_value')) < 1) {
-                    $validator->errors()->add('discount_value', 'Harga setelah diskon minimal 1 Coin.');
+                if ($price - $discountType->discountAmount($price, $this->integer('discount_value')) < Order::MINIMUM_PAYMENT) {
+                    $validator->errors()->add('discount_value', 'Harga setelah diskon minimal '.Rupiah::format(Order::MINIMUM_PAYMENT).'.');
                 }
             },
         ];
@@ -494,23 +500,23 @@ class ProductRequest extends FormRequest
         foreach ($this->durationOptionKeys() as $key) {
             $prefix = "duration_prices.{$key}";
 
-            if ($validator->errors()->hasAny(["{$prefix}.price_coins", "{$prefix}.discount_value"])) {
+            if ($validator->errors()->hasAny(["{$prefix}.price", "{$prefix}.discount_value"])) {
                 $hasPricedOption = true;
 
                 continue;
             }
 
-            $priceCoins = (int) $this->input("{$prefix}.price_coins");
+            $price = (int) $this->input("{$prefix}.price");
 
-            if ($priceCoins < 1) {
+            if ($price < 1) {
                 continue;
             }
 
             $hasPricedOption = true;
             $discountType = DiscountType::tryFrom((string) $this->input("{$prefix}.discount_type"));
 
-            if ($discountType !== null && $priceCoins - $discountType->discountCoins($priceCoins, (int) $this->input("{$prefix}.discount_value")) < 1) {
-                $validator->errors()->add("{$prefix}.discount_value", 'Harga setelah diskon minimal 1 Coin.');
+            if ($discountType !== null && $price - $discountType->discountAmount($price, (int) $this->input("{$prefix}.discount_value")) < Order::MINIMUM_PAYMENT) {
+                $validator->errors()->add("{$prefix}.discount_value", 'Harga setelah diskon minimal '.Rupiah::format(Order::MINIMUM_PAYMENT).'.');
             }
 
             if ($isAutomatic && $this->input("{$prefix}.delivery_commands") === []) {

@@ -3,7 +3,7 @@
 namespace App;
 
 /**
- * Jenis diskon produk: potongan Coin tetap atau persentase dari harga normal.
+ * Jenis diskon produk: potongan Rupiah tetap atau persentase dari harga normal.
  */
 enum DiscountType: string
 {
@@ -13,15 +13,15 @@ enum DiscountType: string
     public function label(): string
     {
         return match ($this) {
-            self::Fixed => 'Potongan Coin',
+            self::Fixed => 'Potongan Rupiah',
             self::Percent => 'Persen (%)',
         };
     }
 
     /**
-     * Besar potongan dalam Coin untuk harga normal tertentu. Persen dibulatkan ke Coin terdekat.
+     * Besar potongan dalam Rupiah untuk harga normal tertentu. Persen dibulatkan ke Rupiah terdekat.
      */
-    public function discountCoins(int $normalPrice, int $value): int
+    public function discountAmount(int $normalPrice, int $value): int
     {
         $discount = match ($this) {
             self::Fixed => $value,

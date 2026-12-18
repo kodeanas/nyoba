@@ -7,8 +7,8 @@ use App\Services\MidtransSnap;
 use App\Services\Tripay;
 
 /**
- * Penyedia pembayaran top up Coin. Yang dipakai untuk checkout baru dipilih admin di Global Setting;
- * top up lama tetap dicek ke penyedia tempat ia dibuat.
+ * Penyedia pembayaran pesanan (QRIS). Yang dipakai untuk checkout baru dipilih admin di Global Setting;
+ * pesanan lama tetap dicek ke penyedia tempat ia dibuat.
  */
 enum PaymentGateway: string
 {

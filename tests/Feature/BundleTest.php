@@ -13,6 +13,7 @@ use App\OrderStatus;
 use App\ProductDisplayType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\PaysOrders;
 use Tests\Concerns\SendsWebBridgeRequests;
 use Tests\TestCase;
 
@@ -21,6 +22,7 @@ use Tests\TestCase;
  */
 class BundleTest extends TestCase
 {
+    use PaysOrders;
     use RefreshDatabase;
     use SendsWebBridgeRequests;
 
@@ -45,6 +47,7 @@ class BundleTest extends TestCase
         parent::setUp();
 
         $this->configureWebBridgeSecret();
+        $this->enableMidtransSandbox();
 
         $this->server = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc', 'sort_order' => 1]);
         $this->rankCategory = ProductCategory::factory()->for($this->server)->ofType(ProductDisplayType::Rank)
@@ -55,14 +58,14 @@ class BundleTest extends TestCase
         $this->bundleCategory = ProductCategory::factory()->for($this->server)->ofType(ProductDisplayType::Bundle)
             ->create(['name' => 'Paket', 'slug' => 'paket', 'sort_order' => 3]);
 
-        $this->noctis = $this->rankProduct('Noctis', tier: 1, prices: ['30' => 10, 'permanen' => 23]);
-        $this->crescent = $this->rankProduct('Crescent', tier: 2, prices: ['30' => 20, 'permanen' => 56]);
+        $this->noctis = $this->rankProduct('Noctis', tier: 1, prices: ['30' => 10_000, 'permanen' => 23_000]);
+        $this->crescent = $this->rankProduct('Crescent', tier: 2, prices: ['30' => 20_000, 'permanen' => 56_000]);
         $this->balance = Product::factory()->for($balanceCategory, 'category')->create([
-            'name' => 'Balance 50K', 'slug' => 'balance-50k', 'price_coins' => 30,
+            'name' => 'Balance 50K', 'slug' => 'balance-50k', 'price' => 30_000,
             'delivery_commands' => ['eco give {player} 50000'], 'type_attributes' => ['amount' => 50000],
         ]);
 
-        $this->player = Player::factory()->withCoins(300)->create(['name' => 'NalaBlu', 'edition' => 'java', 'minecraft_uuid' => self::PLAYER_UUID]);
+        $this->player = Player::factory()->create(['name' => 'NalaBlu', 'edition' => 'java', 'minecraft_uuid' => self::PLAYER_UUID]);
     }
 
     public function test_admin_creates_a_bundle_from_product_choices(): void
@@ -84,7 +87,7 @@ class BundleTest extends TestCase
         ], $bundle->type_attributes['items']);
         $this->assertFalse($bundle->creditsOwnedRank());
         $this->assertSame('automatic', $bundle->fulfillment_mode->value);
-        $this->assertSame(86, $bundle->bundleValueCoins());
+        $this->assertSame(86_000, $bundle->bundleValue());
         $this->assertSame(1, $bundle->purchase_limit);
     }
 
@@ -131,8 +134,8 @@ class BundleTest extends TestCase
             ->assertSee('sedang disembunyikan dari store');
 
         $this->reportGroups([]);
-        $this->purchase($bundle, 70)->assertSessionHasNoErrors();
-        $this->assertContains('eco give NalaBlu 50000', Order::query()->sole()->delivery->commands);
+        $this->purchase($bundle, 70_000)->assertSessionHasNoErrors();
+        $this->assertContains('eco give NalaBlu 50000', $this->payOrder()->delivery->commands);
     }
 
     public function test_player_without_the_rank_pays_full_price_and_receives_everything_in_order(): void
@@ -145,17 +148,16 @@ class BundleTest extends TestCase
             ->assertSee('Hemat 18%')
             ->assertSee('Crescent (Permanen)');
 
-        $this->purchase($bundle, 70)->assertSessionHasNoErrors();
+        $this->purchase($bundle, 70_000)->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
-        $this->assertSame([70, true, $this->crescent->id, null], [$order->price_coins, $order->grants_permanent_rank, $order->rank_product_id, $order->credit_label]);
+        $this->assertSame([70_000, true, $this->crescent->id, null], [$order->price, $order->grants_permanent_rank, $order->rank_product_id, $order->credit_label]);
         $this->assertSame([
             'lp user NalaBlu parent set vip',
             'lp user NalaBlu parent remove noctis',
             'eco give NalaBlu 50000',
             'broadcast NalaBlu beli paket',
-        ], $order->delivery->commands);
-        $this->assertSame(230, $this->player->refresh()->coin_balance);
+        ], $this->payOrder($order)->delivery->commands);
     }
 
     public function test_bundle_rank_counts_as_owned_for_later_rank_purchases(): void
@@ -163,7 +165,8 @@ class BundleTest extends TestCase
         $bundle = $this->bundle();
         $this->reportGroups([]);
 
-        $this->purchase($bundle, 70)->assertSessionHasNoErrors();
+        $this->purchase($bundle, 70_000)->assertSessionHasNoErrors();
+        $this->payOrder();
 
         $this->actingAsPlayer()->get($this->crescent->storeUrl())->assertOk()->assertSee('Sudah dimiliki');
     }
@@ -175,7 +178,7 @@ class BundleTest extends TestCase
 
         $this->actingAsPlayer()->get(route('evertalemc.store.category', 'paket'))->assertOk()->assertSee('Rank-nya sudah dimiliki');
 
-        $this->purchase($bundle, 70)->assertSessionHasErrors('option');
+        $this->purchase($bundle, 70_000)->assertSessionHasErrors('option');
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -184,7 +187,7 @@ class BundleTest extends TestCase
         $bundle = $this->bundle();
         $this->reportGroups(['noctis']);
 
-        $this->purchase($bundle, 70)->assertSessionHasNoErrors();
+        $this->purchase($bundle, 70_000)->assertSessionHasNoErrors();
 
         $this->assertNull(Order::query()->sole()->credit_label);
     }
@@ -196,11 +199,11 @@ class BundleTest extends TestCase
 
         $this->actingAsPlayer()->get($bundle->storeUrl())->assertOk()->assertSee('Crescent sudah dimiliki');
 
-        $this->purchase($bundle, 14)->assertSessionHasNoErrors();
+        $this->purchase($bundle, 14_000)->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
-        $this->assertSame([14, 56, 'Crescent sudah dimiliki', null, false], [$order->price_coins, $order->upgrade_credit_coins, $order->credit_label, $order->rank_product_id, $order->grants_permanent_rank]);
-        $this->assertSame(['eco give NalaBlu 50000', 'broadcast NalaBlu beli paket'], $order->delivery->commands);
+        $this->assertSame([14_000, 56_000, 'Crescent sudah dimiliki', null, false], [$order->price, $order->upgrade_credit, $order->credit_label, $order->rank_product_id, $order->grants_permanent_rank]);
+        $this->assertSame(['eco give NalaBlu 50000', 'broadcast NalaBlu beli paket'], $this->payOrder($order)->delivery->commands);
     }
 
     public function test_crediting_bundle_works_like_an_upgrade_for_a_lower_rank(): void
@@ -208,11 +211,11 @@ class BundleTest extends TestCase
         $bundle = $this->bundle(creditsOwnedRank: true);
         $this->reportGroups(['noctis']);
 
-        $this->purchase($bundle, 47)->assertSessionHasNoErrors();
+        $this->purchase($bundle, 47_000)->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
-        $this->assertSame([47, 23, 'Potongan Noctis', $this->crescent->id], [$order->price_coins, $order->upgrade_credit_coins, $order->credit_label, $order->rank_product_id]);
-        $this->assertContains('lp user NalaBlu parent remove noctis', $order->delivery->commands);
+        $this->assertSame([47_000, 23_000, 'Potongan Noctis', $this->crescent->id], [$order->price, $order->upgrade_credit, $order->credit_label, $order->rank_product_id]);
+        $this->assertContains('lp user NalaBlu parent remove noctis', $this->payOrder($order)->delivery->commands);
     }
 
     public function test_bundle_outside_its_schedule_is_hidden(): void
@@ -226,23 +229,28 @@ class BundleTest extends TestCase
             ->assertDontSee('Paket Nanti');
         $this->actingAsPlayer()->get($bundle->storeUrl())->assertNotFound();
         $this->actingAsPlayer()->get($upcoming->storeUrl())->assertNotFound();
-        $this->purchase($bundle, 70)->assertNotFound();
+        $this->purchase($bundle, 70_000)->assertNotFound();
     }
 
-    public function test_purchase_limit_counts_orders_that_were_not_rejected(): void
+    public function test_purchase_limit_counts_orders_that_were_not_rejected_or_cancelled(): void
     {
         $bundle = $this->bundle(['purchase_limit' => 1, 'type_attributes' => ['items' => [
             ['product_id' => $this->balance->id, 'option' => 'default'],
             ['product_id' => $this->noctis->id, 'option' => 'permanen'],
         ], 'credits_owned_rank' => true]]);
 
-        $this->purchase($bundle, 70)->assertSessionHasNoErrors();
+        $this->purchase($bundle, 70_000)->assertSessionHasNoErrors();
+        $this->payOrder();
         $this->actingAsPlayer()->get($bundle->storeUrl())->assertOk()->assertSee('batas pembelian');
-        $this->purchase($bundle, 70)->assertSessionHasErrors('option');
+        $this->purchase($bundle, 70_000)->assertSessionHasErrors('option');
 
         Order::query()->sole()->reject('Salah beli.');
-        $this->purchase($bundle, 70)->assertSessionHasNoErrors();
+        $this->purchase($bundle, 70_000)->assertSessionHasNoErrors();
         $this->assertSame(1, Order::query()->where('status', '!=', OrderStatus::Rejected)->count());
+
+        Order::query()->where('status', OrderStatus::AwaitingPayment)->sole()->update(['status' => OrderStatus::Cancelled]);
+        $this->purchase($bundle, 70_000)->assertSessionHasNoErrors();
+        $this->assertSame(1, Order::query()->where('status', OrderStatus::AwaitingPayment)->count());
     }
 
     /**
@@ -253,7 +261,7 @@ class BundleTest extends TestCase
         return Product::factory()->for($this->bundleCategory, 'category')->create([
             'name' => 'Paket Starter',
             'slug' => 'paket-starter',
-            'price_coins' => 70,
+            'price' => 70_000,
             'delivery_commands' => ['broadcast {player} beli paket'],
             'type_attributes' => ['items' => [
                 ['product_id' => $this->crescent->id, 'option' => 'permanen'],
@@ -271,7 +279,7 @@ class BundleTest extends TestCase
         return Product::factory()->for($this->rankCategory, 'category')->withDurationPrices($prices)->create([
             'name' => $name,
             'slug' => strtolower($name),
-            'price_coins' => min($prices),
+            'price' => min($prices),
             'type_attributes' => ['tier' => $tier, 'color' => '#ffffff', 'luckperms_group' => strtolower($name), 'equivalent_groups' => []],
         ]);
     }
@@ -286,7 +294,7 @@ class BundleTest extends TestCase
             'product_category_id' => $this->bundleCategory->id,
             'name' => 'Paket Starter',
             'benefits' => '',
-            'price_coins' => 70,
+            'price' => 70_000,
             'discount_type' => '',
             'delivery_commands' => '',
             'sort_order' => 1,

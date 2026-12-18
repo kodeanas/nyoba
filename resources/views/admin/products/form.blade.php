@@ -13,8 +13,8 @@
     use App\ProductDisplayType;
 
     $selectedDiscountType = (string) old('discount_type', $product->discount_type?->value ?? '');
-    $previewPrice = (int) old('price_coins', $product->price_coins);
-    $previewDiscount = DiscountType::tryFrom($selectedDiscountType)?->discountCoins($previewPrice, (int) old('discount_value', $product->discount_value)) ?? 0;
+    $previewPrice = (int) old('price', $product->price);
+    $previewDiscount = DiscountType::tryFrom($selectedDiscountType)?->discountAmount($previewPrice, (int) old('discount_value', $product->discount_value)) ?? 0;
     $previewFinalPrice = $previewPrice - $previewDiscount;
     $previewHasDiscount = $previewDiscount > 0;
 
@@ -276,16 +276,20 @@
             <h2 class="font-display text-xl text-white">Harga</h2>
 
             <div>
-                <label for="price_coins" class="admin-label">Harga normal (Coin)</label>
-                <input id="price_coins" name="price_coins" type="number" min="1" value="{{ old('price_coins', $product->price_coins) }}" required
-                    class="admin-input font-mono" placeholder="200" data-discount-price @error('price_coins') aria-invalid="true" @enderror>
-                @error('price_coins') <p class="admin-error">{{ $message }}</p> @enderror
+                <label for="price" class="admin-label">Harga normal (Rp)</label>
+                <input id="price" name="price" type="number" min="{{ \App\Models\Order::MINIMUM_PAYMENT }}" max="{{ \App\Models\Order::MAXIMUM_PAYMENT }}" step="1" value="{{ old('price', $product->price) }}" required
+                    class="admin-input font-mono" placeholder="150000" data-discount-price @error('price') aria-invalid="true" @enderror>
+                @error('price')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Tulis angka saja tanpa titik, mis. 150000 untuk Rp150.000. Batas QRIS Rp1.000–Rp10.000.000.</p>
+                @enderror
             </div>
 
             <fieldset>
                 <legend class="admin-label">Diskon</legend>
                 <div class="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-ink-950 p-1 ring-1 ring-white/10">
-                    @foreach (['' => 'Tanpa', DiscountType::Fixed->value => 'Coin', DiscountType::Percent->value => 'Persen'] as $typeValue => $typeLabel)
+                    @foreach (['' => 'Tanpa', DiscountType::Fixed->value => 'Rupiah', DiscountType::Percent->value => 'Persen'] as $typeValue => $typeLabel)
                         <label class="cursor-pointer rounded-md px-2 py-2 text-center text-sm font-semibold text-iron-400 transition hover:text-white has-checked:bg-gold-400 has-checked:text-ink-950 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
                             <input type="radio" name="discount_type" value="{{ $typeValue }}" class="sr-only" data-discount-type
                                 @checked($selectedDiscountType === $typeValue)>
@@ -301,7 +305,7 @@
                         <input id="discount_value" name="discount_value" type="number" min="1" value="{{ old('discount_value', $product->discount_value) }}"
                             class="admin-input mt-0 pr-16 font-mono" placeholder="mis. 25" data-discount-value @error('discount_value') aria-invalid="true" @enderror>
                         <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm font-semibold text-iron-400" data-discount-unit>
-                            {{ $selectedDiscountType === DiscountType::Percent->value ? '%' : 'Coin' }}
+                            {{ $selectedDiscountType === DiscountType::Percent->value ? '%' : 'Rp' }}
                         </span>
                     </div>
                     @error('discount_value') <p class="admin-error">{{ $message }}</p> @enderror
@@ -311,9 +315,8 @@
             <div class="flex items-center justify-between gap-3 rounded-lg bg-gold-400/10 px-4 py-3">
                 <span class="text-xs font-bold uppercase tracking-wider text-gold-200">Harga bayar</span>
                 <span class="text-right">
-                    <span class="block text-xs text-red-400 line-through" data-discount-original @unless ($previewHasDiscount) hidden @endunless>{{ $previewPrice }} Coin</span>
-                    <span class="font-mono text-lg font-bold text-white" data-discount-final>{{ $previewFinalPrice }}</span>
-                    <span class="text-sm font-semibold text-iron-300">Coin</span>
+                    <span class="block text-xs text-red-400 line-through" data-discount-original @unless ($previewHasDiscount) hidden @endunless>{{ \App\Rupiah::format((int) $previewPrice) }}</span>
+                    <span class="font-mono text-lg font-bold text-white" data-discount-final>{{ \App\Rupiah::format((int) $previewFinalPrice) }}</span>
                 </span>
             </div>
 

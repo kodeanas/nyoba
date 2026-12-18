@@ -35,7 +35,7 @@
             data-bundle-item-add @disabled(count($selectedItems) >= ProductRequest::MAX_BUNDLE_ITEMS)>
             <x-icon name="plus" /> Tambah produk
         </button>
-        <p class="text-sm text-iron-400">Total harga satuan: <span class="font-mono font-bold text-white" data-bundle-total>{{ number_format($totalValue, 0, ',', '.') }}</span> Coin</p>
+        <p class="text-sm text-iron-400">Total harga satuan: <span class="font-mono font-bold text-white">Rp<span data-bundle-total>{{ number_format($totalValue, 0, ',', '.') }}</span></span></p>
     </div>
 
     @foreach ($errors->get('type_attributes.items*') as $messages)

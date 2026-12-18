@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\StoreAccessController;
 use App\Models\MinecraftPlayer;
+use App\Models\Order;
 use App\Models\Player;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -136,10 +137,11 @@ class MinecraftPlayerSyncTest extends TestCase
             ->assertSessionHasErrors(['nickname' => 'Nickname ini terdaftar sebagai pemain Java. Pilih Java lalu coba lagi.']);
     }
 
-    public function test_existing_wallet_with_different_casing_is_linked_and_keeps_its_coins(): void
+    public function test_existing_player_with_different_casing_is_linked_and_keeps_its_orders(): void
     {
         $this->enableEnforcement();
-        $wallet = Player::factory()->withCoins(250)->create(['name' => 'nalablu', 'edition' => 'java']);
+        $wallet = Player::factory()->create(['name' => 'nalablu', 'edition' => 'java']);
+        $order = Order::factory()->for($wallet)->create();
         MinecraftPlayer::factory()->create(['uuid' => 'aaaa-1', 'name' => 'NalaBlu']);
 
         $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'NALABLU'])->assertSessionHasNoErrors();
@@ -147,14 +149,14 @@ class MinecraftPlayerSyncTest extends TestCase
         $wallet->refresh();
         $this->assertSame('NalaBlu', $wallet->name);
         $this->assertSame('aaaa-1', $wallet->minecraft_uuid);
-        $this->assertSame(250, $wallet->coin_balance);
+        $this->assertTrue($order->refresh()->player->is($wallet));
         $this->assertDatabaseCount('players', 1);
     }
 
-    public function test_wallet_linked_to_an_old_uuid_moves_to_the_new_uuid_of_the_same_nickname(): void
+    public function test_player_linked_to_an_old_uuid_moves_to_the_new_uuid_of_the_same_nickname(): void
     {
         $this->enableEnforcement();
-        $wallet = Player::factory()->withCoins(80)->create(['name' => 'chesterday', 'edition' => 'java', 'minecraft_uuid' => 'uuid-lama']);
+        $wallet = Player::factory()->create(['name' => 'chesterday', 'edition' => 'java', 'minecraft_uuid' => 'uuid-lama']);
         MinecraftPlayer::factory()->create(['uuid' => 'uuid-lama', 'name' => 'chesterday', 'name_lower' => null]);
         MinecraftPlayer::factory()->create(['uuid' => 'uuid-baru', 'name' => 'chesterday']);
 
@@ -164,7 +166,6 @@ class MinecraftPlayerSyncTest extends TestCase
 
         $wallet->refresh();
         $this->assertSame('uuid-baru', $wallet->minecraft_uuid);
-        $this->assertSame(80, $wallet->coin_balance);
         $this->assertDatabaseCount('players', 1);
     }
 
@@ -172,8 +173,8 @@ class MinecraftPlayerSyncTest extends TestCase
     {
         $this->enableEnforcement();
         $category = ProductCategory::factory()->for(Server::query()->where('slug', 'evertalemc')->sole())->create(['slug' => 'tags']);
-        $product = Product::factory()->for($category, 'category')->create(['slug' => 'santuy', 'price_coins' => 10]);
-        $player = Player::factory()->withCoins(100)->create(['name' => 'LamaSekali', 'edition' => 'java']);
+        $product = Product::factory()->for($category, 'category')->create(['slug' => 'santuy', 'price' => 10_000]);
+        $player = Player::factory()->create(['name' => 'LamaSekali', 'edition' => 'java']);
 
         $this->withSession([StoreAccessController::SESSION_KEY => ['name' => $player->name, 'edition' => 'java']])
             ->post(route('evertalemc.store.purchase', ['tags', 'santuy']))
@@ -181,7 +182,6 @@ class MinecraftPlayerSyncTest extends TestCase
             ->assertSessionHasErrors('nickname')
             ->assertSessionMissing(StoreAccessController::SESSION_KEY);
 
-        $this->assertSame(100, $player->refresh()->coin_balance);
         $this->assertDatabaseCount('orders', 0);
         $this->assertNotNull($product);
     }

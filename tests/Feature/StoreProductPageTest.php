@@ -22,7 +22,7 @@ class StoreProductPageTest extends TestCase
         parent::setUp();
 
         $this->seed([ServerSeeder::class, StoreCatalogSeeder::class]);
-        Player::factory()->withCoins(120)->create(['name' => 'NalaBlu', 'edition' => 'bedrock']);
+        Player::factory()->create(['name' => 'NalaBlu', 'edition' => 'bedrock']);
     }
 
     private function visitAsPlayer(string $categorySlug, string $productSlug): TestResponse
@@ -39,7 +39,7 @@ class StoreProductPageTest extends TestCase
         $response->assertSee('<title>Lunaris — Store EvertaleMC</title>', false);
         $response->assertSeeInOrder(['Store', 'Rank', 'Lunaris']);
         $response->assertSeeInOrder(['Semua benefit Crescent', '6 /sethome', '/fly di lobby']);
-        $response->assertSeeInOrder(['Harga normal', '200 Coin', '-25%', '150', 'Hemat 50 Coin']);
+        $response->assertSeeInOrder(['Harga normal', 'Rp200.000', '-25%', 'Rp150.000', 'Hemat Rp50.000']);
         $response->assertSee('Rank ke-3 dari 7');
         $response->assertSee('Permanen');
         $response->assertSee('images/ranks/lunaris-prefix.png', false);
@@ -62,21 +62,12 @@ class StoreProductPageTest extends TestCase
             ->assertSee('Aman');
     }
 
-    public function test_player_with_enough_coins_sees_the_buy_button(): void
+    public function test_buy_button_shows_the_price_paid_with_qris(): void
     {
-        $this->visitAsPlayer('rank', 'crescent')
-            ->assertSee('Beli sekarang')
-            ->assertDontSee('Saldo kurang');
-    }
-
-    public function test_player_without_enough_coins_is_asked_to_top_up(): void
-    {
-        $missingCoins = 150 - 120;
-
         $this->visitAsPlayer('rank', 'lunaris')
-            ->assertSee("Saldo kurang {$missingCoins} Coin")
-            ->assertSee('Top Up Coin')
-            ->assertDontSee('Beli sekarang');
+            ->assertSee('Beli · Rp150.000')
+            ->assertSee('Bayar pakai QRIS')
+            ->assertDontSee('Top Up');
     }
 
     public function test_item_detail_shows_rarity_and_enchantments(): void
@@ -146,15 +137,15 @@ class StoreProductPageTest extends TestCase
     public function test_fixed_discount_and_duration_are_shown(): void
     {
         Product::query()->where('slug', 'legend')->update([
-            'price_coins' => 20,
+            'price' => 20_000,
             'discount_type' => DiscountType::Fixed,
-            'discount_value' => 5,
+            'discount_value' => 5_000,
             'duration_days' => 30,
         ]);
 
         $this->visitAsPlayer('tags', 'legend')
-            ->assertSee('-5 Coin')
-            ->assertSee('Hemat 5 Coin')
+            ->assertSee('-Rp5.000')
+            ->assertSee('Hemat Rp5.000')
             ->assertSee('Berlaku 30 hari');
     }
 }

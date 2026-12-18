@@ -21,7 +21,7 @@ class CustomProductSeeder extends Seeder
 
         $products = [
             'tags' => [
-                'slug' => 'custom-tag', 'name' => 'Custom Tag', 'price_coins' => 50, 'sort_order' => 100,
+                'slug' => 'custom-tag', 'name' => 'Custom Tag', 'price' => 50000, 'sort_order' => 100,
                 'short_description' => 'Tulis tag dan warnamu sendiri, admin yang pasangkan.',
                 'benefits' => ['Teks tag bebas (sesuai aturan server)', 'Warna sesuai pilihanmu', 'Permanen di chat & tab list'],
                 'type_attributes' => ['tag_text' => '[Custom]', 'color' => '#f2c14e'],
@@ -32,7 +32,7 @@ class CustomProductSeeder extends Seeder
                 ],
             ],
             'rank' => [
-                'slug' => 'custom-rank', 'name' => 'Custom Rank', 'price_coins' => 500, 'sort_order' => 100,
+                'slug' => 'custom-rank', 'name' => 'Custom Rank', 'price' => 500000, 'sort_order' => 100,
                 'short_description' => 'Rank dengan nama dan warna prefix buatanmu sendiri.',
                 'benefits' => ['Nama rank bebas (sesuai aturan server)', 'Warna prefix sesuai pilihanmu', 'Benefit setara rank tertinggi', 'Permanen'],
                 'type_attributes' => ['tier' => 7, 'color' => '#ff6b6b', 'icon_path' => null, 'prefix_path' => null],
@@ -43,7 +43,7 @@ class CustomProductSeeder extends Seeder
                 ],
             ],
             'fishing-rod' => [
-                'slug' => 'custom-rod', 'name' => 'Custom Rod', 'price_coins' => 150, 'sort_order' => 100,
+                'slug' => 'custom-rod', 'name' => 'Custom Rod', 'price' => 150000, 'sort_order' => 100,
                 'short_description' => 'Joran dengan nama dan enchant pilihanmu sendiri.',
                 'benefits' => ['Nama joran bebas', 'Enchant sesuai permintaan (disetujui admin)', 'Tidak hilang saat mati'],
                 'type_attributes' => ['rarity' => 'Legendary', 'enchantments' => [], 'image_path' => null],

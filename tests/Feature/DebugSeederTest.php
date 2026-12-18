@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\CommentStatus;
-use App\Models\CoinTopUp;
 use App\Models\NewsComment;
 use App\Models\Order;
 use App\Models\Player;
@@ -14,7 +13,6 @@ use App\Models\User;
 use App\Models\WebBridgeSnapshot;
 use App\OrderStatus;
 use App\Services\ServerStatus;
-use App\TopUpStatus;
 use Database\Seeders\DebugSeeder;
 use Database\Seeders\ServerSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,17 +29,11 @@ class DebugSeederTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => DebugSeeder::ADMIN_EMAIL]);
         $this->assertSame(8, Player::query()->count());
 
-        foreach ([TopUpStatus::Paid, TopUpStatus::Pending, TopUpStatus::Expired, TopUpStatus::Failed] as $status) {
-            $this->assertTrue(CoinTopUp::query()->where('status', $status)->exists(), "Tidak ada top up {$status->value}");
-        }
-
-        foreach ([OrderStatus::Completed, OrderStatus::Pending, OrderStatus::Rejected] as $status) {
+        foreach (OrderStatus::cases() as $status) {
             $this->assertTrue(Order::query()->where('status', $status)->exists(), "Tidak ada pesanan {$status->value}");
         }
 
-        Player::query()->each(function (Player $player): void {
-            $this->assertSame((int) $player->coinTransactions()->sum('amount'), $player->coin_balance, "Saldo {$player->name} tidak cocok dengan mutasi");
-        });
+        $this->assertFalse(Order::query()->where('price', '>', 0)->whereNull('paid_at')->where('status', '!=', OrderStatus::AwaitingPayment)->where('status', '!=', OrderStatus::Cancelled)->exists(), 'Pesanan diproses tanpa dibayar');
 
         $this->assertTrue(NewsComment::query()->where('status', CommentStatus::Pending)->exists());
         $this->assertTrue(NewsComment::query()->whereNotNull('parent_id')->where('is_staff', true)->exists());
@@ -60,12 +52,12 @@ class DebugSeederTest extends TestCase
         $this->seed(ServerSeeder::class);
         $server = Server::query()->where('slug', 'evertalemc')->firstOrFail();
         $rankCategory = ProductCategory::factory()->for($server)->create(['slug' => 'rank', 'name' => 'Rank Diedit Admin']);
-        $rankCategory->products()->create(['name' => 'Noctis Diedit', 'slug' => 'noctis', 'price_coins' => 1]);
+        $rankCategory->products()->create(['name' => 'Noctis Diedit', 'slug' => 'noctis', 'price' => 1]);
 
         $this->seed(DebugSeeder::class);
 
         $this->assertSame('Rank Diedit Admin', $rankCategory->refresh()->name);
-        $this->assertSame(1, $rankCategory->products()->where('slug', 'noctis')->value('price_coins'));
+        $this->assertSame(1, $rankCategory->products()->where('slug', 'noctis')->value('price'));
 
         foreach (['balance', 'rank', 'tags', 'fishing-rod', 'efek-partikel'] as $slug) {
             $this->assertDatabaseHas('product_categories', ['server_id' => $server->id, 'slug' => $slug]);
@@ -82,10 +74,10 @@ class DebugSeederTest extends TestCase
     public function test_running_it_twice_does_not_duplicate_data(): void
     {
         $this->seed(DebugSeeder::class);
-        $counts = [Product::query()->count(), ProductCategory::query()->count(), Player::query()->count(), Order::query()->count(), CoinTopUp::query()->count(), NewsComment::query()->count(), User::query()->count()];
+        $counts = [Product::query()->count(), ProductCategory::query()->count(), Player::query()->count(), Order::query()->count(), NewsComment::query()->count(), User::query()->count()];
 
         $this->seed(DebugSeeder::class);
 
-        $this->assertSame($counts, [Product::query()->count(), ProductCategory::query()->count(), Player::query()->count(), Order::query()->count(), CoinTopUp::query()->count(), NewsComment::query()->count(), User::query()->count()]);
+        $this->assertSame($counts, [Product::query()->count(), ProductCategory::query()->count(), Player::query()->count(), Order::query()->count(), NewsComment::query()->count(), User::query()->count()]);
     }
 }

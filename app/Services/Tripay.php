@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\TripayException;
-use App\Models\CoinTopUp;
+use App\Models\Order;
 use Illuminate\Container\Attributes\Config;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -51,35 +51,35 @@ class Tripay
     }
 
     /**
-     * Buat transaksi QRIS untuk top up. Batas bayar = $topUp->expires_at. Pemain membayar persis harga top up
+     * Buat transaksi QRIS untuk pesanan. Batas bayar = $order->expires_at. Pemain membayar persis harga pesanan
      * (biaya QRIS ditanggung merchant — atur di dashboard Tripay).
      *
      * @return array{reference: string, checkout_url: string|null, qr_url: string|null, qr_string: string|null, status: string}
      *
      * @throws TripayException
      */
-    public function createTransaction(CoinTopUp $topUp, string $returnUrl, string $callbackUrl): array
+    public function createTransaction(Order $order, string $returnUrl, string $callbackUrl): array
     {
         $this->ensureConfigured();
 
-        $itemName = Str::limit("{$topUp->coin_amount} Coin Evertale", 50, '');
+        $itemName = Str::limit($order->product_name, 50, '');
 
         $response = $this->send(fn (PendingRequest $request): Response => $request->asForm()->post($this->baseUrl().'transaction/create', [
             'method' => self::PAYMENT_METHOD,
-            'merchant_ref' => $topUp->code,
-            'amount' => $topUp->price,
-            'customer_name' => $topUp->player->name,
-            'customer_email' => $this->customerEmail($topUp->player->name),
+            'merchant_ref' => $order->code,
+            'amount' => $order->price,
+            'customer_name' => $order->player->name,
+            'customer_email' => $this->customerEmail($order->player->name),
             'order_items' => [[
-                'sku' => 'COIN-'.$topUp->coin_amount,
+                'sku' => 'PRODUCT-'.($order->product_id ?? 0),
                 'name' => $itemName,
-                'price' => $topUp->price,
+                'price' => $order->price,
                 'quantity' => 1,
             ]],
             'callback_url' => $callbackUrl,
             'return_url' => $returnUrl,
-            'expired_time' => $topUp->expires_at->getTimestamp(),
-            'signature' => $this->transactionSignature($topUp->code, $topUp->price),
+            'expired_time' => $order->expires_at->getTimestamp(),
+            'signature' => $this->transactionSignature($order->code, $order->price),
         ]));
 
         $data = $response->json('data');

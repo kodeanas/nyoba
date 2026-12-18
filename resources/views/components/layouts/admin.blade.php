@@ -16,10 +16,6 @@
             ['key' => 'products', 'icon' => 'package', 'label' => 'Produk', 'route' => 'admin.products.index'],
             ['key' => 'orders', 'icon' => 'cart', 'label' => 'Pesanan', 'route' => 'admin.orders.index'],
         ]],
-        ['label' => 'Coin', 'items' => [
-            ['key' => 'coin-packages', 'icon' => 'coins', 'label' => 'Paket Coin', 'route' => 'admin.coin-packages.index'],
-            ['key' => 'topups', 'icon' => 'chart', 'label' => 'Top Up', 'route' => 'admin.topups.index'],
-        ]],
         ['label' => 'Konten', 'items' => [
             ['key' => 'promo-banners', 'icon' => 'image', 'label' => 'Promo Banner', 'route' => 'admin.promo-banners.index'],
             ['key' => 'news', 'icon' => 'newspaper', 'label' => 'Berita', 'route' => 'admin.news.index'],

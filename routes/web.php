@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Admin\AdminServerController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
-use App\Http\Controllers\Admin\CoinPackageController;
 use App\Http\Controllers\Admin\CommentController as AdminCommentController;
 use App\Http\Controllers\Admin\GalleryAlbumController;
 use App\Http\Controllers\Admin\GalleryCommentController as AdminGalleryCommentController;
@@ -15,7 +14,6 @@ use App\Http\Controllers\Admin\PromoBannerController;
 use App\Http\Controllers\Admin\RuleSectionController;
 use App\Http\Controllers\Admin\ServerStatusController as AdminServerStatusController;
 use App\Http\Controllers\Admin\SettingController;
-use App\Http\Controllers\Admin\TopUpController as AdminTopUpController;
 use App\Http\Controllers\Admin\VoteSiteController;
 use App\Http\Controllers\GalleryCommentController;
 use App\Http\Controllers\GalleryController;
@@ -29,7 +27,6 @@ use App\Http\Controllers\PlayerHeadController;
 use App\Http\Controllers\RulesController;
 use App\Http\Controllers\StoreAccessController;
 use App\Http\Controllers\StoreController;
-use App\Http\Controllers\TopUpController;
 use App\Http\Controllers\TripayCallbackController;
 use App\Http\Controllers\VoteController;
 use App\Http\Middleware\ResolveAdminServer;
@@ -59,12 +56,9 @@ Route::get('/kepala-pemain/{textureId}', PlayerHeadController::class)
     ->name('player-heads.show');
 Route::get('/evertalemc/pesanan', [OrderController::class, 'index'])->name('evertalemc.orders.index');
 Route::get('/evertalemc/pesanan/{order}', [OrderController::class, 'show'])->name('evertalemc.orders.show');
+Route::get('/evertalemc/pesanan/{order}/status', [OrderController::class, 'status'])->middleware('throttle:30,1')->name('evertalemc.orders.status');
 
-/* Top up Coin (Rupiah → Coin) via QRIS Midtrans / Tripay. Coin masuk hanya setelah dikonfirmasi penyedia pembayaran. */
-Route::get('/evertalemc/topup', [TopUpController::class, 'index'])->name('evertalemc.topups.index');
-Route::post('/evertalemc/topup', [TopUpController::class, 'store'])->name('evertalemc.topups.store');
-Route::get('/evertalemc/topup/{coinTopUp}', [TopUpController::class, 'show'])->name('evertalemc.topups.show');
-Route::get('/evertalemc/topup/{coinTopUp}/status', [TopUpController::class, 'status'])->middleware('throttle:30,1')->name('evertalemc.topups.status');
+/* Pesanan dibayar QRIS Midtrans / Tripay. Pesanan diproses hanya setelah dikonfirmasi penyedia pembayaran. */
 Route::post('/pembayaran/midtrans/notifikasi', MidtransNotificationController::class)->middleware('throttle:120,1')->name('midtrans.notification');
 Route::post('/pembayaran/tripay/callback', TripayCallbackController::class)->middleware('throttle:120,1')->name('tripay.callback');
 
@@ -104,27 +98,18 @@ Route::prefix('dapur-belakang')->name('admin.')->middleware(['auth', ResolveAdmi
         ->parameters(['produk' => 'product'])
         ->names('products');
 
-    Route::put('/paket-coin/jumlah-custom', [CoinPackageController::class, 'updateCustomTopUp'])->name('coin-packages.custom');
-    Route::resource('paket-coin', CoinPackageController::class)
-        ->except('show')
-        ->parameters(['paket-coin' => 'coinPackage'])
-        ->names('coin-packages');
-
-    Route::get('/topup', [AdminTopUpController::class, 'index'])->name('topups.index');
-    Route::get('/topup/{coinTopUp}', [AdminTopUpController::class, 'show'])->name('topups.show');
-    Route::post('/topup/{coinTopUp}/cek-status', [AdminTopUpController::class, 'sync'])->name('topups.sync');
-
     Route::get('/pesanan', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::get('/pesanan/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::post('/pesanan/{order}/selesai', [AdminOrderController::class, 'complete'])->name('orders.complete');
     Route::post('/pesanan/{order}/tolak', [AdminOrderController::class, 'reject'])->name('orders.reject');
+    Route::post('/pesanan/{order}/cek-pembayaran', [AdminOrderController::class, 'sync'])->name('orders.sync');
     Route::post('/pesanan/{order}/kirim-ulang', [AdminOrderController::class, 'resendDelivery'])->name('orders.resend-delivery');
 
     Route::view('/', 'admin.placeholder', [
         'active' => 'dashboard',
         'title' => 'Dashboard',
         'description' => 'Ringkasan penjualan, pemain, dan aktivitas store.',
-        'plannedFeatures' => ['Pendapatan Coin', 'Transaksi terbaru', 'Top customer', 'Status server'],
+        'plannedFeatures' => ['Pendapatan', 'Transaksi terbaru', 'Top customer', 'Status server'],
     ])->name('dashboard');
 
     Route::resource('promo-banner', PromoBannerController::class)

@@ -1,8 +1,8 @@
 @props(['product', 'detailUrl' => null, 'quotes' => null])
 
 {{--
-    Kartu rank: ikon + prefix (type_attributes rank), harga dalam Coin. Warna rank lewat CSS var --rank.
-    Tidak ada keranjang: "Beli" langsung (konfirmasi potong saldo Coin), benefit lengkap ada di halaman detail.
+    Kartu rank: ikon + prefix (type_attributes rank), harga dalam Rupiah. Warna rank lewat CSS var --rank.
+    Tidak ada keranjang: "Beli" langsung (lanjut bayar QRIS), benefit lengkap ada di halaman detail.
     @var \App\Models\Product $product
     @var list<\App\PurchaseQuote>|null $quotes  harga untuk pemain yang sedang masuk store (upgrade / sudah dimiliki); null = harga biasa
 --}}
@@ -17,7 +17,7 @@
     $quotes = collect($quotes ?? array_map(PurchaseQuote::fullPrice(...), $product->purchaseOptions()));
     $availableQuotes = $quotes->filter->isAvailable();
     $isOwned = $availableQuotes->isEmpty();
-    $cheapestQuote = $availableQuotes->sortBy(fn (PurchaseQuote $quote): int => $quote->priceCoins)->first();
+    $cheapestQuote = $availableQuotes->sortBy(fn (PurchaseQuote $quote): int => $quote->price)->first();
     $upgradeQuote = $availableQuotes->first(fn (PurchaseQuote $quote): bool => $quote->isUpgrade());
     /** Label diskon kartu: diskon terbesar di antara pilihan durasi yang masih bisa dibeli. */
     $discountedOption = $availableQuotes->map(fn (PurchaseQuote $quote) => $quote->option)->filter->hasDiscount()->sortByDesc(fn ($option) => $option->discountPercent())->first();
@@ -60,12 +60,12 @@
     @if ($isOwned)
         <p class="relative flex items-center gap-1.5 text-sm font-bold text-emerald-400"><x-icon name="check" class="size-4" /> Sudah dimiliki</p>
     @else
-        <x-coin-price :amount="$cheapestQuote->priceCoins"
-            :old="$cheapestQuote->isUpgrade() ? $cheapestQuote->option->finalPriceCoins() : ($cheapestQuote->option->hasDiscount() ? $cheapestQuote->option->priceCoins : null)"
+        <x-price :amount="$cheapestQuote->price"
+            :old="$cheapestQuote->isUpgrade() ? $cheapestQuote->option->finalPrice() : ($cheapestQuote->option->hasDiscount() ? $cheapestQuote->option->price : null)"
             :from="$availableQuotes->count() > 1" class="relative" />
         @if ($upgradeQuote)
             <p class="relative mt-1 flex items-center gap-1 text-xs font-semibold text-gold-200">
-                <x-icon name="arrow-right" class="size-3.5 -rotate-90" /> Upgrade permanen {{ number_format($upgradeQuote->priceCoins, 0, ',', '.') }} Coin
+                <x-icon name="arrow-right" class="size-3.5 -rotate-90" /> Upgrade permanen {{ \App\Rupiah::format($upgradeQuote->price) }}
             </p>
         @endif
         @if ($cheapestQuote->option->isDurationOption)

@@ -11,13 +11,13 @@
     $detailUrl ??= $product->storeUrl();
     $quote = ($quotes ?? [PurchaseQuote::fullPrice($product->purchaseOptions()[0])])[0];
     $items = $product->bundleItems();
-    $bundleValue = $product->bundleValueCoins();
+    $bundleValue = $product->bundleValue();
     $imageUrl = $product->typeImageUrl('image_path');
     $shownItems = array_slice($items, 0, 4);
     $hiddenItemCount = count($items) - count($shownItems);
     /** Coret: total harga satuan bila lebih mahal; selain itu harga normal paket bila sedang diskon. */
-    $oldPrice = $bundleValue > $quote->priceCoins ? $bundleValue : ($quote->option->hasDiscount() ? $quote->option->priceCoins : null);
-    $savingsPercent = $bundleValue > 0 ? (int) floor(($bundleValue - $quote->option->finalPriceCoins()) * 100 / $bundleValue) : 0;
+    $oldPrice = $bundleValue > $quote->price ? $bundleValue : ($quote->option->hasDiscount() ? $quote->option->price : null);
+    $savingsPercent = $bundleValue > 0 ? (int) floor(($bundleValue - $quote->option->finalPrice()) * 100 / $bundleValue) : 0;
 @endphp
 
 <div {{ $attributes->merge(['class' => 'card group relative flex flex-col overflow-hidden p-5 transition hover:-translate-y-1']) }}>
@@ -57,9 +57,9 @@
         @if ($quote->isOwned)
             <p class="flex items-center gap-1.5 text-sm font-bold text-emerald-400"><x-icon name="check" class="size-4" /> Rank-nya sudah dimiliki</p>
         @else
-            <x-coin-price :amount="$quote->priceCoins" :old="$oldPrice" />
+            <x-price :amount="$quote->price" :old="$oldPrice" />
             @if ($quote->hasCredit())
-                <p class="mt-1 text-xs font-semibold text-gold-200">{{ $quote->creditLabel() }} −{{ number_format($quote->creditCoins, 0, ',', '.') }} Coin</p>
+                <p class="mt-1 text-xs font-semibold text-gold-200">{{ $quote->creditLabel() }} −{{ \App\Rupiah::format($quote->credit) }}</p>
             @endif
         @endif
         @if ($product->available_until || $product->purchase_limit)

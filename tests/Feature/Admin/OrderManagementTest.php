@@ -2,17 +2,19 @@
 
 namespace Tests\Feature\Admin;
 
-use App\CoinTransactionType;
 use App\Models\Order;
 use App\Models\Player;
 use App\Models\Server;
 use App\Models\User;
 use App\OrderStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\PaysOrders;
 use Tests\TestCase;
 
 class OrderManagementTest extends TestCase
 {
+    use PaysOrders;
     use RefreshDatabase;
 
     private Server $evertale;
@@ -64,20 +66,57 @@ class OrderManagementTest extends TestCase
         $this->assertNotNull($order->processed_at);
     }
 
-    public function test_rejecting_an_order_refunds_the_coins(): void
+    public function test_rejecting_an_order_asks_the_admin_to_refund_manually(): void
     {
-        $player = Player::factory()->withCoins(10)->create();
-        $order = Order::factory()->for($this->evertale)->for($player)->create(['price_coins' => 50]);
+        $player = Player::factory()->create(['name' => 'NalaBlu']);
+        $order = Order::factory()->for($this->evertale)->for($player)->create(['price' => 50_000]);
 
         $this->post(route('admin.orders.reject', $order), ['reason' => 'Nama tag tidak sesuai aturan.'])
-            ->assertRedirect(route('admin.orders.show', $order));
+            ->assertRedirect(route('admin.orders.show', $order))
+            ->assertSessionHas('status', "Pesanan {$order->code} ditolak. Kembalikan Rp50.000 ke NalaBlu secara manual.");
 
         $order->refresh();
         $this->assertSame(OrderStatus::Rejected, $order->status);
         $this->assertSame('Nama tag tidak sesuai aturan.', $order->admin_note);
-        $this->assertSame(60, $player->refresh()->coin_balance);
-        $transaction = $player->coinTransactions()->sole();
-        $this->assertSame([50, 60, CoinTransactionType::OrderRefund], [$transaction->amount, $transaction->balance_after, $transaction->type]);
+    }
+
+    public function test_unpaid_order_cannot_be_processed(): void
+    {
+        $order = Order::factory()->for($this->evertale)->awaitingPayment()->create();
+
+        $this->post(route('admin.orders.complete', $order))->assertSessionHas('error');
+        $this->post(route('admin.orders.reject', $order), ['reason' => 'Belum bayar.'])->assertSessionHas('error');
+
+        $this->assertSame(OrderStatus::AwaitingPayment, $order->refresh()->status);
+    }
+
+    public function test_admin_checks_an_unpaid_order_against_the_payment_gateway(): void
+    {
+        $this->enableMidtransSandbox(fakeSnapToken: false);
+        $order = Order::factory()->for($this->evertale)->awaitingPayment()->create(['price' => 50_000]);
+        Http::fake(["https://api.sandbox.midtrans.com/v2/{$order->code}/status" => Http::response([
+            'status_code' => '200', 'order_id' => $order->code, 'transaction_status' => 'settlement',
+            'gross_amount' => '50000.00', 'transaction_id' => 'trx-1', 'payment_type' => 'qris',
+        ])]);
+
+        $this->post(route('admin.orders.sync', $order))
+            ->assertRedirect(route('admin.orders.show', $order))
+            ->assertSessionHas('status');
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Pending, $order->status);
+        $this->assertNotNull($order->paid_at);
+    }
+
+    public function test_index_shows_the_revenue_of_paid_orders(): void
+    {
+        Order::factory()->for($this->evertale)->create(['price' => 50_000]);
+        Order::factory()->for($this->evertale)->completed()->create(['price' => 25_000]);
+        Order::factory()->for($this->evertale)->awaitingPayment()->create(['price' => 900_000]);
+
+        $this->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee('Rp75.000');
     }
 
     public function test_rejecting_requires_a_reason(): void
@@ -91,13 +130,12 @@ class OrderManagementTest extends TestCase
 
     public function test_a_processed_order_cannot_be_processed_again(): void
     {
-        $player = Player::factory()->withCoins(10)->create();
+        $player = Player::factory()->create();
         $order = Order::factory()->for($this->evertale)->for($player)->completed()->create();
 
         $this->post(route('admin.orders.reject', $order), ['reason' => 'Coba refund dobel.'])->assertSessionHas('error');
 
         $this->assertSame(OrderStatus::Completed, $order->refresh()->status);
-        $this->assertSame(10, $player->refresh()->coin_balance);
     }
 
     public function test_order_of_another_server_is_not_found(): void
@@ -118,6 +156,6 @@ class OrderManagementTest extends TestCase
             ->assertOk()
             ->assertSee('#ff0000')
             ->assertSee('Tandai selesai')
-            ->assertSee('Tolak & kembalikan Coin', false);
+            ->assertSee('Tolak pesanan');
     }
 }

@@ -29,8 +29,8 @@ class RankUpgrade
     /** Key setting: epoch detik sinkron penuh terakhir yang membawa data grup. */
     public const SYNCED_AT_SETTING = 'minecraft_ranks_synced_at';
 
-    /** Harga upgrade paling murah. */
-    public const MINIMUM_UPGRADE_PRICE = 1;
+    /** Harga upgrade paling murah (nominal QRIS terkecil). */
+    public const MINIMUM_UPGRADE_PRICE = Order::MINIMUM_PAYMENT;
 
     /**
      * Rank milik pemain per kategori, dihitung sekali per request.
@@ -168,7 +168,7 @@ class RankUpgrade
      */
     private function bundleQuote(Product $bundle, ProductOption $option, ?Player $player): PurchaseQuote
     {
-        $finalPrice = $option->finalPriceCoins();
+        $finalPrice = $option->finalPrice();
         $rankItem = $bundle->bundleRankItem();
         $rank = $rankItem?->product;
         $standing = $rank !== null && $player !== null ? $this->ownedRankIn($rank->category, $player) : RankStanding::none();
@@ -199,7 +199,7 @@ class RankUpgrade
         if ($skipsRank) {
             $price = max(self::MINIMUM_UPGRADE_PRICE, $finalPrice - $this->ownedValue($rank, $rank->category));
 
-            return new PurchaseQuote($option, $price, creditCoins: $finalPrice - $price, extraCommands: $commands, creditNote: "{$rank->name} sudah dimiliki");
+            return new PurchaseQuote($option, $price, credit: $finalPrice - $price, extraCommands: $commands, creditNote: "{$rank->name} sudah dimiliki");
         }
 
         if ($rank === null || ! $standing->hasRank() || ! $bundle->creditsOwnedRank()) {
@@ -210,8 +210,8 @@ class RankUpgrade
 
         return new PurchaseQuote(
             option: $option,
-            priceCoins: $price,
-            creditCoins: $finalPrice - $price,
+            price: $price,
+            credit: $finalPrice - $price,
             upgradeFrom: $standing->ownedProduct,
             extraCommands: $commands,
             grantedRank: $rank,
@@ -231,7 +231,7 @@ class RankUpgrade
         }
 
         $isPermanent = $option->durationDays === null;
-        $finalPrice = $option->finalPriceCoins();
+        $finalPrice = $option->finalPrice();
         $extraCommands = $isPermanent ? $this->removalCommandsFor($product) : [];
 
         if ($standing->covers($product)) {
@@ -246,8 +246,8 @@ class RankUpgrade
 
         return new PurchaseQuote(
             option: $option,
-            priceCoins: $price,
-            creditCoins: max($finalPrice - $price, 0),
+            price: $price,
+            credit: max($finalPrice - $price, 0),
             upgradeFrom: $standing->ownedProduct,
             extraCommands: $extraCommands,
             grantedRank: $product,
@@ -264,12 +264,12 @@ class RankUpgrade
         $permanentOption = collect($owned->purchaseOptions())->first(fn (ProductOption $option): bool => $option->durationDays === null);
 
         if ($permanentOption === null) {
-            return (int) $owned->price_coins;
+            return (int) $owned->price;
         }
 
         return $category->upgrade_owned_price === UpgradeOwnedPrice::Current
-            ? $permanentOption->finalPriceCoins()
-            : $permanentOption->priceCoins;
+            ? $permanentOption->finalPrice()
+            : $permanentOption->price;
     }
 
     /**

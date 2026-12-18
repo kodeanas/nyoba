@@ -66,7 +66,6 @@ class StoreController extends Controller
         return view('store-product', [
             'server' => $server,
             'player' => $player,
-            'coinBalance' => $player->coin_balance,
             'whatsappAvailable' => filled(Setting::get(Setting::WHATSAPP_ADMIN_NUMBER)),
             'category' => $category,
             'product' => $product,
@@ -107,7 +106,6 @@ class StoreController extends Controller
         return view('store', [
             'server' => $server,
             'player' => $player,
-            'coinBalance' => $player?->coin_balance ?? 0,
             'categories' => $categories,
             'selectedCategory' => $selectedCategory,
             'products' => $products,

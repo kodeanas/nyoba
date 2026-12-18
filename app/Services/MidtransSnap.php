@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\MidtransException;
-use App\Models\CoinTopUp;
+use App\Models\Order;
 use Illuminate\Container\Attributes\Config;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -63,32 +63,32 @@ class MidtransSnap
     }
 
     /**
-     * Buat transaksi Snap untuk top up. Waktu bayar dihitung dari sekarang sampai $topUp->expires_at.
+     * Buat transaksi Snap untuk pesanan. Waktu bayar dihitung dari sekarang sampai $order->expires_at.
      *
      * @return array{token: string, redirect_url: string}
      *
      * @throws MidtransException
      */
-    public function createTransaction(CoinTopUp $topUp, string $finishUrl): array
+    public function createTransaction(Order $order, string $finishUrl): array
     {
         $this->ensureConfigured();
 
         $startTime = now('Asia/Jakarta');
-        $durationMinutes = max(1, (int) ceil($startTime->diffInMinutes($topUp->expires_at)));
+        $durationMinutes = max(1, (int) ceil($startTime->diffInMinutes($order->expires_at)));
 
         $response = $this->send(fn (PendingRequest $request): Response => $request->post($this->snapBaseUrl().'/snap/v1/transactions', [
             'transaction_details' => [
-                'order_id' => $topUp->code,
-                'gross_amount' => $topUp->price,
+                'order_id' => $order->code,
+                'gross_amount' => $order->price,
             ],
             'item_details' => [[
-                'id' => 'coin-'.$topUp->coin_amount,
-                'price' => $topUp->price,
+                'id' => 'product-'.($order->product_id ?? 0),
+                'price' => $order->price,
                 'quantity' => 1,
-                'name' => Str::limit("{$topUp->coin_amount} Coin Evertale", 50, ''),
+                'name' => Str::limit($order->product_name, 50, ''),
             ]],
             'customer_details' => [
-                'first_name' => $topUp->player->name,
+                'first_name' => $order->player->name,
             ],
             'enabled_payments' => self::ENABLED_PAYMENTS,
             'expiry' => [

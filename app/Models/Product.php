@@ -8,6 +8,7 @@ use App\DiscountType;
 use App\FulfillmentMode;
 use App\ProductDisplayType;
 use App\ProductOption;
+use App\Rupiah;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,11 +22,11 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
- * Produk store, harga dalam Coin. price_coins = harga normal; harga bayar = harga normal dikurangi diskon (fixed/persen).
+ * Produk store, harga dalam Rupiah. price = harga normal; harga bayar = harga normal dikurangi diskon (fixed/persen).
  * type_attributes berisi kolom khusus sesuai tipe kategorinya.
  */
 #[Fillable([
-    'product_category_id', 'name', 'slug', 'price_coins', 'discount_type', 'discount_value', 'badge', 'duration_days', 'duration_prices', 'fulfillment_mode',
+    'product_category_id', 'name', 'slug', 'price', 'discount_type', 'discount_value', 'badge', 'duration_days', 'duration_prices', 'fulfillment_mode',
     'short_description', 'benefits', 'delivery_commands', 'requires_online', 'custom_fields', 'type_attributes', 'sort_order', 'is_active', 'is_featured',
     'available_from', 'available_until', 'purchase_limit',
 ])]
@@ -59,7 +60,7 @@ class Product extends Model
     protected function casts(): array
     {
         return [
-            'price_coins' => 'integer',
+            'price' => 'integer',
             'discount_type' => DiscountType::class,
             'discount_value' => 'integer',
             'duration_days' => 'integer',
@@ -203,14 +204,14 @@ class Product extends Model
         foreach ($durationOptions as $durationDays) {
             $price = $this->duration_prices[ProductOption::keyFor($durationDays)] ?? null;
 
-            if (! is_array($price) || (int) ($price['price_coins'] ?? 0) < 1) {
+            if (! is_array($price) || (int) ($price['price'] ?? 0) < 1) {
                 continue;
             }
 
             $options[] = new ProductOption(
                 key: ProductOption::keyFor($durationDays),
                 durationDays: $durationDays,
-                priceCoins: (int) $price['price_coins'],
+                price: (int) $price['price'],
                 discountType: DiscountType::tryFrom((string) ($price['discount_type'] ?? '')),
                 discountValue: isset($price['discount_value']) ? (int) $price['discount_value'] : null,
                 deliveryCommands: array_values(array_map('strval', (array) ($price['delivery_commands'] ?? []))),
@@ -221,7 +222,7 @@ class Product extends Model
         return $options !== [] ? $options : [new ProductOption(
             key: ProductOption::DEFAULT_KEY,
             durationDays: $this->duration_days,
-            priceCoins: (int) $this->price_coins,
+            price: (int) $this->price,
             discountType: $this->discount_type,
             discountValue: $this->discount_value,
             deliveryCommands: array_values($this->delivery_commands ?? []),
@@ -239,7 +240,7 @@ class Product extends Model
      */
     public function cheapestOption(): ProductOption
     {
-        return collect($this->purchaseOptions())->sortBy(fn (ProductOption $option): int => $option->finalPriceCoins())->first();
+        return collect($this->purchaseOptions())->sortBy(fn (ProductOption $option): int => $option->finalPrice())->first();
     }
 
     public function hasDurationOptions(): bool
@@ -320,9 +321,9 @@ class Product extends Model
     /**
      * Total harga satuan isi paket saat ini.
      */
-    public function bundleValueCoins(): int
+    public function bundleValue(): int
     {
-        return array_sum(array_map(fn (BundleItem $item): int => $item->valueCoins(), $this->bundleItems()));
+        return array_sum(array_map(fn (BundleItem $item): int => $item->value(), $this->bundleItems()));
     }
 
     /**
@@ -384,14 +385,14 @@ class Product extends Model
     }
 
     /**
-     * Potongan dalam Coin (0 bila tanpa diskon).
+     * Potongan dalam Rupiah (0 bila tanpa diskon).
      *
      * @return Attribute<int, never>
      */
-    protected function discountCoins(): Attribute
+    protected function discountAmount(): Attribute
     {
         return Attribute::get(fn (): int => $this->hasDiscount()
-            ? $this->discount_type->discountCoins($this->price_coins, $this->discount_value)
+            ? $this->discount_type->discountAmount($this->price, $this->discount_value)
             : 0);
     }
 
@@ -400,13 +401,13 @@ class Product extends Model
      *
      * @return Attribute<int, never>
      */
-    protected function finalPriceCoins(): Attribute
+    protected function finalPrice(): Attribute
     {
-        return Attribute::get(fn (): int => $this->price_coins - $this->discount_coins);
+        return Attribute::get(fn (): int => $this->price - $this->discount_amount);
     }
 
     /**
-     * Label diskon singkat, mis. "-25%" atau "-50 Coin".
+     * Label diskon singkat, mis. "-25%" atau "-Rp5.000".
      *
      * @return Attribute<string|null, never>
      */
@@ -415,7 +416,7 @@ class Product extends Model
         return Attribute::get(fn (): ?string => match (true) {
             ! $this->hasDiscount() => null,
             $this->discount_type === DiscountType::Percent => "-{$this->discount_value}%",
-            default => '-'.number_format($this->discount_value, 0, ',', '.').' Coin',
+            default => '-'.Rupiah::format($this->discount_value),
         });
     }
 

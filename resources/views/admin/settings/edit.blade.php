@@ -231,8 +231,8 @@
 
             <section class="card space-y-5 p-5 sm:p-6">
                 <div>
-                    <h2 class="font-display text-xl text-white">Penyedia pembayaran top up</h2>
-                    <p class="mt-1 text-sm text-iron-400">Dipakai untuk top up Coin baru. Top up yang sudah dibuat tetap dicek ke penyedia tempat ia dibuat.</p>
+                    <h2 class="font-display text-xl text-white">Penyedia pembayaran</h2>
+                    <p class="mt-1 text-sm text-iron-400">Dipakai untuk pesanan baru. Pesanan yang sudah dibuat tetap dicek ke penyedia tempat ia dibuat.</p>
                 </div>
 
                 <fieldset class="space-y-3">
@@ -256,7 +256,7 @@
                                     </span>
                                     <span class="mt-1 block text-sm text-iron-400">
                                         @if ($gateway === \App\PaymentGateway::Tripay)
-                                            QR tampil langsung di halaman top up. Atur biaya QRIS <span class="text-iron-200">ditanggung merchant</span> di dashboard Tripay supaya pemain bayar pas sesuai harga.
+                                            QR tampil langsung di halaman pesanan. Atur biaya QRIS <span class="text-iron-200">ditanggung merchant</span> di dashboard Tripay supaya pemain bayar pas sesuai harga.
                                         @else
                                             QRIS lewat popup Midtrans Snap.
                                         @endif

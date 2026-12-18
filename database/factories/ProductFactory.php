@@ -25,7 +25,7 @@ class ProductFactory extends Factory
             'product_category_id' => ProductCategory::factory(),
             'name' => $name,
             'slug' => Str::slug($name),
-            'price_coins' => fake()->numberBetween(5, 300),
+            'price' => fake()->numberBetween(5, 300) * 1_000,
             'discount_type' => null,
             'discount_value' => null,
             'badge' => null,
@@ -46,7 +46,7 @@ class ProductFactory extends Factory
      * @param  list<array{key: string, label: string, type: string, required: bool, placeholder?: string|null}>|null  $fields
      */
     /**
-     * Harga per durasi, mis. ['30' => 60, 'permanen' => 200]. Command otomatis memakai durasinya.
+     * Harga per durasi, mis. ['30' => 60_000, 'permanen' => 200_000]. Command otomatis memakai durasinya.
      *
      * @param  array<string, int>  $pricesByDuration
      */
@@ -54,7 +54,7 @@ class ProductFactory extends Factory
     {
         return $this->state(fn (): array => [
             'duration_prices' => collect($pricesByDuration)->mapWithKeys(fn (int $price, string|int $key): array => [(string) $key => [
-                'price_coins' => $price,
+                'price' => $price,
                 'discount_type' => null,
                 'discount_value' => null,
                 'delivery_commands' => [$key === 'permanen' ? 'lp user {player} parent set vip' : "lp user {player} parent addtemp vip {$key}d accumulate"],

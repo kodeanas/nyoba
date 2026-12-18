@@ -10,7 +10,7 @@
             <optgroup label="{{ $group }}">
                 @foreach ($choices as $choice)
                     <option value="{{ $choice['value'] }}" data-price="{{ $choice['price'] }}" data-rank="{{ $choice['is_rank'] ? '1' : '' }}" @selected($value === $choice['value'])>
-                        {{ $choice['label'] }} · {{ number_format($choice['price'], 0, ',', '.') }} Coin{{ $choice['is_hidden'] ? ' (disembunyikan)' : '' }}
+                        {{ $choice['label'] }} · {{ \App\Rupiah::format($choice['price']) }}{{ $choice['is_hidden'] ? ' (disembunyikan)' : '' }}
                     </option>
                 @endforeach
             </optgroup>

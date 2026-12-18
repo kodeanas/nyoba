@@ -19,7 +19,7 @@ class StoreAccessController extends Controller
 
     /**
      * Simpan nickname + edisi pemain lalu buka store (atau halaman yang tadi mau dibuka).
-     * Nickname harus pernah join EvertaleMC (data dari plugin); dompet Coin dihubungkan ke UUID-nya.
+     * Nickname harus pernah join EvertaleMC (data dari plugin); akun pemain dihubungkan ke UUID-nya.
      * Sebelum sinkron pemain pertama diterima, semua nickname yang formatnya valid diterima.
      */
     public function store(StoreAccessRequest $request, MinecraftPlayerDirectory $directory): RedirectResponse
@@ -99,7 +99,7 @@ class StoreAccessController extends Controller
             ?? Player::query()->whereRaw('lower(name) = ?', [mb_strtolower($minecraftPlayer->name)])->first();
 
         if ($player?->minecraft_uuid !== null && $player->minecraft_uuid !== $minecraftPlayer->uuid) {
-            Log::info('Dompet Coin dipindah ke UUID baru dengan nickname yang sama.', [
+            Log::info('Akun pemain dipindah ke UUID baru dengan nickname yang sama.', [
                 'player' => $player->id,
                 'name' => $minecraftPlayer->name,
                 'from' => $player->minecraft_uuid,
@@ -112,7 +112,6 @@ class StoreAccessController extends Controller
                 'name' => $minecraftPlayer->name,
                 'minecraft_uuid' => $minecraftPlayer->uuid,
                 'edition' => $edition,
-                'coin_balance' => 0,
             ]);
         }
 
@@ -143,7 +142,7 @@ class StoreAccessController extends Controller
     {
         $player = Player::query()->firstOrCreate(
             ['name' => $name],
-            ['edition' => $edition, 'coin_balance' => 0],
+            ['edition' => $edition],
         );
 
         if ($player->edition !== $edition) {

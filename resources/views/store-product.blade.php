@@ -1,12 +1,11 @@
 {{--
     Detail produk store (StoreController@product): visual sesuai tipe, benefit lengkap, harga, dan tombol beli.
-    Tidak ada keranjang — beli langsung dari halaman ini (potong saldo Coin).
+    Tidak ada keranjang — beli langsung dari halaman ini, lalu bayar QRIS di halaman pesanan.
     @var \App\Models\Server $server
     @var array{name: string, edition: string} $player
     @var \App\Models\ProductCategory $category
     @var \App\Models\Product $product
     @var int $categoryProductCount
-    @var int $coinBalance
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $relatedProducts
     @var \App\RankStanding $standing  rank permanen pemain di kategori ini
     @var non-empty-list<\App\PurchaseQuote> $quotes  harga tiap pilihan beli untuk pemain ini
@@ -35,6 +34,7 @@
     $editionLabels = ['java' => 'Java Edition', 'bedrock' => 'Bedrock Edition'];
     $customFields = $product->isCustom() ? $product->customFieldDefinitions() : [];
     $formatNumber = fn (int $number): string => number_format($number, 0, ',', '.');
+    $formatPrice = fn (int $amount): string => \App\Rupiah::format($amount);
 
     /**
      * Pilihan beli: satu untuk produk biasa, satu per durasi untuk kategori berpilihan durasi.
@@ -58,22 +58,21 @@
         ['label' => 'Dikirim ke', 'value' => $player['name'].' · '.($editionLabels[$player['edition']] ?? $player['edition'])],
         ['label' => 'Server', 'value' => $server->name],
         ...($quote->option->hasDiscount() ? [
-            ['label' => 'Harga normal', 'value' => $formatNumber($quote->option->priceCoins).' Coin', 'style' => 'strike', 'divider' => true],
-            ['label' => 'Diskon '.$quote->option->discountLabel(), 'value' => '−'.$formatNumber($quote->option->discountCoins()).' Coin', 'style' => 'positive'],
+            ['label' => 'Harga normal', 'value' => $formatPrice($quote->option->price), 'style' => 'strike', 'divider' => true],
+            ['label' => 'Diskon '.$quote->option->discountLabel(), 'value' => '−'.$formatPrice($quote->option->discountAmount()), 'style' => 'positive'],
         ] : [
-            ['label' => 'Harga '.$product->name, 'value' => $formatNumber($quote->option->finalPriceCoins()).' Coin', 'divider' => true],
+            ['label' => 'Harga '.$product->name, 'value' => $formatPrice($quote->option->finalPrice()), 'divider' => true],
         ]),
         ...($quote->hasCredit() ? [
-            ['label' => $quote->creditLabel(), 'value' => '−'.$formatNumber($quote->creditCoins).' Coin', 'style' => 'positive'],
+            ['label' => $quote->creditLabel(), 'value' => '−'.$formatPrice($quote->credit), 'style' => 'positive'],
         ] : []),
-        ['label' => 'Bayar', 'value' => $formatNumber($quote->priceCoins).' Coin', 'style' => 'strong'],
-        ['label' => 'Saldo sekarang', 'value' => $formatNumber($coinBalance).' Coin'],
-        ['label' => 'Saldo setelah beli', 'value' => $formatNumber($coinBalance - $quote->priceCoins).' Coin', 'style' => 'strong'],
+        ['label' => 'Total bayar', 'value' => $formatPrice($quote->price), 'style' => 'strong'],
+        ['label' => 'Metode', 'value' => 'QRIS'],
     ];
-    $confirmLabelFor = fn (PurchaseQuote $quote): string => 'Bayar '.$formatNumber($quote->priceCoins).' Coin';
+    $confirmLabelFor = fn (PurchaseQuote $quote): string => 'Lanjut bayar '.$formatPrice($quote->price);
     $purchaseNote = $product->isCustom()
-        ? 'Setelah bayar kamu dapat kode pesanan. Kirim kode itu ke WhatsApp admin supaya pesananmu diproses. Pembelian tidak bisa dibatalkan.'
-        : 'Item dikirim otomatis ke akunmu, biasanya kurang dari 1 menit. Pastikan nickname di atas benar, karena pembelian tidak bisa dibatalkan.';
+        ? 'Setelah lanjut, QR QRIS muncul dan berlaku '.\App\Models\Order::PAYMENT_WINDOW_MINUTES.' menit. Setelah bayar kamu dapat kode pesanan untuk dikirim ke WhatsApp admin.'
+        : 'Setelah lanjut, QR QRIS muncul dan berlaku '.\App\Models\Order::PAYMENT_WINDOW_MINUTES.' menit. Item dikirim otomatis setelah pembayaran masuk. Pastikan nickname di atas benar.';
 @endphp
 
 <x-layouts.app :title="$product->name.' — Store '.$server->name" active="store">
@@ -158,7 +157,7 @@
                 {{-- Isi paket --}}
                 @if ($bundleItems !== [])
                     @php
-                        $bundleValue = $product->bundleValueCoins();
+                        $bundleValue = $product->bundleValue();
                     @endphp
                     <section class="card min-w-0 p-5 sm:p-6 lg:col-start-1" aria-labelledby="bundle-heading">
                         <h2 id="bundle-heading" class="font-display text-2xl text-white">Isi paket</h2>
@@ -179,16 +178,16 @@
                                         <span class="block truncate font-semibold text-white">{{ $item->label() }}</span>
                                         <span class="block text-xs text-iron-400">{{ $item->product->category->name }}</span>
                                     </span>
-                                    <span class="shrink-0 text-sm text-iron-400">{{ $formatNumber($item->valueCoins()) }} Coin</span>
+                                    <span class="shrink-0 text-sm text-iron-400">{{ $formatPrice($item->value()) }}</span>
                                 </li>
                             @endforeach
                         </ul>
                         <div class="mt-3 flex items-center justify-between gap-3 border-t border-white/8 pt-3 text-sm">
                             <span class="text-iron-400">Total kalau dibeli satuan</span>
-                            <span class="font-semibold text-iron-200">{{ $formatNumber($bundleValue) }} Coin</span>
+                            <span class="font-semibold text-iron-200">{{ $formatPrice($bundleValue) }}</span>
                         </div>
-                        @if ($bundleValue > $selectedQuote->option->finalPriceCoins())
-                            <p class="mt-1 text-right text-xs font-semibold text-emerald-400">Paket ini hemat {{ $formatNumber($bundleValue - $selectedQuote->option->finalPriceCoins()) }} Coin</p>
+                        @if ($bundleValue > $selectedQuote->option->finalPrice())
+                            <p class="mt-1 text-right text-xs font-semibold text-emerald-400">Paket ini hemat {{ $formatPrice($bundleValue - $selectedQuote->option->finalPrice()) }}</p>
                         @endif
                     </section>
                 @endif
@@ -263,12 +262,12 @@
                         @else
                         <form method="POST" action="{{ route('evertalemc.store.purchase', [$category->slug, $product->slug]) }}" novalidate data-purchase-form
                             data-confirm-title="Konfirmasi pembelian"
-                            data-confirm="Periksa lagi rincian di bawah. Saldo Coin langsung terpotong setelah kamu bayar."
+                            data-confirm="Periksa lagi rincian di bawah sebelum lanjut ke pembayaran."
                             data-confirm-details="{{ json_encode($purchaseDetailsFor($selectedQuote)) }}" data-confirm-fields-after="4"
                             data-confirm-note="{{ $purchaseNote }}"
                             data-confirm-label="{{ $confirmLabelFor($selectedQuote) }}">
                             @csrf
-                            <input type="hidden" name="expected_price" value="{{ $selectedQuote->priceCoins }}" data-expected-price>
+                            <input type="hidden" name="expected_price" value="{{ $selectedQuote->price }}" data-expected-price>
 
                             @if ($standing->hasRank())
                                 <p class="mt-4 text-sm text-iron-300">Rank permanen kamu: <span class="font-bold text-white">{{ $standing->ownedProduct->name }}</span></p>
@@ -288,7 +287,7 @@
                                                 <input type="radio" name="option" value="{{ $quote->option->key }}" class="sr-only" @checked($quote->option->key === $selectedQuote->option->key)
                                                     @disabled(! $quote->isAvailable())
                                                     data-purchase-option
-                                                    data-expected-price="{{ $quote->priceCoins }}"
+                                                    data-expected-price="{{ $quote->price }}"
                                                     data-confirm-details="{{ json_encode($purchaseDetailsFor($quote)) }}"
                                                     data-confirm-label="{{ $confirmLabelFor($quote) }}">
                                                 <span class="flex items-center justify-between gap-2">
@@ -300,7 +299,7 @@
                                                     @endif
                                                 </span>
                                                 <span class="mt-0.5 text-xs text-iron-300">
-                                                    {{ $quote->isAvailable() ? $formatNumber($quote->priceCoins).' Coin' : 'Sudah dimiliki' }}
+                                                    {{ $quote->isAvailable() ? $formatPrice($quote->price) : 'Sudah dimiliki' }}
                                                 </span>
                                                 <x-icon name="check" class="absolute -top-2 -right-2 hidden size-5 rounded-full bg-(--accent) p-0.5 text-ink-950 group-has-checked:block" />
                                             </label>
@@ -326,7 +325,7 @@
                                         @if ($option->hasDiscount())
                                             <div class="flex items-center justify-between gap-2 text-sm">
                                                 <span class="text-iron-400">Harga normal</span>
-                                                <span class="text-red-400 line-through">{{ $formatNumber($option->priceCoins) }} Coin</span>
+                                                <span class="text-red-400 line-through">{{ $formatPrice($option->price) }}</span>
                                             </div>
                                             <div class="mt-1 flex items-center justify-between gap-2 text-sm">
                                                 <span class="text-iron-400">Diskon</span>
@@ -336,32 +335,26 @@
                                         @if ($quote->hasCredit())
                                             <div @class(['flex items-center justify-between gap-2 text-sm', 'mt-1' => $option->hasDiscount()])>
                                                 <span class="text-iron-400">Harga {{ $product->name }}</span>
-                                                <span class="text-iron-200">{{ $formatNumber($option->finalPriceCoins()) }} Coin</span>
+                                                <span class="text-iron-200">{{ $formatPrice($option->finalPrice()) }}</span>
                                             </div>
                                             <div class="mt-1 flex items-center justify-between gap-2 text-sm">
                                                 <span class="text-iron-400">{{ $quote->creditLabel() }}</span>
-                                                <span class="font-semibold text-emerald-400">−{{ $formatNumber($quote->creditCoins) }} Coin</span>
+                                                <span class="font-semibold text-emerald-400">−{{ $formatPrice($quote->credit) }}</span>
                                             </div>
                                         @endif
                                         <div class="my-3 border-t border-white/8"></div>
                                     @endif
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-xs font-bold uppercase tracking-wider text-iron-400">{{ $quote->hasCredit() ? 'Bayar' : 'Harga' }}{{ $hasDurationOptions ? ' · '.$option->label() : '' }}</span>
-                                        <x-coin-price :amount="$quote->priceCoins" size="lg" />
+                                        <x-price :amount="$quote->price" size="lg" />
                                     </div>
                                     @if ($option->hasDiscount() || $quote->hasCredit())
-                                        <p class="mt-2 text-right text-xs font-semibold text-emerald-400">Hemat {{ $formatNumber($option->priceCoins - $quote->priceCoins) }} Coin</p>
+                                        <p class="mt-2 text-right text-xs font-semibold text-emerald-400">Hemat {{ $formatPrice($option->price - $quote->price) }}</p>
                                     @endif
                                 </div>
                             @endforeach
 
-                            {{-- Saldo + beli --}}
-                            <div class="mt-4 flex items-center justify-between gap-2 text-sm">
-                                <span class="text-iron-400">Saldo kamu</span>
-                                <x-coin-price :amount="$coinBalance" size="sm" />
-                            </div>
-
-                            @foreach (['coins', 'price'] as $errorKey)
+                            @foreach (['price'] as $errorKey)
                                 @error($errorKey)
                                     <p class="mt-3 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300" role="alert">
                                         <x-icon name="alert" class="mt-0.5 shrink-0" /> {{ $message }}
@@ -407,28 +400,15 @@
                                     </div>
                                 @endif
 
-                                {{-- Tombol beli, atau Top Up kalau saldo kurang untuk pilihan ini --}}
+                                {{-- Tombol beli per pilihan: lanjut ke halaman pesanan untuk bayar QRIS --}}
                                 @foreach ($availableQuotes as $quote)
-                                    @php
-                                        $missingCoins = max($quote->priceCoins - $coinBalance, 0);
-                                    @endphp
                                     <div data-option-action="{{ $quote->option->key }}" @if ($quote->option->key !== $selectedQuote->option->key) hidden @endif>
-                                        @if ($missingCoins > 0)
-                                            <p class="flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                                                <x-icon name="alert" class="mt-0.5 shrink-0" />
-                                                Saldo kurang {{ $formatNumber($missingCoins) }} Coin. Top up dulu, lalu kembali ke halaman ini.
-                                            </p>
-                                            <a href="{{ route('evertalemc.topups.index') }}" class="btn-block mt-3 w-full bg-gold-400 py-3 text-ink-950">
-                                                <x-icon name="coins" /> Top Up Coin
-                                            </a>
-                                        @else
-                                            <button type="submit" class="btn-block w-full bg-gold-400 py-3 text-ink-950">
-                                                <x-icon name="cart" /> Beli sekarang
-                                            </button>
-                                            @if ($product->isCustom())
-                                                <p class="mt-2 text-center text-xs text-iron-400">Setelah bayar kamu dapat kode pesanan untuk dikirim ke WhatsApp admin.</p>
-                                            @endif
-                                        @endif
+                                        <button type="submit" class="btn-block w-full bg-gold-400 py-3 text-ink-950">
+                                            <x-icon name="cart" /> Beli · {{ $formatPrice($quote->price) }}
+                                        </button>
+                                        <p class="mt-2 text-center text-xs text-iron-400">
+                                            {{ $product->isCustom() ? 'Bayar QRIS, lalu kirim kode pesanan ke WhatsApp admin.' : 'Bayar pakai QRIS (semua m-banking & e-wallet).' }}
+                                        </p>
                                     </div>
                                 @endforeach
                             </div>
@@ -493,12 +473,12 @@
                         @php
                             $steps = $product->isCustom()
                                 ? [
-                                    ['icon' => 'pencil', 'title' => 'Isi & bayar', 'body' => 'Tulis permintaanmu lalu bayar pakai Coin. Harga sama apa pun permintaannya.'],
+                                    ['icon' => 'pencil', 'title' => 'Isi & bayar', 'body' => 'Tulis permintaanmu lalu bayar pakai QRIS. Harga sama apa pun permintaannya.'],
                                     ['icon' => 'message', 'title' => 'Kirim kode ke admin', 'body' => 'Kamu dapat kode pesanan. Kirim lewat tombol WhatsApp di halaman pesanan.'],
-                                    ['icon' => 'gift', 'title' => 'Admin memproses', 'body' => 'Kalau permintaan ditolak, Coin kamu dikembalikan utuh.'],
+                                    ['icon' => 'gift', 'title' => 'Admin memproses', 'body' => 'Kalau permintaan ditolak, admin mengembalikan uangmu utuh.'],
                                 ]
                                 : [
-                                    ['icon' => 'cart', 'title' => 'Klik Beli', 'body' => 'Konfirmasi pembelian, saldo Coin langsung terpotong.'],
+                                    ['icon' => 'cart', 'title' => 'Beli & bayar', 'body' => 'Klik Beli, lalu scan QR QRIS pakai m-banking atau e-wallet.'],
                                     ['icon' => 'zap', 'title' => 'Diproses otomatis', 'body' => 'Server menjalankan pengiriman ke akun '.$player['name'].'.'],
                                     ['icon' => 'gift', 'title' => 'Masuk ke akunmu', 'body' => 'Biasanya kurang dari 1 menit. Pastikan kamu sudah pernah join server.'],
                                 ];

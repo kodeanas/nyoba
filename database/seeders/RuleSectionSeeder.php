@@ -77,7 +77,7 @@ class RuleSectionSeeder extends Seeder
             ])],
             ['title' => 'Trading & Store', 'type' => RuleSectionType::Rules, 'rules' => $rules([
                 ['Scam saat trading. Simpan screenshot chat kalau mau lapor.', 'Ban 7 hari + ganti rugi'],
-                ['Jual-beli item, akun, atau Coin pakai uang asli di luar store resmi.', 'Ban permanen'],
+                ['Jual-beli item atau akun pakai uang asli di luar store resmi.', 'Ban permanen'],
                 ['Pembelian di store tidak bisa di-refund, kecuali pesanan ditolak admin.', null],
                 ['Chargeback atau membatalkan pembayaran sepihak.', 'Ban permanen'],
             ])],

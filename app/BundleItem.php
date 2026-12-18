@@ -30,8 +30,8 @@ final readonly class BundleItem
     /**
      * Harga satuan isi ini saat ini (setelah diskon produknya), untuk menghitung "hemat" paket.
      */
-    public function valueCoins(): int
+    public function value(): int
     {
-        return $this->option->finalPriceCoins();
+        return $this->option->finalPrice();
     }
 }

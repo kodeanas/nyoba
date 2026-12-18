@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\CoinTopUp;
 use App\Models\GalleryPost;
 use App\Models\NewsComment;
 use App\Models\NewsPost;
@@ -42,13 +41,12 @@ class AppServiceProvider extends ServiceProvider
         /** Waktu relatif berbahasa Indonesia, mis. "2 jam yang lalu". */
         Date::setLocale('id');
 
-        /** Nama pendek di kolom *_type (likes, mutasi Coin), bukan nama class. */
+        /** Nama pendek di kolom *_type (likes), bukan nama class. */
         Relation::morphMap([
             'news_post' => NewsPost::class,
             'news_comment' => NewsComment::class,
             'gallery_post' => GalleryPost::class,
             'order' => Order::class,
-            'coin_top_up' => CoinTopUp::class,
         ]);
     }
 }

@@ -1,12 +1,18 @@
 {{--
-    Detail satu pesanan pemain: kode (untuk dikirim ke WhatsApp admin), status, dan isian custom.
+    Detail satu pesanan pemain. Selama belum dibayar: QR QRIS (popup Midtrans Snap, atau QR Tripay langsung di halaman
+    yang statusnya dicek berkala). Setelah lunas: kode (untuk dikirim ke WhatsApp admin), status pengiriman, isian custom.
+    Pesanan diproses server setelah status lunas diverifikasi ke penyedia pembayaran, bukan dari browser.
     @var \App\Models\Player $player
     @var \App\Models\Order $order
+    @var bool $canBePaid
+    @var string $snapJsUrl
+    @var string|null $clientKey
 --}}
 @php
     use App\CustomFieldType;
     use App\FulfillmentMode;
     use App\OrderStatus;
+    use App\PaymentGateway;
 
     $needsWhatsapp = $order->isPending() && $order->fulfillment_mode === FulfillmentMode::Manual;
     $whatsappUrl = $needsWhatsapp ? $order->whatsappUrl() : null;
@@ -24,13 +30,67 @@
             </ol>
         </nav>
 
-        {{-- Baru saja dibayar: pop up sukses (resources/js/app.js → data-alert-dialog). --}}
         @if (session('status'))
-            <p class="sr-only" role="status" data-alert-dialog="{{ session('status') }}" data-alert-title="Pembayaran berhasil!" data-alert-icon="success">
-                Pembayaran berhasil! {{ session('status') }}
+            <p class="mt-5 flex items-start gap-2 rounded-xl bg-gold-500/10 px-4 py-3 text-sm text-gold-200" role="status">
+                <x-icon name="alert" class="mt-0.5 shrink-0" /> {{ session('status') }}
+            </p>
+        @endif
+        @if (session('error'))
+            <p class="mt-5 flex items-start gap-2 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
+                <x-icon name="alert" class="mt-0.5 shrink-0" /> {{ session('error') }}
             </p>
         @endif
 
+        {{-- Pembayaran QRIS (selama belum dibayar) --}}
+        @if ($order->isAwaitingPayment())
+            <section class="card relative mt-5 overflow-hidden p-6 text-center sm:p-8">
+                <div class="pointer-events-none absolute top-0 left-1/2 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold-400/15 blur-3xl"></div>
+                <p class="relative text-xs font-bold uppercase tracking-[0.3em] text-iron-400">Total bayar</p>
+                <p class="relative mt-2 font-display text-4xl text-white sm:text-5xl">{{ $order->formattedPrice() }}</p>
+                <p class="relative mt-1 text-sm text-iron-300">{{ $order->product_name }}</p>
+
+                @if ($canBePaid && $order->gateway === PaymentGateway::Tripay)
+                    <div class="relative mx-auto mt-6 max-w-xs" data-payment-status-poll="{{ route('evertalemc.orders.status', $order) }}" data-payment-status="{{ $order->status->value }}">
+                        @if ($order->qr_url)
+                            <div class="rounded-2xl bg-white p-3">
+                                <img src="{{ $order->qr_url }}" alt="QR code QRIS untuk membayar {{ $order->formattedPrice() }}" width="300" height="300" class="mx-auto aspect-square w-full">
+                            </div>
+                            <p class="mt-3 text-sm text-iron-300">Scan pakai m-banking atau e-wallet yang mendukung QRIS. Halaman ini berubah sendiri setelah pembayaran masuk.</p>
+                        @endif
+                        <p class="mt-2 text-xs text-iron-400">
+                            Bayar sebelum <span class="font-semibold text-white">{{ $order->expires_at->format('H:i') }} WIB</span>.
+                            Sudah bayar tapi status belum berubah?
+                            <a href="{{ route('evertalemc.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">Cek lagi</a>
+                        </p>
+                        @if ($order->checkout_url)
+                            <a href="{{ $order->checkout_url }}" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-300 hover:underline">
+                                <x-icon name="external" /> {{ $order->qr_url ? 'Buka di halaman pembayaran Tripay' : 'Bayar di halaman Tripay' }}
+                            </a>
+                        @endif
+                    </div>
+                @elseif ($canBePaid)
+                    <div class="relative mx-auto mt-6 max-w-sm" data-snap-checkout data-snap-token="{{ $order->snap_token }}" @if (session('open_payment')) data-snap-auto-open @endif>
+                        <button type="button" data-snap-pay class="btn-block w-full bg-gold-400 py-3 text-ink-950">
+                            <x-icon name="cart" /> Bayar dengan QRIS
+                        </button>
+                        <p class="mt-2 text-xs text-iron-400">
+                            Bayar sebelum <span class="font-semibold text-white">{{ $order->expires_at->format('H:i') }} WIB</span>.
+                            Sudah bayar tapi status belum berubah?
+                            <a href="{{ route('evertalemc.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">Cek lagi</a>
+                        </p>
+                        <noscript>
+                            <a href="{{ $order->snap_redirect_url }}" class="mt-3 block text-sm font-semibold text-gold-300 underline">Buka halaman pembayaran</a>
+                        </noscript>
+                    </div>
+                @else
+                    <p class="relative mx-auto mt-6 max-w-sm text-sm text-iron-300">
+                        Pembayaran ini sudah tidak bisa dilanjutkan. Kalau belum membayar,
+                        <a href="{{ route('evertalemc.store') }}" class="font-semibold text-gold-300 hover:underline">beli lagi dari store</a>.
+                        Kalau sudah membayar, <a href="{{ route('evertalemc.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">cek lagi</a>.
+                    </p>
+                @endif
+            </section>
+        @else
         {{-- Kode pesanan --}}
         <section class="card relative mt-5 overflow-hidden p-6 text-center sm:p-8">
             <div class="pointer-events-none absolute top-0 left-1/2 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold-400/15 blur-3xl"></div>
@@ -59,6 +119,7 @@
                 </div>
             @endif
         </section>
+        @endif
 
         @if ($order->delivery && $order->isPending())
             <section @class([
@@ -78,10 +139,16 @@
 
         @if ($order->status === OrderStatus::Rejected)
             <section class="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
-                <p class="font-bold text-red-300">Pesanan ditolak — {{ $order->price_coins }} Coin sudah dikembalikan ke saldo kamu.</p>
+                <p class="font-bold text-red-300">Pesanan ditolak. Admin akan mengembalikan {{ $order->formattedPrice() }} ke kamu secara manual. Hubungi admin dengan kode {{ $order->code }} kalau belum diterima.</p>
                 @if ($order->admin_note)
                     <p class="mt-1">Alasan: {{ $order->admin_note }}</p>
                 @endif
+            </section>
+        @elseif ($order->status === OrderStatus::Cancelled)
+            <section class="mt-4 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-iron-300">
+                <p class="font-bold text-white">Pesanan dibatalkan karena tidak dibayar sampai batas waktu.</p>
+                <p class="mt-1">Tidak ada uang yang terpotong. Kalau kamu sudah terlanjur membayar, hubungi admin dengan kode <span class="font-mono font-semibold text-gold-300">{{ $order->code }}</span>.</p>
+                <a href="{{ route('evertalemc.store') }}" class="btn-block mt-3 bg-gold-400 text-sm text-ink-950"><x-icon name="basket" /> Kembali ke store</a>
             </section>
         @elseif ($order->status === OrderStatus::Completed)
             <section class="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
@@ -103,7 +170,7 @@
                 @if ($order->credit_label)
                     <div class="flex justify-between gap-4 py-2.5">
                         <dt class="text-iron-400">Potongan</dt>
-                        <dd class="text-right text-white">{{ $order->credit_label }} <span class="text-emerald-400">· −{{ number_format($order->upgrade_credit_coins, 0, ',', '.') }} Coin</span></dd>
+                        <dd class="text-right text-white">{{ $order->credit_label }} <span class="text-emerald-400">· −{{ \App\Rupiah::format((int) $order->upgrade_credit) }}</span></dd>
                     </div>
                 @endif
                 <div class="flex justify-between gap-4 py-2.5">
@@ -111,9 +178,19 @@
                     <dd class="text-right text-white">{{ $player->name }} <span class="text-iron-400">· {{ $player->editionLabel() }}</span></dd>
                 </div>
                 <div class="flex items-center justify-between gap-4 py-2.5">
-                    <dt class="text-iron-400">Dibayar</dt>
-                    <dd><x-coin-price :amount="$order->price_coins" size="sm" /></dd>
+                    <dt class="text-iron-400">{{ $order->paid_at ? 'Dibayar' : 'Harga' }}</dt>
+                    <dd><x-price :amount="$order->price" size="sm" /></dd>
                 </div>
+                <div class="flex justify-between gap-4 py-2.5">
+                    <dt class="text-iron-400">Metode</dt>
+                    <dd class="text-right text-white">{{ $order->price > 0 ? 'QRIS' : 'Gratis' }}</dd>
+                </div>
+                @if ($order->paid_at)
+                    <div class="flex justify-between gap-4 py-2.5">
+                        <dt class="text-iron-400">Waktu bayar</dt>
+                        <dd class="text-right text-white">{{ $order->paid_at->format('d M Y, H:i') }}</dd>
+                    </div>
+                @endif
                 <div class="flex justify-between gap-4 py-2.5">
                     <dt class="text-iron-400">Waktu</dt>
                     <dd class="text-right text-white">{{ $order->created_at->format('d M Y, H:i') }}</dd>
@@ -138,4 +215,8 @@
             Lihat semua pesanan <x-icon name="arrow-right" />
         </a>
     </div>
+
+    @if ($canBePaid && $order->gateway === PaymentGateway::Midtrans && $clientKey)
+        <script src="{{ $snapJsUrl }}" data-client-key="{{ $clientKey }}"></script>
+    @endif
 </x-layouts.app>

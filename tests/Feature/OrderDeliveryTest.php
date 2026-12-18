@@ -12,11 +12,13 @@ use App\Models\Server;
 use App\Models\User;
 use App\OrderStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PaysOrders;
 use Tests\Concerns\SendsWebBridgeRequests;
 use Tests\TestCase;
 
 class OrderDeliveryTest extends TestCase
 {
+    use PaysOrders;
     use RefreshDatabase;
     use SendsWebBridgeRequests;
 
@@ -33,12 +35,12 @@ class OrderDeliveryTest extends TestCase
         $this->configureWebBridgeSecret();
         $this->server = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc']);
         $this->category = ProductCategory::factory()->for($this->server)->create(['slug' => 'rank']);
-        $this->player = Player::factory()->withCoins(500)->create(['name' => 'NalaBlu', 'minecraft_uuid' => 'aaaa-1', 'edition' => 'java']);
+        $this->player = Player::factory()->create(['name' => 'NalaBlu', 'minecraft_uuid' => 'aaaa-1', 'edition' => 'java']);
     }
 
     public function test_buying_an_automatic_product_queues_a_delivery_with_final_commands(): void
     {
-        $order = Order::place($this->player, $this->product(['delivery_commands' => ['/lp user {player} parent set lunaris', 'eco give {player} 100', '  ']]));
+        $order = $this->placePaidOrder($this->player, $this->product(['delivery_commands' => ['/lp user {player} parent set lunaris', 'eco give {player} 100', '  ']]));
 
         $delivery = $order->delivery;
         $this->assertSame(DeliveryStatus::Waiting, $delivery->status);
@@ -49,16 +51,16 @@ class OrderDeliveryTest extends TestCase
 
     public function test_custom_products_do_not_create_a_delivery(): void
     {
-        $order = Order::place($this->player, Product::factory()->custom()->for($this->category, 'category')->create(['price_coins' => 10]));
+        $order = $this->placePaidOrder($this->player, Product::factory()->custom()->for($this->category, 'category')->create(['price' => 10_000]));
 
         $this->assertNull($order->delivery);
     }
 
     public function test_plugin_pulls_waiting_deliveries_and_online_players_come_first(): void
     {
-        $offlineOrder = Order::place($this->player, $this->product());
-        $onlinePlayer = Player::factory()->withCoins(100)->create(['name' => 'Kael_ID']);
-        $onlineOrder = Order::place($onlinePlayer, $this->product());
+        $offlineOrder = $this->placePaidOrder($this->player, $this->product());
+        $onlinePlayer = Player::factory()->create(['name' => 'Kael_ID']);
+        $onlineOrder = $this->placePaidOrder($onlinePlayer, $this->product());
 
         $response = $this->sendToWebBridge('deliveries/pull', $this->pullPayload(['kael_id']))->assertOk();
 
@@ -85,7 +87,7 @@ class OrderDeliveryTest extends TestCase
 
     public function test_successful_ack_completes_the_order_and_repeating_it_changes_nothing(): void
     {
-        $order = Order::place($this->player, $this->product());
+        $order = $this->placePaidOrder($this->player, $this->product());
         $id = $order->delivery->public_id;
 
         $this->sendToWebBridge('deliveries/ack', $this->ackPayload([['id' => $id, 'success' => true, 'output' => null]]))
@@ -100,7 +102,7 @@ class OrderDeliveryTest extends TestCase
 
     public function test_failed_ack_keeps_the_order_pending_and_admin_can_resend(): void
     {
-        $order = Order::place($this->player, $this->product());
+        $order = $this->placePaidOrder($this->player, $this->product());
 
         $this->sendToWebBridge('deliveries/ack', $this->ackPayload([
             ['id' => $order->delivery->public_id, 'success' => false, 'output' => 'Unknown command: customrod'],
@@ -122,8 +124,8 @@ class OrderDeliveryTest extends TestCase
 
     public function test_rejecting_or_completing_manually_cancels_the_delivery(): void
     {
-        $rejected = Order::place($this->player, $this->product());
-        $completed = Order::place($this->player, $this->product());
+        $rejected = $this->placePaidOrder($this->player, $this->product());
+        $completed = $this->placePaidOrder($this->player, $this->product());
 
         $rejected->reject('Salah beli');
         $completed->complete('Diberikan manual');
@@ -135,7 +137,7 @@ class OrderDeliveryTest extends TestCase
 
     public function test_admin_cannot_process_an_order_while_the_plugin_is_delivering_it(): void
     {
-        $order = Order::place($this->player, $this->product());
+        $order = $this->placePaidOrder($this->player, $this->product());
         $this->sendToWebBridge('deliveries/pull', $this->pullPayload())->assertJsonCount(1, 'deliveries');
 
         $this->actingAs(User::factory()->create())
@@ -143,12 +145,11 @@ class OrderDeliveryTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertSame(OrderStatus::Pending, $order->refresh()->status);
-        $this->assertSame(500 - $order->price_coins, $this->player->refresh()->coin_balance);
     }
 
     public function test_player_sees_that_the_order_waits_for_the_server(): void
     {
-        $order = Order::place($this->player, $this->product(['requires_online' => true]));
+        $order = $this->placePaidOrder($this->player, $this->product(['requires_online' => true]));
 
         $this->withSession(['store_player' => ['name' => 'NalaBlu', 'edition' => 'java', 'uuid' => 'aaaa-1']])
             ->get(route('evertalemc.orders.show', $order))
@@ -165,7 +166,7 @@ class OrderDeliveryTest extends TestCase
 
     public function test_the_statistic_plugin_secret_cannot_be_used_for_deliveries(): void
     {
-        $order = Order::place($this->player, $this->product());
+        $order = $this->placePaidOrder($this->player, $this->product());
 
         $this->sendToWebBridge('deliveries/ack', $this->ackPayload([['id' => $order->delivery->public_id, 'success' => true]]), $this->webBridgeSecret)
             ->assertUnauthorized();
@@ -182,13 +183,27 @@ class OrderDeliveryTest extends TestCase
         $this->sendToWebBridge('deliveries/pull', $this->pullPayload())->assertServiceUnavailable();
     }
 
+    public function test_unpaid_order_is_not_delivered(): void
+    {
+        $order = Order::place($this->player, $this->product());
+
+        $this->assertSame(OrderStatus::AwaitingPayment, $order->status);
+        $this->assertNull($order->delivery);
+        $this->sendToWebBridge('deliveries/pull', $this->pullPayload())->assertJsonCount(0, 'deliveries');
+    }
+
+    private function placePaidOrder(Player $player, Product $product): Order
+    {
+        return $this->payOrder(Order::place($player, $product));
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */
     private function product(array $attributes = []): Product
     {
         return Product::factory()->for($this->category, 'category')->create([
-            'price_coins' => 20,
+            'price' => 20_000,
             'delivery_commands' => ['lp user {player} parent set lunaris'],
             ...$attributes,
         ]);

@@ -5,8 +5,6 @@ namespace Database\Seeders;
 use App\CommentStatus;
 use App\CustomFieldType;
 use App\DiscountType;
-use App\Models\CoinPackage;
-use App\Models\CoinTopUp;
 use App\Models\Like;
 use App\Models\MinecraftPlayer;
 use App\Models\NewsComment;
@@ -21,14 +19,15 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\VoteSite;
 use App\Models\WebBridgeSnapshot;
+use App\OrderStatus;
 use App\ProductDisplayType;
-use App\TopUpStatus;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Data debug lengkap untuk mencoba semua halaman: admin, katalog, banner, berita + komentar + like, situs vote,
- * pemain dengan top up & pesanan berbagai status (lewat alur asli, jadi saldo & mutasi Coin konsisten),
+ * pemain dengan pesanan berbagai status (lewat alur asli, jadi status & pengirimannya konsisten),
  * dan snapshot plugin (online + top saldo).
  *
  * Jalankan: php artisan db:seed --class=DebugSeeder
@@ -105,7 +104,6 @@ class DebugSeeder extends Seeder
         $this->call([
             PromoBannerSeeder::class,
             NewsPostSeeder::class,
-            CoinPackageSeeder::class,
             RuleSectionSeeder::class,
         ]);
     }
@@ -121,15 +119,15 @@ class DebugSeeder extends Seeder
 
         $products = [
             'rank' => [
-                'slug' => 'vip-30-hari', 'name' => 'VIP 30 Hari', 'price_coins' => 60, 'duration_days' => 30,
-                'discount_type' => DiscountType::Fixed, 'discount_value' => 15, 'badge' => 'Terbatas', 'sort_order' => 50,
+                'slug' => 'vip-30-hari', 'name' => 'VIP 30 Hari', 'price' => 60000, 'duration_days' => 30,
+                'discount_type' => DiscountType::Fixed, 'discount_value' => 15000, 'badge' => 'Terbatas', 'sort_order' => 50,
                 'short_description' => 'Rank sementara — berakhir otomatis setelah 30 hari.',
                 'benefits' => ['Prefix [VIP] selama 30 hari', '/fly di lobby', '3 /sethome'],
                 'type_attributes' => ['tier' => 1, 'color' => '#4cbcf5', 'icon_path' => null, 'prefix_path' => null],
                 'delivery_commands' => ['lp user {player} parent addtemp vip 30d'],
             ],
             'balance' => [
-                'slug' => 'karung-promo', 'name' => 'Karung Promo', 'price_coins' => 40, 'badge' => 'Promo', 'sort_order' => 50,
+                'slug' => 'karung-promo', 'name' => 'Karung Promo', 'price' => 40000, 'badge' => 'Promo', 'sort_order' => 50,
                 'discount_type' => DiscountType::Percent, 'discount_value' => 50,
                 'short_description' => 'Paket promo setengah harga, hanya minggu ini.',
                 'benefits' => ['Saldo $120.000 masuk ke /balance', 'Diskon 50%'],
@@ -138,14 +136,14 @@ class DebugSeeder extends Seeder
             ],
             'fishing-rod' => [
                 'slug' => 'joran-sang-penjaga-samudra-abadi', 'name' => 'Joran Sang Penjaga Samudra Abadi dari Kedalaman Utara',
-                'price_coins' => 9999, 'sort_order' => 50,
+                'price' => 9999000, 'sort_order' => 50,
                 'short_description' => 'Produk dengan nama, harga, dan daftar benefit yang sangat panjang untuk menguji tata letak kartu dan halaman detail di berbagai ukuran layar.',
                 'benefits' => ['Lure III', 'Luck of the Sea III', 'Mending', 'Unbreaking III', 'Peluang treasure +50%', 'Partikel ombak', 'Suara ombak saat menarik ikan', 'Tidak hilang saat mati', 'Bisa diwariskan ke teman satu clan'],
                 'type_attributes' => ['rarity' => 'Common', 'enchantments' => ['Lure III', 'Luck of the Sea III', 'Mending', 'Unbreaking III'], 'image_path' => null],
                 'delivery_commands' => ['customrod give {player} penjaga-samudra'],
             ],
             'tags' => [
-                'slug' => 'tag-nonaktif', 'name' => 'Tag Nonaktif', 'price_coins' => 5, 'sort_order' => 50, 'is_active' => false,
+                'slug' => 'tag-nonaktif', 'name' => 'Tag Nonaktif', 'price' => 5000, 'sort_order' => 50, 'is_active' => false,
                 'short_description' => 'Produk nonaktif — hanya terlihat di panel admin.',
                 'benefits' => ['Tag [Old]'],
                 'type_attributes' => ['tag_text' => '[Old]', 'color' => '#8a8f98'],
@@ -166,7 +164,7 @@ class DebugSeeder extends Seeder
         );
 
         $hiddenCategory->products()->firstOrCreate(['slug' => 'jejak-api'], [
-            'name' => 'Jejak Api', 'price_coins' => 30, 'is_active' => true,
+            'name' => 'Jejak Api', 'price' => 30000, 'is_active' => true,
             'short_description' => 'Partikel api mengikuti langkahmu.',
             'benefits' => ['Partikel api saat berjalan'],
             'type_attributes' => ['tag_text' => '[Api]', 'color' => '#ff6b3d'],
@@ -222,20 +220,19 @@ class DebugSeeder extends Seeder
     }
 
     /**
-     * Pemain debug + top up (lunas, menunggu, kedaluwarsa, gagal) + pesanan (selesai, menunggu, ditolak).
-     * Semua lewat method model asli, jadi saldo dan mutasi Coin konsisten.
+     * Pemain debug + pesanan (selesai, perlu diproses, menunggu bayar, dibatalkan, ditolak).
+     * Semua lewat method model asli, jadi status & pengirimannya konsisten.
      *
      * @return list<Player>
      */
     private function seedPlayersWithActivity(): array
     {
         if (Player::query()->where('name', self::PLAYERS[0]['name'])->exists()) {
-            $this->command?->line('  Pemain debug sudah ada, top up & pesanan dilewati.');
+            $this->command?->line('  Pemain debug sudah ada, pesanan dilewati.');
 
             return Player::query()->whereIn('name', array_column(self::PLAYERS, 'name'))->get()->all();
         }
 
-        $packages = CoinPackage::query()->active()->ordered()->get();
         $products = Product::query()->active()->with('category')
             ->whereHas('category', fn ($query) => $query->active()->where('server_id', $this->evertale()->id))
             ->get();
@@ -245,84 +242,73 @@ class DebugSeeder extends Seeder
         $players = [];
 
         foreach (self::PLAYERS as $index => $data) {
-            $player = Player::query()->create(['name' => $data['name'], 'edition' => $data['edition'], 'coin_balance' => 0]);
+            $player = Player::query()->create(['name' => $data['name'], 'edition' => $data['edition']]);
             $players[] = $player;
 
-            $package = $packages[$index % max(1, $packages->count())] ?? null;
-
-            if ($package) {
-                $this->paidTopUp($player, $package, daysAgo: 6 - ($index % 5));
-
-                if ($index % 3 === 0) {
-                    $this->paidTopUp($player, $packages->last(), daysAgo: 1);
-                }
-            }
-
             if ($autoProducts->isNotEmpty()) {
-                $this->placeOrderIfAffordable($player, $autoProducts[$index % $autoProducts->count()])?->complete();
+                $order = $this->paidOrder($player, $autoProducts[$index % $autoProducts->count()], daysAgo: 6 - ($index % 5));
+                $order?->refresh()->complete();
             }
         }
 
-        $this->seedUnfinishedTopUps($players[1], $players[2], $players[3], $packages->first());
+        if ($autoProducts->isNotEmpty()) {
+            $this->seedUnpaidOrders($players[1], $players[2], $autoProducts->first());
+        }
 
         if ($customProduct) {
-            $this->placeOrderIfAffordable($players[0], $customProduct, $this->customInputsFor($customProduct, '[Sultan]'));
-            $this->placeOrderIfAffordable($players[4], $customProduct, $this->customInputsFor($customProduct, '[Raja Kecil]'))
-                ?->reject('Teks tag mengandung kata yang tidak diperbolehkan.');
+            $this->paidOrder($players[0], $customProduct, daysAgo: 0, customInputs: $this->customInputsFor($customProduct, '[Sultan]'));
+            $this->paidOrder($players[4], $customProduct, daysAgo: 1, customInputs: $this->customInputsFor($customProduct, '[Raja Kecil]'))
+                ?->refresh()->reject('Teks tag mengandung kata yang tidak diperbolehkan.');
         }
 
         return $players;
     }
 
-    private function paidTopUp(Player $player, CoinPackage $package, int $daysAgo): void
-    {
-        $topUp = CoinTopUp::checkout($player, $package);
-        $topUp->forceFill(['created_at' => now()->subDays($daysAgo)])->save();
-
-        $topUp->applyMidtransStatus([
-            'order_id' => $topUp->code,
-            'transaction_status' => 'settlement',
-            'status_code' => '200',
-            'gross_amount' => $package->price.'.00',
-            'transaction_id' => (string) Str::uuid(),
-            'payment_type' => 'qris',
-        ]);
-    }
-
-    private function seedUnfinishedTopUps(Player $waiting, Player $expired, Player $failed, ?CoinPackage $package): void
-    {
-        if (! $package) {
-            return;
-        }
-
-        CoinTopUp::checkout($waiting, $package);
-
-        CoinTopUp::checkout($expired, $package)->forceFill([
-            'status' => TopUpStatus::Expired,
-            'expires_at' => now()->subDay(),
-            'created_at' => now()->subDays(2),
-        ])->save();
-
-        $failedTopUp = CoinTopUp::checkout($failed, $package);
-        $failedTopUp->applyMidtransStatus([
-            'order_id' => $failedTopUp->code,
-            'transaction_status' => 'deny',
-            'status_code' => '202',
-            'gross_amount' => $package->price.'.00',
-            'payment_type' => 'qris',
-        ]);
-    }
-
     /**
+     * Checkout lalu tandai lunas seolah notifikasi Midtrans masuk. Null bila produk tidak bisa dibeli pemain ini.
+     *
      * @param  list<array{label: string, type: string, value: string}>  $customInputs
      */
-    private function placeOrderIfAffordable(Player $player, Product $product, array $customInputs = []): ?Order
+    private function paidOrder(Player $player, Product $product, int $daysAgo, array $customInputs = []): ?Order
     {
-        if ($player->refresh()->coin_balance < $product->final_price_coins) {
+        try {
+            $order = Order::place($player, $product, $customInputs);
+        } catch (ValidationException) {
             return null;
         }
 
-        return Order::place($player, $product, $customInputs);
+        $order->forceFill(['created_at' => now()->subDays($daysAgo)])->save();
+
+        if ($order->isAwaitingPayment()) {
+            $order->applyMidtransStatus([
+                'order_id' => $order->code,
+                'transaction_status' => 'settlement',
+                'status_code' => '200',
+                'gross_amount' => $order->price.'.00',
+                'transaction_id' => (string) Str::uuid(),
+                'payment_type' => 'qris',
+            ]);
+        }
+
+        return $order;
+    }
+
+    /**
+     * Satu pesanan masih menunggu pembayaran, satu dibatalkan karena tidak dibayar.
+     */
+    private function seedUnpaidOrders(Player $waiting, Player $cancelled, Product $product): void
+    {
+        try {
+            Order::place($waiting, $product);
+
+            Order::place($cancelled, $product)->forceFill([
+                'status' => OrderStatus::Cancelled,
+                'expires_at' => now()->subDay(),
+                'created_at' => now()->subDays(2),
+            ])->save();
+        } catch (ValidationException) {
+            return;
+        }
     }
 
     /**

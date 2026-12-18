@@ -96,7 +96,7 @@
     @endif
 
     <div class="relative mt-auto pt-4">
-        <x-coin-price :amount="$cheapestOption->finalPriceCoins()" :old="$cheapestOption->hasDiscount() ? $cheapestOption->priceCoins : null" :from="$optionCount > 1" />
+        <x-price :amount="$cheapestOption->finalPrice()" :old="$cheapestOption->hasDiscount() ? $cheapestOption->price : null" :from="$optionCount > 1" />
         @if ($cheapestOption->isDurationOption)
             <p class="mt-1 flex items-center gap-1 text-xs text-iron-400"><x-icon name="clock" class="size-3.5" /> {{ $product->purchaseOptionsSummary() }}</p>
         @elseif ($product->duration_days)

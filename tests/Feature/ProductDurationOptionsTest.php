@@ -12,10 +12,12 @@ use App\Models\User;
 use App\ProductDisplayType;
 use App\ProductOption;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PaysOrders;
 use Tests\TestCase;
 
 class ProductDurationOptionsTest extends TestCase
 {
+    use PaysOrders;
     use RefreshDatabase;
 
     private Server $server;
@@ -26,6 +28,7 @@ class ProductDurationOptionsTest extends TestCase
     {
         parent::setUp();
 
+        $this->enableMidtransSandbox();
         $this->server = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc', 'sort_order' => 1]);
         $this->rankCategory = ProductCategory::factory()->for($this->server)->ofType(ProductDisplayType::Rank)
             ->withDurationOptions()->create(['name' => 'Rank', 'slug' => 'rank']);
@@ -65,19 +68,19 @@ class ProductDurationOptionsTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->post(route('admin.products.store'), $this->productPayload([
                 'duration_prices' => [
-                    '30' => ['price_coins' => '60', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => "lp user {player} parent addtemp vip 30d accumulate\n"],
-                    '60' => ['price_coins' => '', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => ''],
-                    'permanen' => ['price_coins' => '200', 'discount_type' => 'percent', 'discount_value' => '25', 'delivery_commands' => 'lp user {player} parent set vip'],
+                    '30' => ['price' => '60000', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => "lp user {player} parent addtemp vip 30d accumulate\n"],
+                    '60' => ['price' => '', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => ''],
+                    'permanen' => ['price' => '200000', 'discount_type' => 'percent', 'discount_value' => '25', 'delivery_commands' => 'lp user {player} parent set vip'],
                 ],
             ]))
             ->assertSessionHasNoErrors();
 
         $product = Product::query()->sole();
-        $this->assertSame(60, $product->price_coins);
+        $this->assertSame(60_000, $product->price);
         $this->assertSame(['30', 'permanen'], array_map(fn (ProductOption $option): string => $option->key, $product->purchaseOptions()));
 
         $permanent = $product->findPurchaseOption('permanen');
-        $this->assertSame([200, 150, '-25%'], [$permanent->priceCoins, $permanent->finalPriceCoins(), $permanent->discountLabel()]);
+        $this->assertSame([200_000, 150_000, '-25%'], [$permanent->price, $permanent->finalPrice(), $permanent->discountLabel()]);
         $this->assertSame(['lp user {player} parent set vip'], $permanent->deliveryCommands);
         $this->assertSame('30 hari · Permanen', $product->purchaseOptionsSummary());
     }
@@ -90,22 +93,22 @@ class ProductDurationOptionsTest extends TestCase
             ->get(route('admin.products.edit', $product))
             ->assertOk()
             ->assertSee('Harga per durasi')
-            ->assertSee('name="duration_prices[30][price_coins]" type="number" min="1" value="60"', false)
-            ->assertSee('name="duration_prices[60][price_coins]" type="number" min="1" value=""', false)
+            ->assertSee('name="duration_prices[30][price]" type="number" min="1000" max="10000000" value="60000"', false)
+            ->assertSee('name="duration_prices[60][price]" type="number" min="1000" max="10000000" value=""', false)
             ->assertSee('lp user {player} parent set vip');
     }
 
     public function test_duration_prices_are_validated(): void
     {
         $this->actingAs(User::factory()->create());
-        $emptyRow = ['price_coins' => '', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => ''];
+        $emptyRow = ['price' => '', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => ''];
 
         $this->post(route('admin.products.store'), $this->productPayload(['duration_prices' => ['30' => $emptyRow, '60' => $emptyRow, 'permanen' => $emptyRow]]))
             ->assertSessionHasErrors('duration_prices');
 
         $this->post(route('admin.products.store'), $this->productPayload(['duration_prices' => [
-            '30' => [...$emptyRow, 'price_coins' => '60'],
-            'permanen' => [...$emptyRow, 'price_coins' => '200', 'discount_type' => 'fixed', 'discount_value' => '200', 'delivery_commands' => 'lp user {player} parent set vip'],
+            '30' => [...$emptyRow, 'price' => '60000'],
+            'permanen' => [...$emptyRow, 'price' => '200000', 'discount_type' => 'fixed', 'discount_value' => '200000', 'delivery_commands' => 'lp user {player} parent set vip'],
         ]]))->assertSessionHasErrors(['duration_prices.30.delivery_commands', 'duration_prices.permanen.discount_value']);
 
         $this->assertDatabaseCount('products', 0);
@@ -119,7 +122,7 @@ class ProductDurationOptionsTest extends TestCase
             ->get(route('evertalemc.store.product', ['rank', 'vip']))
             ->assertOk()
             ->assertSee('Pilih durasi')
-            ->assertSeeInOrder(['30 hari', '60 Coin', 'Permanen', '200 Coin'])
+            ->assertSeeInOrder(['30 hari', 'Rp60.000', 'Permanen', 'Rp200.000'])
             ->assertSee('name="option" value="30"', false)
             ->assertSee('name="option" value="permanen" class="sr-only" checked', false);
 
@@ -139,10 +142,8 @@ class ProductDurationOptionsTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
-        $this->assertSame(['VIP (30 hari)', '30 hari', 60], [$order->product_name, $order->option_label, $order->price_coins]);
-        $this->assertSame(240, $player->refresh()->coin_balance);
-        $this->assertSame(['lp user NalaBlu parent addtemp vip 30d accumulate'], $order->delivery->commands);
-        $this->assertSame('Beli VIP (30 hari) ('.$order->code.')', $player->coinTransactions()->sole()->description);
+        $this->assertSame(['VIP (30 hari)', '30 hari', 60_000], [$order->product_name, $order->option_label, $order->price]);
+        $this->assertSame(['lp user NalaBlu parent addtemp vip 30d accumulate'], $this->payOrder($order)->delivery->commands);
     }
 
     public function test_a_duration_must_be_chosen_from_the_ones_on_sale(): void
@@ -156,13 +157,12 @@ class ProductDurationOptionsTest extends TestCase
             ->assertSessionHasErrors('option');
 
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(300, $player->refresh()->coin_balance);
     }
 
     public function test_product_without_duration_prices_keeps_selling_at_its_own_price(): void
     {
         $product = Product::factory()->for($this->rankCategory, 'category')->create([
-            'name' => 'Lama', 'slug' => 'lama', 'price_coins' => 80, 'delivery_commands' => ['lp user {player} parent set lama'],
+            'name' => 'Lama', 'slug' => 'lama', 'price' => 80_000, 'delivery_commands' => ['lp user {player} parent set lama'],
         ]);
 
         $this->assertFalse($product->hasDurationOptions());
@@ -172,19 +172,19 @@ class ProductDurationOptionsTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
-        $this->assertSame(['Lama', null, 80], [$order->product_name, $order->option_label, $order->price_coins]);
+        $this->assertSame(['Lama', null, 80_000], [$order->product_name, $order->option_label, $order->price]);
     }
 
     private function vipProduct(): Product
     {
-        return Product::factory()->for($this->rankCategory, 'category')->withDurationPrices(['30' => 60, 'permanen' => 200])->create([
-            'name' => 'VIP', 'slug' => 'vip', 'price_coins' => 60,
+        return Product::factory()->for($this->rankCategory, 'category')->withDurationPrices(['30' => 60_000, 'permanen' => 200_000])->create([
+            'name' => 'VIP', 'slug' => 'vip', 'price' => 60_000,
         ]);
     }
 
     private function player(): Player
     {
-        return Player::factory()->withCoins(300)->create(['name' => 'NalaBlu', 'edition' => 'java']);
+        return Player::factory()->create(['name' => 'NalaBlu', 'edition' => 'java']);
     }
 
     private function actingAsPlayer(Player $player): static

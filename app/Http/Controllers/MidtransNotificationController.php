@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\PaymentGatewayException;
-use App\Models\CoinTopUp;
+use App\Models\Order;
 use App\PaymentGateway;
 use App\Services\MidtransSnap;
 use Illuminate\Http\Request;
@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Webhook "Payment Notification URL" Midtrans. Isi notifikasi tidak dipercaya begitu saja:
- * signature dicek, lalu status diambil ulang dari Status API sebelum Coin ditambahkan.
+ * signature dicek, lalu status diambil ulang dari Status API sebelum pesanan diproses.
  */
 class MidtransNotificationController extends Controller
 {
@@ -26,17 +26,17 @@ class MidtransNotificationController extends Controller
             return response('Invalid signature', 403);
         }
 
-        $topUp = CoinTopUp::query()->where('code', $payload['order_id'])->where('gateway', PaymentGateway::Midtrans)->first();
+        $order = Order::query()->where('code', $payload['order_id'])->where('gateway', PaymentGateway::Midtrans)->first();
 
         /** Order tak dikenal (mis. tombol "Test notification" di dashboard): jawab 200 supaya Midtrans tidak mengulang. */
-        if ($topUp === null) {
+        if ($order === null) {
             return response('Ignored');
         }
 
         try {
-            $topUp->syncWithGateway();
+            $order->syncWithGateway();
         } catch (PaymentGatewayException $exception) {
-            Log::error($exception->getMessage(), ['top_up' => $topUp->code]);
+            Log::error($exception->getMessage(), ['order' => $order->code]);
 
             /** 503 → Midtrans mengirim ulang notifikasi nanti. */
             return response('Status check failed', 503);

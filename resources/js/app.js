@@ -296,57 +296,6 @@ document.querySelectorAll('[data-purchase-form] [data-color-field]').forEach((fi
 });
 
 /**
- * Top up Coin jumlah custom: mengetik jumlah otomatis memilih "Jumlah lain", total Rupiah dihitung langsung
- * (kurs sama dengan App\CustomCoinTopUp::PRICE_PER_COIN).
- */
-document.querySelectorAll('[data-custom-topup]').forEach((card) => {
-    const choice = card.querySelector('[data-custom-topup-choice]');
-    const input = card.querySelector('[data-custom-topup-coins]');
-    const total = card.querySelector('[data-custom-topup-total]');
-    const pricePerCoin = Number(card.dataset.pricePerCoin);
-    const minCoins = Number(card.dataset.minCoins);
-    const maxCoins = Number(card.dataset.maxCoins);
-
-    const update = () => {
-        const coins = Math.max(parseInt(input.value, 10) || 0, 0);
-        total.textContent = `Rp${(coins * pricePerCoin).toLocaleString('id-ID')}`;
-    };
-
-    input.addEventListener('focus', () => {
-        choice.checked = true;
-    });
-    // Hanya angka, panjangnya tidak lebih dari angka maksimal, dan tidak bisa melewati maksimal (langsung jadi maksimal).
-    input.addEventListener('input', () => {
-        choice.checked = true;
-        const digits = input.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, String(maxCoins).length);
-        input.value = digits !== '' && Number(digits) > maxCoins ? String(maxCoins) : digits;
-        update();
-    });
-
-    // Jumlah di luar batas: tampilkan pop up dan jangan kirim form (server tetap memeriksa ulang).
-    choice.form?.addEventListener('submit', async (event) => {
-        if (!choice.checked) {
-            return;
-        }
-
-        const coins = Number(input.value);
-        const formatCoins = (value) => value.toLocaleString('id-ID');
-        const problem =
-            input.value.trim() === '' ? 'Isi jumlah Coin yang mau dibeli.'
-            : !Number.isInteger(coins) ? 'Jumlah Coin harus angka bulat.'
-            : coins < minCoins ? `Minimal ${formatCoins(minCoins)} Coin.`
-            : coins > maxCoins ? `Maksimal ${formatCoins(maxCoins)} Coin.`
-            : null;
-
-        if (problem) {
-            event.preventDefault();
-            await alertDialog(`${problem} Jumlah lain bisa diisi ${formatCoins(minCoins)}–${formatCoins(maxCoins)} Coin.`, { title: 'Jumlah Coin belum sesuai' });
-            input.focus();
-        }
-    });
-});
-
-/**
  * Gallery (grid gaya profil Instagram): klik kotak → pop up postingan (dimuat lewat ?partial=1 lalu disimpan),
  * URL ikut berubah ke link postingan supaya bisa dibagikan. Di dalam pop up: carousel media, putar video YouTube,
  * like (ikon / klik dua kali media), komentar & balasan lewat fetch, pindah postingan (tombol / panah keyboard).
@@ -749,8 +698,8 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
 });
 
 /**
- * Diskon produk admin: pilihan [data-discount-type] (tanpa / Coin / persen) + [data-discount-value],
- * menghitung harga bayar secara langsung. Rumus sama dengan App\DiscountType::discountCoins().
+ * Diskon produk admin: pilihan [data-discount-type] (tanpa / Rupiah / persen) + [data-discount-value],
+ * menghitung harga bayar secara langsung. Rumus sama dengan App\DiscountType::discountAmount().
  */
 document.querySelectorAll('[data-discount]').forEach((section) => {
     const priceInput = section.querySelector('[data-discount-price]');
@@ -769,11 +718,11 @@ document.querySelectorAll('[data-discount]').forEach((section) => {
         const discount = Math.min(rawDiscount, price);
 
         valueField.hidden = type === '';
-        unit.textContent = type === 'percent' ? '%' : 'Coin';
+        unit.textContent = type === 'percent' ? '%' : 'Rp';
         valueInput.max = type === 'percent' ? '99' : '';
         original.hidden = discount <= 0;
-        original.textContent = `${price.toLocaleString('id-ID')} Coin`;
-        final.textContent = (price - discount).toLocaleString('id-ID');
+        original.textContent = `Rp${price.toLocaleString('id-ID')}`;
+        final.textContent = `Rp${(price - discount).toLocaleString('id-ID')}`;
     };
 
     [priceInput, valueInput, ...typeInputs].forEach((input) => input.addEventListener('input', update));
@@ -1175,8 +1124,8 @@ document.querySelectorAll('[data-markdown-editor]').forEach((editor) => {
 });
 
 /*
- * Top up Coin: buka popup QRIS Midtrans Snap. Callback hanya me-reload halaman —
- * server yang mengecek status ke Midtrans sebelum Coin ditambahkan.
+ * Pembayaran pesanan: buka popup QRIS Midtrans Snap. Callback hanya me-reload halaman —
+ * server yang mengecek status ke Midtrans sebelum pesanan diproses.
  */
 document.querySelectorAll('[data-snap-checkout]').forEach((checkout) => {
     const button = checkout.querySelector('[data-snap-pay]');
@@ -1204,12 +1153,12 @@ document.querySelectorAll('[data-snap-checkout]').forEach((checkout) => {
 });
 
 /*
- * Top up Coin (QR Tripay di halaman): cek status berkala, reload saat sudah tidak menunggu.
+ * Pembayaran pesanan (QR Tripay di halaman): cek status berkala, reload saat sudah tidak menunggu.
  * Status tetap diverifikasi server ke Tripay — JS hanya memicu tampilan ulang.
  */
-document.querySelectorAll('[data-topup-status-poll]').forEach((container) => {
-    const url = container.dataset.topupStatusPoll;
-    const initialStatus = container.dataset.topupStatus;
+document.querySelectorAll('[data-payment-status-poll]').forEach((container) => {
+    const url = container.dataset.paymentStatusPoll;
+    const initialStatus = container.dataset.paymentStatus;
     const intervalMs = 8000;
     let timer = null;
 
@@ -1238,23 +1187,6 @@ document.querySelectorAll('[data-topup-status-poll]').forEach((container) => {
 
     timer = window.setInterval(check, intervalMs);
     document.addEventListener('visibilitychange', check);
-});
-
-/* Form paket Coin (admin): tampilkan kurs Rupiah per Coin saat jumlah/harga diketik. */
-document.querySelectorAll('[data-coin-package-form]').forEach((form) => {
-    const amountInput = form.querySelector('[data-coin-amount]');
-    const priceInput = form.querySelector('[data-coin-price]');
-    const rate = form.querySelector('[data-coin-rate]');
-    const formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
-
-    const updateRate = () => {
-        const coins = Number(amountInput.value);
-        const price = Number(priceInput.value);
-        rate.textContent = coins > 0 && price > 0 ? `Rp${formatter.format(price / coins)}` : '—';
-    };
-
-    amountInput.addEventListener('input', updateRate);
-    priceInput.addEventListener('input', updateRate);
 });
 
 /**

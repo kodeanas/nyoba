@@ -204,7 +204,7 @@
                     <div>
                         <h3 class="font-display text-xl text-gold-300">Toko</h3>
                         <ul class="mt-3 space-y-2 text-sm">
-                            <li><a href="{{ route('evertalemc.topups.index') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="coins" /> Top Up Coin</a></li>
+                            <li><a href="{{ route('evertalemc.orders.index') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="cart" /> Pesanan Saya</a></li>
                             <li><a href="{{ route('evertalemc.store') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="basket" /> Semua Produk</a></li>
                         </ul>
                     </div>

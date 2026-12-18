@@ -29,11 +29,11 @@
                 $errorPrefix = "duration_prices.{$key}";
                 $idPrefix = "duration-{$durationCategory->id}-{$key}";
                 $saved = $product->duration_prices[$key] ?? [];
-                $priceCoins = old("{$errorPrefix}.price_coins", $saved['price_coins'] ?? null);
+                $price = old("{$errorPrefix}.price", $saved['price'] ?? null);
                 $discountType = (string) old("{$errorPrefix}.discount_type", $saved['discount_type'] ?? '');
                 $discountValue = old("{$errorPrefix}.discount_value", $saved['discount_value'] ?? null);
                 $commands = old("{$errorPrefix}.delivery_commands", $saved['delivery_commands'] ?? []);
-                $previewDiscount = DiscountType::tryFrom($discountType)?->discountCoins((int) $priceCoins, (int) $discountValue) ?? 0;
+                $previewDiscount = DiscountType::tryFrom($discountType)?->discountAmount((int) $price, (int) $discountValue) ?? 0;
             @endphp
 
             <div class="rounded-xl border border-white/10 bg-ink-950/50 p-4" data-discount>
@@ -44,17 +44,17 @@
 
                 <div class="mt-3 grid gap-4 sm:grid-cols-[9rem_1fr]">
                     <div>
-                        <label for="{{ $idPrefix }}-price" class="admin-label">Harga (Coin)</label>
-                        <input id="{{ $idPrefix }}-price" name="{{ $name }}[price_coins]" type="number" min="1" value="{{ $priceCoins }}"
-                            class="admin-input font-mono" placeholder="Tidak dijual" data-discount-price @error("{$errorPrefix}.price_coins") aria-invalid="true" @enderror>
-                        @error("{$errorPrefix}.price_coins") <p class="admin-error">{{ $message }}</p> @enderror
+                        <label for="{{ $idPrefix }}-price" class="admin-label">Harga (Rp)</label>
+                        <input id="{{ $idPrefix }}-price" name="{{ $name }}[price]" type="number" min="{{ \App\Models\Order::MINIMUM_PAYMENT }}" max="{{ \App\Models\Order::MAXIMUM_PAYMENT }}" value="{{ $price }}"
+                            class="admin-input font-mono" placeholder="Tidak dijual" data-discount-price @error("{$errorPrefix}.price") aria-invalid="true" @enderror>
+                        @error("{$errorPrefix}.price") <p class="admin-error">{{ $message }}</p> @enderror
                     </div>
 
                     <fieldset class="min-w-0">
                         <legend class="admin-label">Diskon</legend>
                         <div class="mt-2 flex flex-wrap items-center gap-2">
                             <div class="grid grid-cols-3 gap-1 rounded-lg bg-ink-950 p-1 ring-1 ring-white/10">
-                                @foreach (['' => 'Tanpa', DiscountType::Fixed->value => 'Coin', DiscountType::Percent->value => 'Persen'] as $typeValue => $typeLabel)
+                                @foreach (['' => 'Tanpa', DiscountType::Fixed->value => 'Rupiah', DiscountType::Percent->value => 'Persen'] as $typeValue => $typeLabel)
                                     <label class="cursor-pointer rounded-md px-3 py-1.5 text-center text-xs font-semibold text-iron-400 transition hover:text-white has-checked:bg-gold-400 has-checked:text-ink-950 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
                                         <input type="radio" name="{{ $name }}[discount_type]" value="{{ $typeValue }}" class="sr-only" data-discount-type @checked($discountType === $typeValue)>
                                         {{ $typeLabel }}
@@ -66,14 +66,13 @@
                                 <input id="{{ $idPrefix }}-discount" name="{{ $name }}[discount_value]" type="number" min="1" value="{{ $discountValue }}"
                                     class="admin-input mt-0 pr-14 font-mono" placeholder="25" data-discount-value @error("{$errorPrefix}.discount_value") aria-invalid="true" @enderror>
                                 <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-iron-400" data-discount-unit>
-                                    {{ $discountType === DiscountType::Percent->value ? '%' : 'Coin' }}
+                                    {{ $discountType === DiscountType::Percent->value ? '%' : 'Rp' }}
                                 </span>
                             </div>
                             <span class="ml-auto text-right text-sm">
-                                <span class="block text-xs text-red-400 line-through" data-discount-original @unless ($previewDiscount > 0) hidden @endunless>{{ (int) $priceCoins }} Coin</span>
+                                <span class="block text-xs text-red-400 line-through" data-discount-original @unless ($previewDiscount > 0) hidden @endunless>{{ \App\Rupiah::format((int) $price) }}</span>
                                 <span class="text-iron-400">Bayar</span>
-                                <span class="font-mono font-bold text-white" data-discount-final>{{ (int) $priceCoins - $previewDiscount }}</span>
-                                <span class="text-iron-400">Coin</span>
+                                <span class="font-mono font-bold text-white" data-discount-final>{{ \App\Rupiah::format((int) $price - $previewDiscount) }}</span>
                             </span>
                         </div>
                         @error("{$errorPrefix}.discount_value") <p class="admin-error">{{ $message }}</p> @enderror

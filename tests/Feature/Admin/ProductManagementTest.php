@@ -47,7 +47,7 @@ class ProductManagementTest extends TestCase
             'slug' => '',
             'short_description' => 'Rank paling populer.',
             'badge' => 'Terlaris',
-            'price_coins' => 200,
+            'price' => 200_000,
             'discount_type' => 'percent',
             'discount_value' => 25,
             'duration_days' => '',
@@ -112,7 +112,7 @@ class ProductManagementTest extends TestCase
         $this->assertSame(['lp user {player} parent set lunaris'], $product->delivery_commands);
         $this->assertNull($product->duration_days);
         $this->assertSame(DiscountType::Percent, $product->discount_type);
-        $this->assertSame(150, $product->final_price_coins);
+        $this->assertSame(150_000, $product->final_price);
         $this->assertEquals(['tier' => 3, 'color' => '#f8d045', 'icon_path' => null, 'prefix_path' => null], $product->type_attributes, 'Path gambar hanya dari upload, bukan dari input teks.');
     }
 
@@ -144,10 +144,10 @@ class ProductManagementTest extends TestCase
     public static function discountProvider(): array
     {
         return [
-            'tanpa diskon' => ['', 30, 200, null],
-            'potongan coin' => ['fixed', 50, 150, '-50 Coin'],
-            'persen' => ['percent', 25, 150, '-25%'],
-            'persen dibulatkan' => ['percent', 33, 134, '-33%'],
+            'tanpa diskon' => ['', 30, 200_000, null],
+            'potongan rupiah' => ['fixed', 50_000, 150_000, '-Rp50.000'],
+            'persen' => ['percent', 25, 150_000, '-25%'],
+            'persen dibulatkan' => ['percent', 33, 134_000, '-33%'],
         ];
     }
 
@@ -155,13 +155,13 @@ class ProductManagementTest extends TestCase
     public function test_discount_can_be_a_fixed_amount_or_a_percentage(string $type, ?int $value, int $expectedFinalPrice, ?string $expectedLabel): void
     {
         $this->post(route('admin.products.store'), $this->validRankPayload([
-            'price_coins' => 200,
+            'price' => 200_000,
             'discount_type' => $type,
             'discount_value' => $value,
         ]))->assertSessionHasNoErrors();
 
         $product = Product::query()->sole();
-        $this->assertSame($expectedFinalPrice, $product->final_price_coins);
+        $this->assertSame($expectedFinalPrice, $product->final_price);
         $this->assertSame($expectedLabel, $product->discount_label);
 
         if ($type === '') {
@@ -175,7 +175,7 @@ class ProductManagementTest extends TestCase
     public static function invalidDiscountProvider(): array
     {
         return [
-            'potongan sama dengan harga' => ['fixed', 200, 'discount_value'],
+            'potongan sama dengan harga' => ['fixed', 200_000, 'discount_value'],
             'persen 100' => ['percent', 100, 'discount_value'],
             'nilai kosong' => ['percent', null, 'discount_value'],
             'jenis tidak dikenal' => ['gratis', 10, 'discount_type'],
@@ -186,7 +186,7 @@ class ProductManagementTest extends TestCase
     public function test_invalid_discount_is_rejected(string $type, ?int $value, string $errorField): void
     {
         $this->post(route('admin.products.store'), $this->validRankPayload([
-            'price_coins' => 200,
+            'price' => 200_000,
             'discount_type' => $type,
             'discount_value' => $value,
         ]))->assertSessionHasErrors($errorField);
@@ -194,13 +194,21 @@ class ProductManagementTest extends TestCase
         $this->assertDatabaseCount('products', 0);
     }
 
-    public function test_percentage_discount_cannot_make_the_product_free(): void
+    public function test_discount_cannot_push_the_price_below_the_minimum_qris_payment(): void
     {
         $this->post(route('admin.products.store'), $this->validRankPayload([
-            'price_coins' => 1,
-            'discount_type' => 'percent',
-            'discount_value' => 99,
-        ]))->assertSessionHasErrors('discount_value');
+            'price' => 1_500,
+            'discount_type' => 'fixed',
+            'discount_value' => 600,
+        ]))->assertSessionHasErrors(['discount_value' => 'Harga setelah diskon minimal Rp1.000.']);
+    }
+
+    public function test_price_must_be_a_valid_qris_amount(): void
+    {
+        $this->post(route('admin.products.store'), $this->validRankPayload(['price' => 999]))
+            ->assertSessionHasErrors(['price' => 'Harga minimal Rp1.000.']);
+
+        $this->assertDatabaseCount('products', 0);
     }
 
     public function test_delivery_command_is_required(): void
@@ -211,10 +219,10 @@ class ProductManagementTest extends TestCase
 
     public function test_index_shows_the_final_price_and_discount_label(): void
     {
-        Product::factory()->for($this->rankCategory, 'category')->discounted(DiscountType::Percent, 25)->create(['price_coins' => 400]);
+        Product::factory()->for($this->rankCategory, 'category')->discounted(DiscountType::Percent, 25)->create(['price' => 400_000]);
 
         $this->get(route('admin.products.index'))
-            ->assertSeeInOrder(['400', '300', 'Coin', '-25%']);
+            ->assertSeeInOrder(['Rp400.000', 'Rp300.000', '-25%']);
     }
 
     public function test_admin_marks_a_product_as_featured(): void
@@ -264,12 +272,12 @@ class ProductManagementTest extends TestCase
 
         $this->put(route('admin.products.update', $product), $this->validRankPayload([
             'slug' => 'lunaris',
-            'price_coins' => 120,
+            'price' => 120_000,
             'is_active' => null,
         ]))->assertRedirect(route('admin.products.index', ['kategori' => $this->rankCategory->id]));
 
         $product->refresh();
-        $this->assertSame(120, $product->price_coins);
+        $this->assertSame(120_000, $product->price);
         $this->assertFalse($product->is_active);
     }
 

@@ -36,8 +36,6 @@ class AdminPanelTest extends TestCase
             'berita' => ['admin.news.index', '/dapur-belakang/berita', 'Berita'],
             'komentar' => ['admin.comments.index', '/dapur-belakang/komentar', 'Komentar'],
             'vote website' => ['admin.vote-sites.index', '/dapur-belakang/vote-website', 'Vote Website'],
-            'paket coin' => ['admin.coin-packages.index', '/dapur-belakang/paket-coin', 'Paket Coin'],
-            'top up' => ['admin.topups.index', '/dapur-belakang/topup', 'Top Up'],
             'global setting' => ['admin.settings', '/dapur-belakang/pengaturan', 'Global Setting'],
         ];
     }

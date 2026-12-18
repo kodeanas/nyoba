@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\PaymentGatewayException;
-use App\Models\CoinTopUp;
+use App\Models\Order;
 use App\PaymentGateway;
 use App\Services\Tripay;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * URL Callback Tripay. Isi callback tidak dipercaya begitu saja: signature (HMAC isi mentah) dicek,
- * lalu status diambil ulang dari API detail transaksi sebelum Coin ditambahkan.
+ * lalu status diambil ulang dari API detail transaksi sebelum pesanan diproses.
  * Tripay menganggap callback berhasil hanya bila dijawab {"success": true}.
  */
 class TripayCallbackController extends Controller
@@ -33,19 +33,19 @@ class TripayCallbackController extends Controller
 
         $merchantRef = json_decode($rawBody, true)['merchant_ref'] ?? null;
 
-        $topUp = is_string($merchantRef)
-            ? CoinTopUp::query()->where('code', $merchantRef)->where('gateway', PaymentGateway::Tripay)->first()
+        $order = is_string($merchantRef)
+            ? Order::query()->where('code', $merchantRef)->where('gateway', PaymentGateway::Tripay)->first()
             : null;
 
         /** Transaksi tak dikenal (mis. tombol "Test Callback" di dashboard): jawab sukses supaya tidak diulang. */
-        if ($topUp === null) {
+        if ($order === null) {
             return response()->json(['success' => true]);
         }
 
         try {
-            $topUp->syncWithGateway();
+            $order->syncWithGateway();
         } catch (PaymentGatewayException $exception) {
-            Log::error($exception->getMessage(), ['top_up' => $topUp->code]);
+            Log::error($exception->getMessage(), ['order' => $order->code]);
 
             /** Jawaban gagal → Tripay mengirim ulang callback nanti. */
             return response()->json(['success' => false, 'message' => 'Status check failed'], 503);

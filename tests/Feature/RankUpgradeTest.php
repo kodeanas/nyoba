@@ -10,11 +10,13 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
 use App\Models\User;
+use App\OrderStatus;
 use App\ProductDisplayType;
 use App\PurchaseQuote;
 use App\Services\RankUpgrade;
 use App\UpgradeOwnedPrice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PaysOrders;
 use Tests\Concerns\SendsWebBridgeRequests;
 use Tests\TestCase;
 
@@ -23,6 +25,7 @@ use Tests\TestCase;
  */
 class RankUpgradeTest extends TestCase
 {
+    use PaysOrders;
     use RefreshDatabase;
     use SendsWebBridgeRequests;
 
@@ -41,16 +44,17 @@ class RankUpgradeTest extends TestCase
         parent::setUp();
 
         $this->configureWebBridgeSecret();
+        $this->enableMidtransSandbox();
 
         $server = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc', 'sort_order' => 1]);
         $this->rankCategory = ProductCategory::factory()->for($server)->ofType(ProductDisplayType::Rank)
             ->withDurationOptions([30, null])
             ->create(['name' => 'Rank', 'slug' => 'rank', 'upgrade_enabled' => true]);
 
-        $this->noctis = $this->rankProduct('Noctis', tier: 1, prices: ['30' => 10, 'permanen' => 23]);
-        $this->crescent = $this->rankProduct('Crescent', tier: 2, prices: ['30' => 20, 'permanen' => 56], equivalentGroups: ['crescent_lama']);
+        $this->noctis = $this->rankProduct('Noctis', tier: 1, prices: ['30' => 10_000, 'permanen' => 23_000]);
+        $this->crescent = $this->rankProduct('Crescent', tier: 2, prices: ['30' => 20_000, 'permanen' => 56_000], equivalentGroups: ['crescent_lama']);
 
-        $this->player = Player::factory()->withCoins(300)->create(['name' => 'NalaBlu', 'edition' => 'java', 'minecraft_uuid' => self::PLAYER_UUID]);
+        $this->player = Player::factory()->create(['name' => 'NalaBlu', 'edition' => 'java', 'minecraft_uuid' => self::PLAYER_UUID]);
     }
 
     public function test_full_sync_with_groups_stores_permanent_groups_and_activates_upgrade(): void
@@ -108,7 +112,7 @@ class RankUpgradeTest extends TestCase
 
         $this->actingAsPlayer()->get($this->crescent->storeUrl())
             ->assertOk()
-            ->assertSee('data-expected-price="56"', false)
+            ->assertSee('data-expected-price="56000"', false)
             ->assertDontSee('Sudah dimiliki');
     }
 
@@ -119,19 +123,17 @@ class RankUpgradeTest extends TestCase
         $this->actingAsPlayer()->get($this->crescent->storeUrl())
             ->assertOk()
             ->assertSee('Potongan Noctis')
-            ->assertSee('data-expected-price="33"', false)
-            ->assertSee('data-expected-price="20"', false);
+            ->assertSee('data-expected-price="33000"', false)
+            ->assertSee('data-expected-price="20000"', false);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33])
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33_000])
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
-        $this->assertSame(267, $this->player->refresh()->coin_balance);
-        $this->assertSame([33, 23, 'Noctis', true], [$order->price_coins, $order->upgrade_credit_coins, $order->upgrade_from_name, $order->grants_permanent_rank]);
+        $this->assertSame([33_000, 23_000, 'Noctis', true], [$order->price, $order->upgrade_credit, $order->upgrade_from_name, $order->grants_permanent_rank]);
         $this->assertTrue($order->upgradeFrom->is($this->noctis));
-        $this->assertSame(['lp user NalaBlu parent set vip', 'lp user NalaBlu parent remove noctis'], $order->delivery->commands);
-        $this->assertDatabaseHas('coin_transactions', ['description' => "Beli Crescent (Permanen), upgrade dari Noctis ({$order->code})"]);
+        $this->assertSame(['lp user NalaBlu parent set vip', 'lp user NalaBlu parent remove noctis'], $this->payOrder($order)->delivery->commands);
     }
 
     public function test_a_higher_temporary_rank_sells_at_full_price_without_removing_anything(): void
@@ -139,39 +141,39 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups(['noctis']);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => '30', 'expected_price' => 20])
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => '30', 'expected_price' => 20_000])
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
-        $this->assertSame([20, null, false], [$order->price_coins, $order->upgrade_from_name, $order->grants_permanent_rank]);
-        $this->assertSame(['lp user NalaBlu parent addtemp vip 30d accumulate'], $order->delivery->commands);
+        $this->assertSame([20_000, null, false], [$order->price, $order->upgrade_from_name, $order->grants_permanent_rank]);
+        $this->assertSame(['lp user NalaBlu parent addtemp vip 30d accumulate'], $this->payOrder($order)->delivery->commands);
     }
 
     public function test_owned_price_follows_the_category_setting(): void
     {
         $this->noctis->update(['duration_prices' => [
             ...$this->noctis->duration_prices,
-            'permanen' => [...$this->noctis->duration_prices['permanen'], 'discount_type' => 'fixed', 'discount_value' => 10],
+            'permanen' => [...$this->noctis->duration_prices['permanen'], 'discount_type' => 'fixed', 'discount_value' => 10_000],
         ]]);
         $this->reportGroups(['noctis']);
 
-        $this->assertSame(33, $this->permanentQuoteFor($this->crescent)->priceCoins);
+        $this->assertSame(33_000, $this->permanentQuoteFor($this->crescent)->price);
 
         $this->rankCategory->update(['upgrade_owned_price' => UpgradeOwnedPrice::Current]);
 
-        $this->assertSame(43, $this->permanentQuoteFor($this->crescent)->priceCoins);
+        $this->assertSame(43_000, $this->permanentQuoteFor($this->crescent)->price);
     }
 
-    public function test_upgrade_never_costs_less_than_one_coin(): void
+    public function test_upgrade_never_costs_less_than_the_minimum_qris_payment(): void
     {
         $this->crescent->update(['duration_prices' => [
             ...$this->crescent->duration_prices,
-            'permanen' => [...$this->crescent->duration_prices['permanen'], 'discount_type' => 'fixed', 'discount_value' => 40],
+            'permanen' => [...$this->crescent->duration_prices['permanen'], 'discount_type' => 'fixed', 'discount_value' => 40_000],
         ]]);
         $this->reportGroups(['noctis']);
 
         $quote = $this->permanentQuoteFor($this->crescent);
-        $this->assertSame([RankUpgrade::MINIMUM_UPGRADE_PRICE, 15], [$quote->priceCoins, $quote->creditCoins]);
+        $this->assertSame([RankUpgrade::MINIMUM_UPGRADE_PRICE, 15_000], [$quote->price, $quote->credit]);
     }
 
     public function test_highest_permanent_rank_closes_every_rank_and_purchases_are_refused(): void
@@ -191,7 +193,6 @@ class RankUpgradeTest extends TestCase
             ->assertSessionHasErrors(['option' => 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
 
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(300, $this->player->refresh()->coin_balance);
     }
 
     public function test_equivalent_group_counts_as_the_rank(): void
@@ -222,7 +223,7 @@ class RankUpgradeTest extends TestCase
 
         $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))
             ->assertOk()
-            ->assertSee('Upgrade permanen 33 Coin');
+            ->assertSee('Upgrade permanen Rp33.000');
     }
 
     public function test_web_orders_count_until_the_plugin_reports_after_them(): void
@@ -230,18 +231,19 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups([]);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23])
+            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000])
             ->assertSessionHasNoErrors();
-        $this->assertSame(33, $this->permanentQuoteFor($this->crescent)->priceCoins, 'pesanan menunggu dihitung milik pemain');
+        $this->payOrder();
+        $this->assertSame(33_000, $this->permanentQuoteFor($this->crescent)->price, 'pesanan yang sudah dibayar dihitung milik pemain');
 
         $order = Order::query()->sole();
         $order->complete('Dikirim otomatis oleh server.');
         $this->minecraftPlayer()->update(['groups_reported_at' => now()->subMinute()]);
-        $this->assertSame(33, $this->permanentQuoteFor($this->crescent)->priceCoins, 'selesai, plugin belum melapor');
+        $this->assertSame(33_000, $this->permanentQuoteFor($this->crescent)->price, 'selesai, plugin belum melapor');
 
         $this->reportGroups([]);
         $order->update(['processed_at' => now()->subMinute()]);
-        $this->assertSame(56, $this->permanentQuoteFor($this->crescent)->priceCoins, 'plugin melapor rank sudah tidak ada');
+        $this->assertSame(56_000, $this->permanentQuoteFor($this->crescent)->price, 'plugin melapor rank sudah tidak ada');
     }
 
     public function test_purchase_is_refused_when_the_price_changed_since_the_page_was_opened(): void
@@ -249,22 +251,33 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups(['noctis']);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 56])
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 56_000])
             ->assertSessionHasErrors('price');
 
         $this->assertDatabaseCount('orders', 0);
-        $this->assertSame(300, $this->player->refresh()->coin_balance);
     }
 
-    public function test_rejecting_an_upgrade_order_refunds_what_was_paid(): void
+    public function test_rejected_upgrade_order_no_longer_counts_as_an_owned_rank(): void
     {
-        $this->reportGroups(['noctis']);
+        $this->reportGroups([]);
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33]);
+            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000]);
+        $order = $this->payOrder();
+        $this->assertSame(33_000, $this->permanentQuoteFor($this->crescent)->price);
 
-        Order::query()->sole()->reject('Salah beli.');
+        $order->reject('Salah beli.');
 
-        $this->assertSame(300, $this->player->refresh()->coin_balance);
+        $this->assertSame(56_000, $this->permanentQuoteFor($this->crescent)->price);
+    }
+
+    public function test_unpaid_and_cancelled_orders_do_not_count_as_an_owned_rank(): void
+    {
+        $this->reportGroups([]);
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000]);
+
+        $this->assertSame(OrderStatus::AwaitingPayment, Order::query()->sole()->status);
+        $this->assertSame(56_000, $this->permanentQuoteFor($this->crescent)->price);
     }
 
     public function test_categories_without_upgrade_sell_at_full_price(): void
@@ -273,7 +286,7 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups(['crescent']);
 
         $quote = $this->permanentQuoteFor($this->crescent);
-        $this->assertSame([56, false, []], [$quote->priceCoins, $quote->isOwned, $quote->extraCommands]);
+        $this->assertSame([56_000, false, []], [$quote->price, $quote->isOwned, $quote->extraCommands]);
     }
 
     public function test_admin_can_only_enable_upgrade_when_every_rank_has_a_unique_group_and_tier(): void
@@ -348,7 +361,7 @@ class RankUpgradeTest extends TestCase
         return Product::factory()->for($this->rankCategory, 'category')->withDurationPrices($prices)->create([
             'name' => $name,
             'slug' => strtolower($name),
-            'price_coins' => min($prices),
+            'price' => min($prices),
             'type_attributes' => ['tier' => $tier, 'color' => '#ffffff', 'luckperms_group' => strtolower($name), 'equivalent_groups' => $equivalentGroups],
         ]);
     }
@@ -438,8 +451,8 @@ class RankUpgradeTest extends TestCase
             'sort_order' => 3,
             'is_active' => '1',
             'duration_prices' => [
-                '30' => ['price_coins' => '40', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => 'lp user {player} parent addtemp eclipse 30d accumulate'],
-                'permanen' => ['price_coins' => '120', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => 'lp user {player} parent add eclipse'],
+                '30' => ['price' => '40000', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => 'lp user {player} parent addtemp eclipse 30d accumulate'],
+                'permanen' => ['price' => '120000', 'discount_type' => '', 'discount_value' => '', 'delivery_commands' => 'lp user {player} parent add eclipse'],
             ],
             ...$overrides,
         ];

@@ -37,7 +37,7 @@ class PromoBannerSeeder extends Seeder
             ],
             [
                 'badge_text' => 'Langsung masuk', 'badge_icon' => 'zap', 'badge_tone' => BannerTone::Emerald,
-                'title' => 'Top up Balance,', 'highlight' => 'mulai 10 Coin',
+                'title' => 'Top up Balance,', 'highlight' => 'mulai Rp10.000',
                 'description' => 'Isi saldo in-game buat belanja di shop, ikut lelang, atau jual-beli dengan pemain lain.',
                 'cta_label' => 'Lihat paket Balance', 'cta_url' => '#promo',
                 'tone' => BannerTone::Emerald, 'image_path' => null,

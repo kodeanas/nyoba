@@ -48,20 +48,20 @@ class StoreCatalogSeeder extends Seeder
     private function seedBalancePackages(Server $server): void
     {
         $packages = [
-            ['slug' => 'kantong', 'name' => 'Kantong', 'amount' => 25000, 'price_coins' => 10, 'badge' => null,
+            ['slug' => 'kantong', 'name' => 'Kantong', 'amount' => 25000, 'price' => 10000, 'badge' => null,
                 'short_description' => 'Modal awal buat beli alat dan bibit pertama.'],
-            ['slug' => 'peti', 'name' => 'Peti', 'amount' => 70000, 'price_coins' => 25, 'badge' => null,
+            ['slug' => 'peti', 'name' => 'Peti', 'amount' => 70000, 'price' => 25000, 'badge' => null,
                 'short_description' => 'Cukup untuk membangun rumah dan farm sederhana.'],
-            ['slug' => 'brankas', 'name' => 'Brankas', 'amount' => 150000, 'price_coins' => 50, 'badge' => 'Terlaris',
+            ['slug' => 'brankas', 'name' => 'Brankas', 'amount' => 150000, 'price' => 50000, 'badge' => 'Terlaris',
                 'short_description' => 'Pilihan favorit buat ikut lelang dan beli spawner.'],
-            ['slug' => 'harta-karun', 'name' => 'Harta Karun', 'amount' => 320000, 'price_coins' => 100, 'badge' => null,
+            ['slug' => 'harta-karun', 'name' => 'Harta Karun', 'amount' => 320000, 'price' => 100000, 'badge' => null,
                 'short_description' => 'Saldo besar untuk jadi sultan di market.'],
         ];
 
         foreach ($packages as $sortOrder => $package) {
             $this->upsertProduct($server, 'balance', $package['slug'], [
                 'name' => $package['name'],
-                'price_coins' => $package['price_coins'],
+                'price' => $package['price'],
                 'badge' => $package['badge'],
                 'short_description' => $package['short_description'],
                 'benefits' => [
@@ -81,32 +81,32 @@ class StoreCatalogSeeder extends Seeder
         /** Rank berbayar sesuai urutan di diskusi/brief/Rank Prefix. Harga normal, semua sedang diskon 25%. Everie gratis, tidak dijual. Benefit bertingkat (rank atas dapat semua benefit rank di bawahnya). */
         $ranks = [
             [
-                'slug' => 'noctis', 'name' => 'Noctis', 'price_coins' => 40, 'color' => '#7fc896', 'badge' => null,
+                'slug' => 'noctis', 'name' => 'Noctis', 'price' => 40000, 'color' => '#7fc896', 'badge' => null,
                 'short_description' => 'Rank pertama untuk mulai petualangan dengan gaya.',
                 'benefits' => ['Prefix [NOCTIS] di chat & tab', 'Kit Noctis setiap 3 hari', '2 /sethome', '/craft (crafting table portable)', 'Warna chat hijau'],
             ],
             [
-                'slug' => 'crescent', 'name' => 'Crescent', 'price_coins' => 100, 'color' => '#6b95f0', 'badge' => null,
+                'slug' => 'crescent', 'name' => 'Crescent', 'price' => 100000, 'color' => '#6b95f0', 'badge' => null,
                 'short_description' => 'Lebih banyak home dan akses ender chest dari mana saja.',
                 'benefits' => ['Semua benefit Noctis', 'Prefix [CRESCENT]', 'Kit Crescent setiap 3 hari', '4 /sethome', '/enderchest', '/nick'],
             ],
             [
-                'slug' => 'lunaris', 'name' => 'Lunaris', 'price_coins' => 200, 'color' => '#f8d045', 'badge' => 'Terlaris',
+                'slug' => 'lunaris', 'name' => 'Lunaris', 'price' => 200000, 'color' => '#f8d045', 'badge' => 'Terlaris',
                 'short_description' => 'Rank paling populer — perbaiki alat dan terbang di lobby.',
                 'benefits' => ['Semua benefit Crescent', 'Prefix [LUNARIS]', 'Kit Lunaris setiap 2 hari', '6 /sethome', '/repair setiap 1 jam', '/fly di lobby'],
             ],
             [
-                'slug' => 'selene', 'name' => 'Selene', 'price_coins' => 280, 'color' => '#f2a13a', 'badge' => null,
+                'slug' => 'selene', 'name' => 'Selene', 'price' => 280000, 'color' => '#f2a13a', 'badge' => null,
                 'short_description' => 'Kembali ke titik kematian dan pakai workbench apa pun.',
                 'benefits' => ['Semua benefit Lunaris', 'Prefix [SELENE]', 'Kit Selene setiap 2 hari', '8 /sethome', '/back setelah mati', '/anvil & /grindstone portable'],
             ],
             [
-                'slug' => 'moonveil', 'name' => 'Moonveil', 'price_coins' => 340, 'color' => '#e27fc4', 'badge' => null,
+                'slug' => 'moonveil', 'name' => 'Moonveil', 'price' => 340000, 'color' => '#e27fc4', 'badge' => null,
                 'short_description' => 'Simpan XP tanpa batas dan tampil beda di chat.',
                 'benefits' => ['Semua benefit Selene', 'Prefix [MOONVEIL]', 'Kit Moonveil setiap hari', '10 /sethome', 'XP tidak hilang saat mati', 'Warna & format chat custom'],
             ],
             [
-                'slug' => 'eclipsion', 'name' => 'Eclipsion', 'price_coins' => 400, 'color' => '#9a5cff', 'badge' => null,
+                'slug' => 'eclipsion', 'name' => 'Eclipsion', 'price' => 400000, 'color' => '#9a5cff', 'badge' => null,
                 'short_description' => 'Rank tertinggi — semua perks terbuka, jadi legenda server.',
                 'benefits' => ['Semua benefit Moonveil', 'Prefix eksklusif [ECLIPSION]', 'Kit Eclipsion setiap hari', '15 /sethome', '/fly di semua dunia survival', 'Slot prioritas saat server penuh'],
             ],
@@ -115,7 +115,7 @@ class StoreCatalogSeeder extends Seeder
         foreach ($ranks as $tier => $rank) {
             $this->upsertProduct($server, 'rank', $rank['slug'], [
                 'name' => $rank['name'],
-                'price_coins' => $rank['price_coins'],
+                'price' => $rank['price'],
                 'discount_type' => DiscountType::Percent,
                 'discount_value' => 25,
                 'badge' => $rank['badge'],
@@ -137,20 +137,20 @@ class StoreCatalogSeeder extends Seeder
     {
         /** Tag kosmetik: teks + warna tampil (preview di store). */
         $tags = [
-            ['slug' => 'santuy', 'name' => 'Santuy', 'text' => '[Santuy]', 'color' => '#5eead4', 'price_coins' => 8, 'badge' => null, 'short_description' => 'Buat kamu yang main tanpa beban.'],
-            ['slug' => 'gg', 'name' => 'GG', 'text' => '[GG]', 'color' => '#6fd07a', 'price_coins' => 8, 'badge' => null, 'short_description' => 'Good game, selalu sportif.'],
-            ['slug' => 'pro', 'name' => 'Pro', 'text' => '[Pro]', 'color' => '#6b95f0', 'price_coins' => 12, 'badge' => null, 'short_description' => 'Tunjukkan skill kamu di atas rata-rata.'],
-            ['slug' => 'builder', 'name' => 'Builder', 'text' => '[Builder]', 'color' => '#f2a13a', 'price_coins' => 12, 'badge' => null, 'short_description' => 'Untuk arsitek bangunan megah.'],
-            ['slug' => 'wibu', 'name' => 'Wibu', 'text' => '[Wibu]', 'color' => '#e27fc4', 'price_coins' => 15, 'badge' => 'Baru', 'short_description' => 'Nakama sejati, bangga dengan hobinya.'],
-            ['slug' => 'mancing-mania', 'name' => 'Mancing Mania', 'text' => '[Mancing Mania]', 'color' => '#4cbcf5', 'price_coins' => 15, 'badge' => null, 'short_description' => 'Cocok dipasang bareng Fishing Rod custom.'],
-            ['slug' => 'legend', 'name' => 'Legend', 'text' => '[Legend]', 'color' => '#c77be6', 'price_coins' => 20, 'badge' => 'Terlaris', 'short_description' => 'Tag paling dicari pemain lama.'],
-            ['slug' => 'sultan', 'name' => 'Sultan', 'text' => '[Sultan]', 'color' => '#f2c14e', 'price_coins' => 25, 'badge' => null, 'short_description' => 'Saldo tebal, gaya juga harus tebal.'],
+            ['slug' => 'santuy', 'name' => 'Santuy', 'text' => '[Santuy]', 'color' => '#5eead4', 'price' => 8000, 'badge' => null, 'short_description' => 'Buat kamu yang main tanpa beban.'],
+            ['slug' => 'gg', 'name' => 'GG', 'text' => '[GG]', 'color' => '#6fd07a', 'price' => 8000, 'badge' => null, 'short_description' => 'Good game, selalu sportif.'],
+            ['slug' => 'pro', 'name' => 'Pro', 'text' => '[Pro]', 'color' => '#6b95f0', 'price' => 12000, 'badge' => null, 'short_description' => 'Tunjukkan skill kamu di atas rata-rata.'],
+            ['slug' => 'builder', 'name' => 'Builder', 'text' => '[Builder]', 'color' => '#f2a13a', 'price' => 12000, 'badge' => null, 'short_description' => 'Untuk arsitek bangunan megah.'],
+            ['slug' => 'wibu', 'name' => 'Wibu', 'text' => '[Wibu]', 'color' => '#e27fc4', 'price' => 15000, 'badge' => 'Baru', 'short_description' => 'Nakama sejati, bangga dengan hobinya.'],
+            ['slug' => 'mancing-mania', 'name' => 'Mancing Mania', 'text' => '[Mancing Mania]', 'color' => '#4cbcf5', 'price' => 15000, 'badge' => null, 'short_description' => 'Cocok dipasang bareng Fishing Rod custom.'],
+            ['slug' => 'legend', 'name' => 'Legend', 'text' => '[Legend]', 'color' => '#c77be6', 'price' => 20000, 'badge' => 'Terlaris', 'short_description' => 'Tag paling dicari pemain lama.'],
+            ['slug' => 'sultan', 'name' => 'Sultan', 'text' => '[Sultan]', 'color' => '#f2c14e', 'price' => 25000, 'badge' => null, 'short_description' => 'Saldo tebal, gaya juga harus tebal.'],
         ];
 
         foreach ($tags as $sortOrder => $tag) {
             $this->upsertProduct($server, 'tags', $tag['slug'], [
                 'name' => $tag['name'],
-                'price_coins' => $tag['price_coins'],
+                'price' => $tag['price'],
                 'badge' => $tag['badge'],
                 'short_description' => $tag['short_description'],
                 'benefits' => [
@@ -170,19 +170,19 @@ class StoreCatalogSeeder extends Seeder
         /** Item custom. image_path masih kosong — upload gambar lewat admin nanti. */
         $rods = [
             [
-                'slug' => 'joran-nelayan', 'name' => 'Joran Nelayan', 'rarity' => 'Rare', 'price_coins' => 20, 'badge' => null,
+                'slug' => 'joran-nelayan', 'name' => 'Joran Nelayan', 'rarity' => 'Rare', 'price' => 20000, 'badge' => null,
                 'short_description' => 'Pancingan andal untuk nelayan pemula.',
                 'enchantments' => ['Lure II', 'Unbreaking III'],
                 'benefits' => ['Lure II & Unbreaking III', 'Peluang treasure +5%', 'Tidak hilang saat mati'],
             ],
             [
-                'slug' => 'joran-badai', 'name' => 'Joran Badai', 'rarity' => 'Epic', 'price_coins' => 45, 'badge' => 'Terlaris',
+                'slug' => 'joran-badai', 'name' => 'Joran Badai', 'rarity' => 'Epic', 'price' => 45000, 'badge' => 'Terlaris',
                 'short_description' => 'Ikan langka lebih sering nyangkut, apalagi saat hujan.',
                 'enchantments' => ['Lure III', 'Luck of the Sea II', 'Unbreaking III'],
                 'benefits' => ['Lure III & Luck of the Sea II', 'Peluang treasure +15%', 'Bonus ikan langka saat hujan', 'Tidak hilang saat mati'],
             ],
             [
-                'slug' => 'joran-leviathan', 'name' => 'Joran Leviathan', 'rarity' => 'Legendary', 'price_coins' => 90, 'badge' => null,
+                'slug' => 'joran-leviathan', 'name' => 'Joran Leviathan', 'rarity' => 'Legendary', 'price' => 90000, 'badge' => null,
                 'short_description' => 'Joran legendaris dengan peluang menarik Leviathan Chest.',
                 'enchantments' => ['Lure III', 'Luck of the Sea III', 'Mending'],
                 'benefits' => ['Lure III, Luck of the Sea III & Mending', 'Peluang treasure +30%', 'Peluang dapat Leviathan Chest', 'Partikel ombak saat memancing', 'Tidak hilang saat mati'],
@@ -192,7 +192,7 @@ class StoreCatalogSeeder extends Seeder
         foreach ($rods as $sortOrder => $rod) {
             $this->upsertProduct($server, 'fishing-rod', $rod['slug'], [
                 'name' => $rod['name'],
-                'price_coins' => $rod['price_coins'],
+                'price' => $rod['price'],
                 'badge' => $rod['badge'],
                 'short_description' => $rod['short_description'],
                 'benefits' => $rod['benefits'],

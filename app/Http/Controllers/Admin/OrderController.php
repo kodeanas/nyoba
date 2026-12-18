@@ -3,18 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\DeliveryStatus;
+use App\Exceptions\PaymentGatewayException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolveAdminServer;
 use App\Http\Requests\Admin\RejectOrderRequest;
 use App\Models\Order;
 use App\Models\Server;
 use App\OrderStatus;
+use App\PaymentGateway;
+use App\Rupiah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Pesanan server yang sedang dikelola. Produk custom diproses di sini setelah pemain mengirim kode lewat WhatsApp.
+ * Pesanan server yang sedang dikelola, plus status pembayaran QRIS-nya. Produk custom diproses di sini setelah pemain
+ * mengirim kode lewat WhatsApp. Admin bisa memaksa cek ulang pembayaran bila notifikasi penyedia telat.
  */
 class OrderController extends Controller
 {
@@ -41,6 +45,9 @@ class OrderController extends Controller
             'selectedStatus' => $status,
             'statusCounts' => $server->orders()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'search' => $search,
+            'revenueToday' => (int) $server->orders()->paid()->where('paid_at', '>=', today())->sum('price'),
+            'revenueThisMonth' => (int) $server->orders()->paid()->where('paid_at', '>=', today()->startOfMonth())->sum('price'),
+            'activeGateway' => PaymentGateway::active(),
         ]);
     }
 
@@ -74,7 +81,7 @@ class OrderController extends Controller
     }
 
     /**
-     * Tolak pesanan — Coin dikembalikan ke dompet pemain.
+     * Tolak pesanan yang sudah dibayar — uangnya dikembalikan admin secara manual (transfer di luar sistem).
      */
     public function reject(RejectOrderRequest $request, Order $order): RedirectResponse
     {
@@ -91,7 +98,7 @@ class OrderController extends Controller
         $order->reject($request->validated('reason'));
 
         return redirect()->route('admin.orders.show', $order)
-            ->with('status', "Pesanan {$order->code} ditolak. {$order->price_coins} Coin dikembalikan ke {$order->player->name}.");
+            ->with('status', "Pesanan {$order->code} ditolak. Kembalikan ".Rupiah::format($order->price)." ke {$order->player->name} secara manual.");
     }
 
     /**
@@ -111,6 +118,32 @@ class OrderController extends Controller
 
         return redirect()->route('admin.orders.show', $order)
             ->with('status', "Pesanan {$order->code} masuk antrean lagi dan akan dikirim saat server menarik antrean berikutnya.");
+    }
+
+    /**
+     * Cek ulang status pembayaran ke penyedia — untuk pemain yang sudah bayar tapi pesanannya belum diproses.
+     */
+    public function sync(Request $request, Order $order): RedirectResponse
+    {
+        $this->ensureBelongsToCurrentServer($request, $order);
+
+        if ($order->gateway === null) {
+            return back()->with('error', "Pesanan {$order->code} tidak dibayar lewat penyedia pembayaran.");
+        }
+
+        $previousStatus = $order->status;
+
+        try {
+            $order->syncWithGateway();
+        } catch (PaymentGatewayException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        $message = $order->status === $previousStatus
+            ? "Status {$order->code} di {$order->gateway->label()}: ".($order->gateway_status ?? 'belum ada transaksi').'. Tidak ada perubahan.'
+            : "Status {$order->code} diperbarui: {$order->status->label()}.";
+
+        return redirect()->route('admin.orders.show', $order)->with('status', $message);
     }
 
     private function currentServer(Request $request): Server

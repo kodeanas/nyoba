@@ -55,17 +55,15 @@ class OrderDelivery extends Model
     }
 
     /**
-     * Buat pengiriman untuk pesanan produk otomatis. {player} di command diganti nama pemain, {uuid} dengan UUID-nya.
-     * Produk custom (diproses admin lewat WhatsApp) atau tanpa command tidak membuat pengiriman.
-     *
-     * @param  list<string>|null  $commands  command final dari pilihan yang dibeli; null = command pilihan pertama produk
+     * Buat pengiriman untuk pesanan produk otomatis yang sudah dibayar, dari command yang dikunci saat checkout.
+     * {player} di command diganti nama pemain, {uuid} dengan UUID-nya. Pesanan custom / tanpa command tidak dikirim.
      */
-    public static function createFor(Order $order, Player $player, Product $product, ?array $commands = null): ?self
+    public static function createFor(Order $order): ?self
     {
-        $commands ??= $product->purchaseOptions()[0]->deliveryCommands;
-        $commands = array_values(array_filter(array_map('trim', $commands), fn (string $command): bool => $command !== ''));
+        $player = $order->player;
+        $commands = array_values(array_filter(array_map('trim', $order->delivery_commands ?? []), fn (string $command): bool => $command !== ''));
 
-        if ($product->fulfillment_mode !== FulfillmentMode::Automatic || $commands === []) {
+        if ($order->fulfillment_mode !== FulfillmentMode::Automatic || $commands === [] || $order->delivery()->exists()) {
             return null;
         }
 
@@ -79,9 +77,17 @@ class OrderDelivery extends Model
                 '{player}' => $player->name,
                 '{uuid}' => (string) $player->minecraft_uuid,
             ]), '/'), $commands),
-            'requires_online' => $product->requires_online || collect($product->bundleItems())->contains(fn (BundleItem $item): bool => (bool) $item->product->requires_online),
+            'requires_online' => $order->delivery_requires_online,
             'status' => DeliveryStatus::Waiting,
         ]);
+    }
+
+    /**
+     * Produk (atau salah satu isi paketnya) harus dikirim saat pemain online.
+     */
+    public static function productRequiresOnline(Product $product): bool
+    {
+        return $product->requires_online || collect($product->bundleItems())->contains(fn (BundleItem $item): bool => (bool) $item->product->requires_online);
     }
 
     /**

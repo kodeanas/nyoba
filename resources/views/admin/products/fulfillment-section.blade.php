@@ -16,7 +16,7 @@
 
 <section class="card p-5 sm:p-6" data-fulfillment>
     <h2 class="font-display text-xl text-white">Pengiriman</h2>
-    <p class="mt-1 text-sm text-iron-400">Bagaimana produk sampai ke pemain setelah dibayar dengan Coin.</p>
+    <p class="mt-1 text-sm text-iron-400">Bagaimana produk sampai ke pemain setelah pembayarannya lunas.</p>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-2" data-hide-for-type="bundle" @if ($isBundle) hidden @endif>
         @foreach (FulfillmentMode::cases() as $mode)

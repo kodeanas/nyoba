@@ -3,7 +3,6 @@
     @var \App\Models\Server $server
     @var array{name: string, edition: string}|null $player
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\ProductCategory> $categories  kategori aktif + products_count
-    @var int $coinBalance  saldo Coin pemain (masih dummy)
     @var \App\Models\ProductCategory|null $selectedCategory
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $products
     @var \App\RankStanding $standing  rank permanen pemain di kategori ini (upgrade bayar selisih)
@@ -55,7 +54,7 @@
             <div class="w-full min-w-0 text-center md:text-left">
                 <p class="text-xs font-bold uppercase tracking-[0.3em] text-gold-400">Store resmi</p>
                 <h1 class="font-display text-3xl text-white [text-shadow:0_3px_12px_rgb(0_0_0/0.7)] sm:text-4xl">Belanja di {{ $server->name }}</h1>
-                <p class="mt-1 text-sm text-iron-200 [text-shadow:0_2px_8px_rgb(0_0_0/0.8)]">Rank, kosmetik, dan item — bayar pakai Coin, masuk otomatis ke akunmu.</p>
+                <p class="mt-1 text-sm text-iron-200 [text-shadow:0_2px_8px_rgb(0_0_0/0.8)]">Rank, kosmetik, dan item — bayar pakai QRIS, masuk otomatis ke akunmu.</p>
 
                 {{-- Panel status --}}
                 <div class="mt-4 inline-flex max-w-full flex-wrap items-stretch justify-center divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-ink-950/75 text-left backdrop-blur-md max-sm:w-full max-sm:flex-col max-sm:divide-y sm:divide-x">
@@ -164,7 +163,7 @@
     @else
 
     <div class="mx-auto max-w-6xl px-4 pb-16">
-        {{-- ============ SAPAAN + TOP UP COIN ============ --}}
+        {{-- ============ SAPAAN + PESANAN SAYA ============ --}}
         <div class="grid gap-4 md:grid-cols-[1fr_18rem]">
             <div class="card flex items-center gap-4 overflow-hidden p-4 max-sm:flex-wrap sm:p-5">
                 <img src="https://mc-heads.net/body/{{ $player['name'] }}/96" alt="" width="48" height="96"
@@ -178,7 +177,7 @@
                         $playerRankPrefixUrl = $playerRank->typeImageUrl('prefix_path');
                         $playerRankIconUrl = $playerRank->typeImageUrl('icon_path');
                     @endphp
-                    {{-- Rank permanen tertinggi pemain: kotak sejajar saldo, diwarnai warna rank --}}
+                    {{-- Rank permanen tertinggi pemain, diwarnai warna rank --}}
                     <div class="flex shrink-0 items-center gap-3 rounded-xl border border-(--rank)/40 bg-(--rank)/10 px-3 py-2 max-sm:order-last max-sm:w-full"
                         style="--rank: {{ $playerRank->type_attributes['color'] ?? '#f2c14e' }}">
                         @if ($playerRankIconUrl)
@@ -196,20 +195,16 @@
                         </div>
                     </div>
                 @endif
-                <div class="hidden shrink-0 rounded-xl border border-gold-500/30 bg-gold-900/40 px-4 py-2 text-right sm:block">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-iron-400">Saldo kamu</p>
-                    <x-coin-price :amount="$coinBalance" />
-                </div>
             </div>
 
-            <a href="{{ route('evertalemc.topups.index') }}" class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-xl border-2 border-gold-400 bg-linear-to-br from-gold-900 to-ink-900 p-4 shadow-[0_0_30px_rgb(242_193_78/0.15)] transition hover:shadow-[0_0_40px_rgb(242_193_78/0.3)] sm:p-5">
+            <a href="{{ route('evertalemc.orders.index') }}" class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-xl border-2 border-gold-400 bg-linear-to-br from-gold-900 to-ink-900 p-4 shadow-[0_0_30px_rgb(242_193_78/0.15)] transition hover:shadow-[0_0_40px_rgb(242_193_78/0.3)] sm:p-5">
                 <div class="pointer-events-none absolute -top-10 -right-6 size-32 rounded-full bg-gold-400/25 blur-2xl"></div>
                 <div class="relative">
-                    <p class="font-display text-2xl text-gold-gradient">Top Up Coin</p>
-                    <p class="text-sm text-iron-200">Beli Coin pakai Rupiah</p>
+                    <p class="font-display text-2xl text-gold-gradient">Pesanan Saya</p>
+                    <p class="text-sm text-iron-200">Cek status pembayaran & pengiriman</p>
                 </div>
                 <span class="relative grid size-12 shrink-0 place-items-center rounded-xl bg-gold-400 text-ink-950 shadow-[inset_0_-4px_0_rgb(0_0_0/0.25)] transition group-hover:scale-110">
-                    <x-icon name="coins" class="size-6" />
+                    <x-icon name="cart" class="size-6" />
                 </span>
             </a>
         </div>

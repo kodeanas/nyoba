@@ -9,4 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 /** Butuh cron `php artisan schedule:run` tiap menit di server production. */
-Schedule::command('topup:sinkron')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('pembayaran:sinkron')->everyFiveMinutes()->withoutOverlapping();

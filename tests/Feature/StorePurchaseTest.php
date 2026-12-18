@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\CoinTransactionType;
 use App\FulfillmentMode;
 use App\Http\Controllers\StoreAccessController;
 use App\Models\Order;
@@ -12,12 +11,17 @@ use App\Models\ProductCategory;
 use App\Models\Server;
 use App\Models\Setting;
 use App\OrderStatus;
+use App\PaymentGateway;
 use App\ProductDisplayType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\PaysOrders;
 use Tests\TestCase;
 
 class StorePurchaseTest extends TestCase
 {
+    use PaysOrders;
     use RefreshDatabase;
 
     private Player $player;
@@ -28,9 +32,12 @@ class StorePurchaseTest extends TestCase
     {
         parent::setUp();
 
+        Http::preventStrayRequests();
+        $this->enableMidtransSandbox();
+
         $server = Server::factory()->create(['name' => 'EvertaleMC', 'slug' => 'evertalemc']);
         $this->tagCategory = ProductCategory::factory()->for($server)->ofType(ProductDisplayType::Cosmetic)->create(['name' => 'Tags', 'slug' => 'tags']);
-        $this->player = Player::factory()->withCoins(100)->create(['name' => 'NalaBlu', 'edition' => 'bedrock']);
+        $this->player = Player::factory()->create(['name' => 'NalaBlu', 'edition' => 'bedrock']);
     }
 
     private function actingAsPlayer(Player $player): static
@@ -41,11 +48,11 @@ class StorePurchaseTest extends TestCase
     private function customTag(): Product
     {
         return Product::factory()->for($this->tagCategory, 'category')->custom()->create([
-            'name' => 'Custom Tag', 'slug' => 'custom-tag', 'price_coins' => 50,
+            'name' => 'Custom Tag', 'slug' => 'custom-tag', 'price' => 50_000,
         ]);
     }
 
-    public function test_buying_a_custom_product_deducts_coins_and_creates_a_pending_order(): void
+    public function test_buying_a_custom_product_creates_an_order_awaiting_a_qris_payment(): void
     {
         $this->customTag();
 
@@ -55,35 +62,72 @@ class StorePurchaseTest extends TestCase
 
         $order = Order::query()->sole();
         $response->assertRedirect(route('evertalemc.orders.show', $order));
-        $this->assertSame(50, $this->player->refresh()->coin_balance);
-        $this->assertSame(OrderStatus::Pending, $order->status);
+        $this->assertSame(OrderStatus::AwaitingPayment, $order->status);
         $this->assertSame(FulfillmentMode::Manual, $order->fulfillment_mode);
-        $this->assertSame(['Custom Tag', 'Tags', 50], [$order->product_name, $order->category_name, $order->price_coins]);
+        $this->assertSame(['Custom Tag', 'Tags', 50_000], [$order->product_name, $order->category_name, $order->price]);
+        $this->assertSame([PaymentGateway::Midtrans, 'snap-token-test', null], [$order->gateway, $order->snap_token, $order->paid_at]);
         $this->assertSame([
             ['label' => 'Teks tag', 'type' => 'text', 'value' => '[Naga]'],
             ['label' => 'Warna', 'type' => 'color', 'value' => '#ff0000'],
         ], $order->custom_inputs);
         $this->assertMatchesRegularExpression('/^EVT-[2-9A-HJKMNP-Z]{6}$/', $order->code);
 
-        $transaction = $this->player->coinTransactions()->sole();
-        $this->assertSame([-50, 50, CoinTransactionType::Purchase], [$transaction->amount, $transaction->balance_after, $transaction->type]);
-        $this->assertTrue($transaction->reference->is($order));
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === self::SNAP_URL
+            && $request['transaction_details']['order_id'] === $order->code
+            && (int) $request['transaction_details']['gross_amount'] === 50_000);
 
-        $this->actingAsPlayer($this->player)->withSession(['status' => 'Kirim kode pesanan ke WhatsApp admin supaya segera diproses.'])
-            ->get(route('evertalemc.orders.show', $order))
-            ->assertOk()
-            ->assertSee('data-alert-title="Pembayaran berhasil!" data-alert-icon="success"', false);
+        $this->assertSame(OrderStatus::Pending, $this->payOrder($order)->status);
+        $this->assertNotNull($order->paid_at);
+        $this->assertNull($order->delivery);
     }
 
-    public function test_purchase_with_insufficient_coins_is_rejected(): void
+    public function test_purchase_is_refused_while_no_payment_gateway_is_configured(): void
     {
-        Product::factory()->for($this->tagCategory, 'category')->create(['slug' => 'sultan', 'price_coins' => 150]);
+        config(['services.midtrans.server_key' => null]);
+        $this->customTag();
+
+        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'custom-tag']), [
+            'custom' => ['teks-tag' => '[Naga]', 'warna' => '#ff0000'],
+        ])->assertSessionHas('error');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_free_product_is_paid_at_once_without_a_payment_gateway(): void
+    {
+        config(['services.midtrans.server_key' => null]);
+        Product::factory()->for($this->tagCategory, 'category')->create(['slug' => 'gratis', 'price' => 0]);
+
+        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'gratis']));
+
+        $order = Order::query()->sole();
+        $this->assertSame([OrderStatus::Pending, 0, null], [$order->status, $order->price, $order->gateway]);
+        Http::assertNothingSent();
+    }
+
+    public function test_reopening_checkout_for_the_same_product_reuses_the_unfinished_payment(): void
+    {
+        $product = Product::factory()->for($this->tagCategory, 'category')->create(['slug' => 'sultan', 'price' => 150_000]);
+        $existing = Order::factory()->for($this->player)->awaitingPayment()->create([
+            'product_id' => $product->id, 'price' => 150_000, 'snap_redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/abc',
+        ]);
 
         $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'sultan']))
-            ->assertSessionHasErrors('coins');
+            ->assertRedirect(route('evertalemc.orders.show', $existing));
 
-        $this->assertSame(100, $this->player->refresh()->coin_balance);
-        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('orders', 1);
+        Http::assertNothingSent();
+    }
+
+    public function test_midtrans_error_cancels_the_order(): void
+    {
+        $this->replaceSnapResponse(Http::response(['error_messages' => ['Access denied']], 401));
+        Product::factory()->for($this->tagCategory, 'category')->create(['slug' => 'sultan', 'price' => 150_000]);
+
+        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'sultan']))
+            ->assertSessionHas('error');
+
+        $this->assertSame(OrderStatus::Cancelled, Order::query()->sole()->status);
     }
 
     public function test_custom_fields_are_validated(): void
@@ -94,7 +138,6 @@ class StorePurchaseTest extends TestCase
             'custom' => ['teks-tag' => '', 'warna' => 'merah'],
         ])->assertSessionHasErrors(['custom.teks-tag', 'custom.warna']);
 
-        $this->assertSame(100, $this->player->refresh()->coin_balance);
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -161,13 +204,13 @@ class StorePurchaseTest extends TestCase
         $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $otherOrder))->assertNotFound();
     }
 
-    public function test_rejected_order_shows_the_reason_and_refund(): void
+    public function test_rejected_order_shows_the_reason_and_the_manual_refund(): void
     {
         $order = Order::factory()->for($this->player)->rejected()->create();
 
         $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
             ->assertOk()
-            ->assertSee('Coin sudah dikembalikan')
+            ->assertSee('Admin akan mengembalikan Rp50.000 ke kamu secara manual')
             ->assertSee('Nama mengandung kata kasar.');
     }
 }

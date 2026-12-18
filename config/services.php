@@ -29,7 +29,7 @@ return [
     ],
 
     /*
-    | Midtrans Snap (top up Coin via QRIS). Kunci ada di dashboard Midtrans: Settings → Access Keys.
+    | Midtrans Snap (pembayaran pesanan store via QRIS). Kunci ada di dashboard Midtrans: Settings → Access Keys.
     | Sandbox dan Production punya kunci berbeda. signature_key = "Signature Secret Key" (cek keaslian
     | notifikasi); kosongkan bila dashboard tidak memisahkannya dari Server Key.
     */

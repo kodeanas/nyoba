@@ -112,7 +112,7 @@ class PagesTest extends TestCase
         $this->seed(PromoBannerSeeder::class);
 
         $this->assertSame(3, PromoBanner::query()->count());
-        $this->get(route('evertalemc.home'))->assertSeeInOrder(['Season 3 Sale', 'Rank Eclipsion', 'mulai 10 Coin']);
+        $this->get(route('evertalemc.home'))->assertSeeInOrder(['Season 3 Sale', 'Rank Eclipsion', 'mulai Rp10.000']);
     }
 
     public function test_store_opens_the_first_category_and_marks_store_as_active(): void
@@ -133,7 +133,7 @@ class PagesTest extends TestCase
         $response->assertSeeInOrder(['Noctis', 'Crescent', 'Lunaris', 'Selene', 'Moonveil', 'Eclipsion']);
         $response->assertDontSee('Everie');
         $response->assertSee('Diskon hingga 25%');
-        $response->assertSeeInOrder(['Lunaris', '200', '150', 'Coin'], false);
+        $response->assertSeeInOrder(['Lunaris', 'Rp200.000', 'Rp150.000'], false);
         $response->assertSee('images/ranks/lunaris-prefix.png', false);
     }
 
@@ -170,13 +170,13 @@ class PagesTest extends TestCase
     public function test_price_changes_from_the_admin_panel_show_up_in_the_store(): void
     {
         Product::query()->where('slug', 'brankas')->update([
-            'price_coins' => 80,
+            'price' => 80_000,
             'discount_type' => DiscountType::Fixed,
-            'discount_value' => 30,
+            'discount_value' => 30_000,
         ]);
 
         $this->visitStoreAsPlayer(route('evertalemc.store.category', 'balance'))
-            ->assertSeeInOrder(['Brankas', '-30 Coin', '80', '50', 'Coin']);
+            ->assertSeeInOrder(['Brankas', '-Rp30.000', 'Rp80.000', 'Rp50.000']);
     }
 
     public function test_empty_category_shows_an_empty_state(): void

@@ -1,5 +1,5 @@
 {{--
-    Beranda EvertaleMC (HomeController). Banner, berita, Rank Populer & Produk Unggulan dari database; sisanya masih contoh.
+    Beranda EvertaleMC (HomeController). Banner, berita, Rank Populer, Produk Unggulan & pembeli dari database; sisanya masih contoh.
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $featuredProducts  produk yang dicentang "Produk unggulan" di admin
     @var \App\Models\ProductCategory|null $rankCategory
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $featuredRanks
@@ -8,6 +8,8 @@
     @var \App\Services\ServerStatus $serverStatus  data asli dari plugin EvertaleWebStatistic (online, Top Balance)
     @var list<array{position: int, name: string, balance: ?float, rankImageUrl: ?string, avatarUrl: string}> $topBalances
     @var \Illuminate\Support\Carbon|null $topBalancesUpdatedAt
+    @var \App\Models\Player|null $topCustomer  belanja terbanyak bulan ini
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Player> $latestBuyers
 --}}
 @php
     /**
@@ -21,10 +23,6 @@
         ['name' => 'Rank Crescent', 'oldPrice' => 100000, 'price' => 75000, 'color' => 'bg-emerald-500'],
         ['name' => 'Crate Key Mythic', 'oldPrice' => 20000, 'price' => 15000, 'color' => 'bg-amethyst-500'],
     ];
-
-    /** Username Minecraft (avatar diambil dari skin via mc-heads.net). */
-    $topCustomer = 'NalaBlu';
-    $latestBuyers = ['Steve', 'Alex', 'NalaBlu', 'RizkyPvP', 'BudiCraft', 'Kael_ID', 'DewiBuilds', 'FajarMC', 'AyuChan', 'RafiGG'];
 
     /** Uang in-game EssentialsX ($), tanpa desimal. */
     $formatMoney = fn (?float $amount): string => $amount === null ? '—' : '$'.number_format($amount, 0, ',', '.');
@@ -280,7 +278,7 @@
             </div>
             @endif
 
-            <x-top-customer-card :name="$topCustomer" />
+            <x-top-customer-card :customer="$topCustomer" />
             <x-latest-buyers-card :buyers="$latestBuyers" />
         </aside>
     </section>

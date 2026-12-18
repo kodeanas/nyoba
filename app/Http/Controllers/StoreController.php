@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\PurchaseQuote;
 use App\RankStanding;
 use App\Services\RankUpgrade;
+use App\Services\StoreBuyers;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,17 +31,17 @@ class StoreController extends Controller
     /**
      * Store tanpa kategori di URL: tampilkan kategori pertama.
      */
-    public function index(Request $request, RankUpgrade $rankUpgrade): View
+    public function index(Request $request, RankUpgrade $rankUpgrade, StoreBuyers $storeBuyers): View
     {
-        return $this->render($request, $rankUpgrade, null);
+        return $this->render($request, $rankUpgrade, $storeBuyers, null);
     }
 
     /**
      * Store dengan kategori terpilih, mis. /evertalemc/store/rank.
      */
-    public function show(Request $request, RankUpgrade $rankUpgrade, string $categorySlug): View
+    public function show(Request $request, RankUpgrade $rankUpgrade, StoreBuyers $storeBuyers, string $categorySlug): View
     {
-        return $this->render($request, $rankUpgrade, $categorySlug);
+        return $this->render($request, $rankUpgrade, $storeBuyers, $categorySlug);
     }
 
     /**
@@ -83,7 +84,7 @@ class StoreController extends Controller
         return Server::query()->where('slug', self::SERVER_SLUG)->firstOrFail();
     }
 
-    private function render(Request $request, RankUpgrade $rankUpgrade, ?string $categorySlug): View
+    private function render(Request $request, RankUpgrade $rankUpgrade, StoreBuyers $storeBuyers, ?string $categorySlug): View
     {
         $server = $this->server();
         $player = StoreAccessController::currentPlayer($request);
@@ -110,6 +111,8 @@ class StoreController extends Controller
             'selectedCategory' => $selectedCategory,
             'products' => $products,
             'standing' => $standing,
+            'topCustomer' => $storeBuyers->topCustomer($server),
+            'latestBuyers' => $storeBuyers->latest($server),
             'playerRank' => $rankUpgrade->displayRankFor($server, $player),
             'cardQuotes' => $this->quotesByProduct($rankUpgrade, $products, $player),
         ]);

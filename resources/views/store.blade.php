@@ -8,6 +8,8 @@
     @var \App\RankStanding $standing  rank permanen pemain di kategori ini (upgrade bayar selisih)
     @var array<int, list<\App\PurchaseQuote>> $cardQuotes  harga tiap produk untuk pemain ini
     @var \App\Models\Product|null $playerRank  rank permanen tertinggi pemain (dari laporan plugin)
+    @var \App\Models\Player|null $topCustomer  belanja terbanyak bulan ini
+    @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Player> $latestBuyers
 --}}
 @php
     use App\ProductDisplayType;
@@ -23,10 +25,6 @@
         ->flatMap(fn ($product) => $product->purchaseOptions())
         ->map(fn ($option) => $option->discountPercent())
         ->max();
-
-    /** Data contoh — nanti dari riwayat transaksi. */
-    $topCustomer = 'NalaBlu';
-    $latestBuyers = ['Steve', 'Alex', 'NalaBlu', 'RizkyPvP', 'BudiCraft', 'Kael_ID', 'DewiBuilds', 'FajarMC', 'AyuChan', 'RafiGG'];
 @endphp
 
 <x-layouts.app :title="($player && $selectedCategory ? $selectedCategory->name.' — ' : '').'Store — '.$server->name" active="store">
@@ -309,7 +307,7 @@
 
             {{-- Top customer + pembelian terbaru --}}
             <aside class="grid min-w-0 content-start gap-4 sm:grid-cols-2 lg:col-start-1 lg:row-start-2 lg:grid-cols-1">
-                <x-top-customer-card :name="$topCustomer" />
+                <x-top-customer-card :customer="$topCustomer" />
                 <x-latest-buyers-card :buyers="$latestBuyers" />
             </aside>
         </div>

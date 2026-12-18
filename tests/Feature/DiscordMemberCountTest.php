@@ -43,6 +43,24 @@ class DiscordMemberCountTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_landing_footer_shows_the_member_and_online_count(): void
+    {
+        Http::fake([self::INVITE_API => Http::response(['approximate_member_count' => 2481, 'approximate_presence_count' => 312])]);
+
+        $this->get(route('landing'))
+            ->assertOk()
+            ->assertSeeInOrder(['2.481', 'member', '312', 'online di Discord'], false);
+    }
+
+    public function test_store_header_shows_the_member_count(): void
+    {
+        Http::fake([self::INVITE_API => Http::response(['approximate_member_count' => 2481, 'approximate_presence_count' => 312])]);
+
+        $this->get(route('evertalemc.store'))
+            ->assertOk()
+            ->assertSee('member di discord.gg/ab5dd7pcd');
+    }
+
     public function test_last_known_count_is_kept_when_discord_fails(): void
     {
         Http::fake([self::INVITE_API => Http::sequence()

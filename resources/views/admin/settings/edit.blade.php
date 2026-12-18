@@ -12,7 +12,7 @@
 @php
     use App\Models\Setting;
 
-    $tabIcons = ['tampilan' => 'image', 'server' => 'grid', 'sosial' => 'share', 'pembayaran' => 'coins', 'lainnya' => 'settings'];
+    $tabIcons = ['tampilan' => 'image', 'server' => 'grid', 'sosial' => 'share', 'pembayaran' => 'coins', 'maintenance' => 'construction', 'lainnya' => 'settings'];
     $openServer = old('server_slug', $servers->first()?->slug);
 @endphp
 
@@ -102,6 +102,9 @@
                             <span class="block font-semibold text-white">{{ $server->name }}</span>
                             <span class="block truncate text-xs text-iron-400">{{ $server->tagline ?: 'Belum ada tagline' }}</span>
                         </span>
+                        @if ($server->is_maintenance)
+                            <span class="rounded-full bg-gold-400/15 px-2.5 py-1 text-xs font-bold text-gold-200">Maintenance</span>
+                        @endif
                         @if ($server->is_hidden)
                             <span class="rounded-full bg-red-500/15 px-2.5 py-1 text-xs font-bold text-red-300">Disembunyikan</span>
                         @elseif ($server->is_coming_soon)
@@ -179,6 +182,31 @@
                             <input type="checkbox" name="is_hidden" value="1" class="peer sr-only" @checked($isOldInput ? old('is_hidden') : $server->is_hidden)>
                             <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-gold-400 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
                         </label>
+
+                        <div class="space-y-4 rounded-lg bg-white/5 px-4 py-3">
+                            <label class="flex cursor-pointer items-center justify-between gap-4">
+                                <span>
+                                    <span class="block text-sm font-semibold text-white">Maintenance</span>
+                                    <span class="block text-xs text-iron-400">Halaman publik {{ $server->name }} diganti halaman maintenance. Pesanan & pembayaran yang berjalan tetap aman. Kamu (admin login) tetap melihat website.</span>
+                                </span>
+                                <input type="checkbox" name="is_maintenance" value="1" class="peer sr-only" @checked($isOldInput ? old('is_maintenance') : $server->is_maintenance)>
+                                <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-gold-400 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+                            </label>
+                            <div class="grid gap-4 sm:grid-cols-[1fr_14rem]">
+                                <div>
+                                    <label for="maintenance_message_{{ $server->slug }}" class="admin-label">Pesan (opsional)</label>
+                                    <textarea id="maintenance_message_{{ $server->slug }}" name="maintenance_message" rows="2" maxlength="300" class="admin-input"
+                                        placeholder="mis. Kami sedang update Season 4. Sampai jumpa sebentar lagi!" @if ($isOldInput) @error('maintenance_message') aria-invalid="true" @enderror @endif>{{ $isOldInput ? old('maintenance_message') : $server->maintenance_message }}</textarea>
+                                    @if ($isOldInput) @error('maintenance_message') <p class="admin-error">{{ $message }}</p> @enderror @endif
+                                </div>
+                                <div>
+                                    <label for="maintenance_until_{{ $server->slug }}" class="admin-label">Perkiraan selesai (opsional)</label>
+                                    <input id="maintenance_until_{{ $server->slug }}" name="maintenance_until" type="text" maxlength="60" class="admin-input"
+                                        value="{{ $isOldInput ? old('maintenance_until') : $server->maintenance_until }}" placeholder="mis. 20:00 WIB">
+                                    @if ($isOldInput) @error('maintenance_until') <p class="admin-error">{{ $message }}</p> @enderror @endif
+                                </div>
+                            </div>
+                        </div>
 
                         <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan {{ $server->name }}</button>
                     </form>
@@ -291,6 +319,68 @@
                     @endforeach
                     @error('payment_gateway') <p class="admin-error">{{ $message }}</p> @enderror
                 </fieldset>
+            </section>
+
+            <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
+        </form>
+    @elseif ($tab === 'maintenance')
+        {{-- ============ MAINTENANCE ============ --}}
+        <form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-3xl space-y-6" novalidate>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="tab" value="maintenance">
+
+            <section class="card space-y-5 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">Maintenance keseluruhan</h2>
+                    <p class="mt-1 text-sm text-iron-400">Semua halaman publik (termasuk halaman pilih server) diganti halaman maintenance. Panel admin, pengiriman item ke plugin, callback pembayaran, dan halaman pesanan pemain tetap jalan. Kamu (admin login) tetap melihat website dengan strip penanda.</p>
+                </div>
+
+                <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                    <span class="block text-sm font-semibold text-white">Aktifkan maintenance keseluruhan</span>
+                    <input type="hidden" name="maintenance_enabled" value="0">
+                    <input type="checkbox" name="maintenance_enabled" value="1" class="peer sr-only" @checked(old('maintenance_enabled', Setting::get(Setting::MAINTENANCE_ENABLED)) === '1')>
+                    <span class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-gold-400 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+                </label>
+
+                <div>
+                    <label for="maintenance_message" class="admin-label">Pesan (opsional)</label>
+                    <textarea id="maintenance_message" name="maintenance_message" rows="3" maxlength="300" class="admin-input"
+                        placeholder="mis. Kami sedang update Season 4. Sampai jumpa sebentar lagi!" @error('maintenance_message') aria-invalid="true" @enderror>{{ old('maintenance_message', Setting::get(Setting::MAINTENANCE_MESSAGE)) }}</textarea>
+                    @error('maintenance_message')
+                        <p class="admin-error">{{ $message }}</p>
+                    @else
+                        <p class="admin-hint">Kosongkan untuk memakai pesan bawaan.</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="maintenance_until" class="admin-label">Perkiraan selesai (opsional)</label>
+                    <input id="maintenance_until" name="maintenance_until" type="text" maxlength="60" class="admin-input sm:max-w-xs"
+                        value="{{ old('maintenance_until', Setting::get(Setting::MAINTENANCE_UNTIL)) }}" placeholder="mis. 20:00 WIB" @error('maintenance_until') aria-invalid="true" @enderror>
+                    @error('maintenance_until')
+                        <p class="admin-error">{{ $message }}</p>
+                    @else
+                        <p class="admin-hint">Teks bebas, hanya ditampilkan. Maintenance tetap dimatikan manual.</p>
+                    @enderror
+                </div>
+            </section>
+
+            <section class="card p-5 sm:p-6">
+                <h2 class="font-display text-xl text-white">Maintenance per server</h2>
+                <p class="mt-1 text-sm text-iron-400">Diatur di kartu masing-masing server pada tab <a href="{{ route('admin.settings', ['tab' => 'server']) }}" class="font-semibold text-gold-300 hover:underline">Server</a>.</p>
+                <ul class="mt-4 divide-y divide-white/8">
+                    @foreach ($servers as $server)
+                        <li class="flex items-center justify-between gap-4 py-2.5 text-sm">
+                            <span class="font-semibold text-white">{{ $server->name }}</span>
+                            @if ($server->is_maintenance)
+                                <span class="rounded-full bg-gold-400/15 px-2.5 py-1 text-xs font-bold text-gold-200">Maintenance</span>
+                            @else
+                                <span class="text-xs text-iron-400">Normal</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
             </section>
 
             <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>

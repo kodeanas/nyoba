@@ -48,6 +48,13 @@ class Setting extends Model
     /** Penyedia pembayaran pesanan untuk checkout baru: "midtrans" / "tripay" (lihat App\PaymentGateway). */
     public const PAYMENT_GATEWAY = 'payment_gateway';
 
+    /** Maintenance keseluruhan: "1" = aktif. Pesan & perkiraan selesai (teks bebas) boleh kosong. */
+    public const MAINTENANCE_ENABLED = 'maintenance_enabled';
+
+    public const MAINTENANCE_MESSAGE = 'maintenance_message';
+
+    public const MAINTENANCE_UNTIL = 'maintenance_until';
+
     /** Folder upload logo network. */
     public const IMAGE_DIRECTORY = 'branding';
 

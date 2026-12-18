@@ -20,6 +20,7 @@
     $serverStatus = app(\App\Services\ServerStatus::class);
 
     $discordUrl = Setting::get(Setting::SOCIAL_DISCORD_URL);
+    $discordCounts = $discordUrl ? app(\App\Services\DiscordInvite::class)->counts() : null;
 @endphp
 
 <!DOCTYPE html>
@@ -35,6 +36,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body>
+        <x-maintenance-notice />
         <div class="page-backdrop relative isolate flex min-h-dvh flex-col overflow-hidden lg:h-dvh">
             <div class="pixel-grid pointer-events-none absolute inset-0 -z-10"></div>
 
@@ -94,7 +96,11 @@
                                 ])>
 
                                 <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs lg:text-sm">
-                                    @if ($isComingSoon)
+                                    @if ($server->is_maintenance && ! $isComingSoon)
+                                        <span class="flex items-center gap-1.5 rounded-full bg-gold-400/20 px-2.5 py-1 font-black uppercase tracking-wide text-gold-200">
+                                            <x-icon name="construction" class="size-3.5" /> Maintenance
+                                        </span>
+                                    @elseif ($isComingSoon)
                                         <span class="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 font-black uppercase tracking-wide text-white">
                                             <x-icon name="clock" class="size-3.5" /> Coming Soon
                                         </span>
@@ -135,7 +141,11 @@
                 @if ($discordUrl)
                     <a href="{{ $discordUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-full border border-slate-400/30 bg-ink-900/60 px-3 py-1.5 text-iron-200 hover:bg-slate-500/15">
                         <x-icon name="discord" class="text-slate-300" />
-                        <span><span class="font-bold text-slate-300">2.481</span> online di Discord</span>
+                        @if ($discordCounts)
+                            <span><span class="font-bold text-slate-300">{{ number_format($discordCounts['members'], 0, ',', '.') }}</span> member · <span class="font-bold text-slate-300">{{ number_format($discordCounts['online'], 0, ',', '.') }}</span> online di Discord</span>
+                        @else
+                            <span>Gabung Discord</span>
+                        @endif
                     </a>
                 @else
                     <span></span>

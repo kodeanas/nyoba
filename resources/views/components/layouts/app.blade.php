@@ -27,6 +27,7 @@
         <style>@view-transition { navigation: auto; }</style>
     </head>
     <body class="min-h-screen">
+        <x-maintenance-notice />
         <div class="page-backdrop relative isolate">
             <div class="pixel-grid pointer-events-none absolute inset-0 -z-10"></div>
 

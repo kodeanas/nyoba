@@ -45,6 +45,9 @@ class SettingRequest extends FormRequest
             'social_youtube_url' => self::URL_RULES,
             'social_instagram_url' => self::URL_RULES,
             'payment_gateway' => ['sometimes', 'required', Rule::enum(PaymentGateway::class)],
+            'maintenance_enabled' => ['sometimes', 'in:0,1'],
+            'maintenance_message' => ['nullable', 'string', 'max:300'],
+            'maintenance_until' => ['nullable', 'string', 'max:60'],
         ];
     }
 
@@ -94,6 +97,8 @@ class SettingRequest extends FormRequest
             'social_youtube_url' => 'link YouTube',
             'social_instagram_url' => 'link Instagram',
             'payment_gateway' => 'penyedia pembayaran',
+            'maintenance_message' => 'pesan maintenance',
+            'maintenance_until' => 'perkiraan selesai',
         ];
     }
 

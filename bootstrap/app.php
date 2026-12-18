@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceMaintenance;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn (): string => route('admin.dashboard'));
 
         /** Notifikasi pembayaran dikirim server Midtrans/Tripay (tanpa token CSRF); keasliannya dicek lewat signature + API status. */
+        /** Mode maintenance keseluruhan / per server (Global Setting). */
+        $middleware->web(append: [EnforceMaintenance::class]);
+
         $middleware->validateCsrfTokens(except: ['pembayaran/midtrans/notifikasi', 'pembayaran/tripay/callback']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

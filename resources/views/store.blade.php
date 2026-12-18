@@ -35,6 +35,7 @@
     @php
         $discordUrl = \App\Models\Setting::get(\App\Models\Setting::SOCIAL_DISCORD_URL);
         $discordLabel = \App\Models\Setting::get(\App\Models\Setting::SOCIAL_DISCORD_LABEL) ?: 'Discord';
+        $discordCounts = $discordUrl ? app(\App\Services\DiscordInvite::class)->counts() : null;
     @endphp
     <section class="relative">
         <div class="absolute inset-x-0 -top-18 bottom-0 -z-10 overflow-hidden">
@@ -86,7 +87,7 @@
                     @if ($discordUrl)
                         <a href="{{ $discordUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-white/5">
                             <x-icon name="discord" class="size-5 shrink-0 text-[#8b93f5]" />
-                            <span class="text-sm"><span class="font-bold text-white">2.481</span> <span class="text-iron-300">di {{ $discordLabel }}</span></span>
+                            <span class="text-sm">@if ($discordCounts)<span class="font-bold text-white">{{ number_format($discordCounts['members'], 0, ',', '.') }}</span> <span class="text-iron-300">member di {{ $discordLabel }}</span>@else<span class="text-iron-300">Gabung {{ $discordLabel }}</span>@endif</span>
                             <x-icon name="external" class="ml-auto size-3.5 text-iron-500" />
                         </a>
                     @endif

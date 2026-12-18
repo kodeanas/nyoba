@@ -32,6 +32,9 @@ class ServerProfileRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:500'],
             'is_coming_soon' => ['boolean'],
             'is_hidden' => ['boolean'],
+            'is_maintenance' => ['boolean'],
+            'maintenance_message' => ['nullable', 'string', 'max:300'],
+            'maintenance_until' => ['nullable', 'string', 'max:60'],
         ];
     }
 
@@ -50,6 +53,8 @@ class ServerProfileRequest extends FormRequest
             'tagline' => 'tagline',
             'subtitle' => 'subjudul',
             'description' => 'deskripsi',
+            'maintenance_message' => 'pesan maintenance',
+            'maintenance_until' => 'perkiraan selesai',
         ];
     }
 
@@ -69,6 +74,7 @@ class ServerProfileRequest extends FormRequest
             'address' => trim((string) $this->input('address')),
             'is_coming_soon' => $this->boolean('is_coming_soon'),
             'is_hidden' => $this->boolean('is_hidden'),
+            'is_maintenance' => $this->boolean('is_maintenance'),
         ]);
     }
 }

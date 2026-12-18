@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 /**
- * Global Setting — berlaku untuk semua server. Dibagi per tab: Tampilan, Server, Sosial media, Pembayaran, Lainnya.
+ * Global Setting — berlaku untuk semua server. Dibagi per tab: Tampilan, Server, Sosial media, Pembayaran, Maintenance, Lainnya.
  */
 class SettingController extends Controller
 {
@@ -24,6 +24,7 @@ class SettingController extends Controller
         'server' => 'Server',
         'sosial' => 'Sosial media',
         'pembayaran' => 'Pembayaran',
+        'maintenance' => 'Maintenance',
         'lainnya' => 'WhatsApp & komentar',
     ];
 
@@ -38,6 +39,9 @@ class SettingController extends Controller
         'social_youtube_url' => Setting::SOCIAL_YOUTUBE_URL,
         'social_instagram_url' => Setting::SOCIAL_INSTAGRAM_URL,
         'payment_gateway' => Setting::PAYMENT_GATEWAY,
+        'maintenance_enabled' => Setting::MAINTENANCE_ENABLED,
+        'maintenance_message' => Setting::MAINTENANCE_MESSAGE,
+        'maintenance_until' => Setting::MAINTENANCE_UNTIL,
     ];
 
     /** Kolom daftar (satu item per baris). */

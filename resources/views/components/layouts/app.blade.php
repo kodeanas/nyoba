@@ -12,7 +12,7 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-pt-20">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -53,8 +53,9 @@
                 $navIsOnline = $navStatus->isOnline();
                 $navOnlineLabel = $navIsOnline ? number_format($navStatus->onlineCount(), 0, ',', '.').' online' : 'Offline';
             @endphp
-            <header class="relative z-30 [view-transition-name:site-header]" data-nav>
-                <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4">
+            {{-- Menempel di atas saat di-scroll; latar gelap + blur muncul setelah halaman bergeser ([data-scrolled] dari app.js). --}}
+            <header class="group/nav sticky top-0 z-30 border-b border-transparent transition-[background-color,border-color,box-shadow] duration-300 [view-transition-name:site-header] data-scrolled:border-white/8 data-scrolled:bg-ink-950/85 data-scrolled:shadow-[0_10px_30px_rgb(0_0_0/0.35)] data-scrolled:backdrop-blur-md" data-nav>
+                <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4 transition-[padding] duration-300 group-data-scrolled/nav:py-2.5">
                     {{-- Kiri & kanan sama-sama flex-1 supaya menu desktop tepat di tengah layar. --}}
                     <div class="lg:flex-1">
                         <a href="{{ route('landing') }}" class="inline-block" title="Pilih server">

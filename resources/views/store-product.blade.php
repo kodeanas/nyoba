@@ -192,7 +192,7 @@
                 @endif
 
                 {{-- ============ KANAN: ringkasan & beli ============ --}}
-                <aside class="min-w-0 space-y-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-4 lg:row-start-1" id="beli">
+                <aside class="min-w-0 space-y-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-4 lg:row-start-1" id="beli">
                     <div class="card p-5 sm:p-6">
                         <p class="text-xs font-bold uppercase tracking-[0.25em] text-amethyst-400">{{ $category->name }}</p>
                         <div class="mt-1 flex flex-wrap items-center gap-2">

@@ -32,7 +32,7 @@
         @else
             <div class="mt-10 grid gap-10 lg:grid-cols-[11rem_1fr] lg:gap-14">
                 <nav class="hidden lg:block" aria-label="Daftar isi">
-                    <ol class="sticky top-6 space-y-1.5 border-l border-white/10 text-sm">
+                    <ol class="sticky top-20 space-y-1.5 border-l border-white/10 text-sm">
                         @foreach ($sections as $section)
                             <li><a href="#{{ $section->anchor() }}" class="-ml-px block border-l border-transparent pl-4 text-iron-400 hover:border-gold-400 hover:text-white">{{ $section->title }}</a></li>
                         @endforeach

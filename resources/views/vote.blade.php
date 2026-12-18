@@ -96,7 +96,7 @@
 
             {{-- ============ CARA VOTE ============ --}}
             <aside>
-                <section class="card p-5 lg:sticky lg:top-6" aria-labelledby="cara-vote-heading">
+                <section class="card p-5 lg:sticky lg:top-20" aria-labelledby="cara-vote-heading">
                     <h2 id="cara-vote-heading" class="flex items-center gap-2 font-display text-2xl text-white"><x-icon name="help" class="size-6 text-emerald-400" /> Cara vote</h2>
                     <ol class="mt-4 space-y-4 text-sm text-iron-300">
                         <li class="flex gap-3">

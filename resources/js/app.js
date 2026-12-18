@@ -68,13 +68,18 @@ function setupCarousel(carousel) {
 document.querySelectorAll('[data-carousel]').forEach(setupCarousel);
 
 /**
- * Navbar HP/tablet: [data-nav] > [data-nav-toggle] membuka/menutup [data-nav-menu].
+ * Navbar: menempel di atas saat di-scroll ([data-scrolled]). HP/tablet: [data-nav-toggle] membuka/menutup [data-nav-menu].
  * Tertutup otomatis saat klik di luar, tekan Escape, atau layar dilebarkan ke desktop.
  */
 document.querySelectorAll('[data-nav]').forEach((nav) => {
     const toggle = nav.querySelector('[data-nav-toggle]');
     const menu = nav.querySelector('[data-nav-menu]');
     const desktopQuery = window.matchMedia('(min-width: 64rem)');
+
+    // Navbar menempel (sticky): tandai saat halaman sudah di-scroll supaya latarnya muncul.
+    const markScrolled = () => nav.toggleAttribute('data-scrolled', window.scrollY > 8);
+    markScrolled();
+    window.addEventListener('scroll', markScrolled, { passive: true });
 
     const setOpen = (isOpen) => {
         menu.hidden = !isOpen;

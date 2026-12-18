@@ -58,7 +58,7 @@ class DiscordMemberCountTest extends TestCase
 
         $this->get(route('evertalemc.store'))
             ->assertOk()
-            ->assertSee('member di discord.gg/ab5dd7pcd');
+            ->assertSee('member Discord');
     }
 
     public function test_last_known_count_is_kept_when_discord_fails(): void

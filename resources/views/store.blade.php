@@ -55,12 +55,12 @@
                 <h1 class="font-display text-3xl text-white [text-shadow:0_3px_12px_rgb(0_0_0/0.7)] sm:text-4xl">Belanja di {{ $server->name }}</h1>
                 <p class="mt-1 text-sm text-iron-200 [text-shadow:0_2px_8px_rgb(0_0_0/0.8)]">Rank, kosmetik, dan item — bayar pakai QRIS, masuk otomatis ke akunmu.</p>
 
-                {{-- Panel status --}}
-                <div class="mt-4 inline-flex max-w-full flex-wrap items-stretch justify-center divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-ink-950/75 text-left backdrop-blur-md max-sm:w-full max-sm:flex-col max-sm:divide-y sm:divide-x">
+                {{-- Panel status: satu baris di desktop lebar, bertumpuk di layar lebih sempit. --}}
+                <div class="mt-4 inline-flex max-w-full items-stretch divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-ink-950/75 text-left backdrop-blur-md max-sm:w-full max-xl:flex-col max-xl:divide-y xl:divide-x">
                     @php
                         $serverStatus = app(\App\Services\ServerStatus::class);
                     @endphp
-                    <div class="flex items-center gap-2.5 px-4 py-2.5">
+                    <div class="flex items-center gap-2.5 px-4 py-2.5 xl:gap-2 xl:px-3">
                         @if ($serverStatus->isOnline())
                             <span class="relative flex size-2.5 shrink-0">
                                 <span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden"></span>
@@ -74,7 +74,7 @@
                     </div>
 
                     <button type="button" data-copy="{{ $server->address }}" title="Salin alamat server"
-                        class="group flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-white/5">
+                        class="group flex items-center gap-2.5 px-4 py-2.5 xl:gap-2 xl:px-3 transition hover:bg-white/5">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-iron-500">IP</span>
                         <span class="font-mono text-sm font-bold text-gold-300">{{ $server->address }}</span>
                         <span class="ml-auto flex items-center gap-1 text-xs text-iron-400 group-hover:text-white">
@@ -83,9 +83,9 @@
                     </button>
 
                     @if ($discordUrl)
-                        <a href="{{ $discordUrl }}" target="_blank" rel="noopener" class="flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-white/5">
+                        <a href="{{ $discordUrl }}" target="_blank" rel="noopener" title="{{ $discordLabel }}" class="flex items-center gap-2.5 px-4 py-2.5 xl:gap-2 xl:px-3 transition hover:bg-white/5">
                             <x-icon name="discord" class="size-5 shrink-0 text-[#8b93f5]" />
-                            <span class="text-sm">@if ($discordCounts)<span class="font-bold text-white">{{ number_format($discordCounts['members'], 0, ',', '.') }}</span> <span class="text-iron-300">member di {{ $discordLabel }}</span>@else<span class="text-iron-300">Gabung {{ $discordLabel }}</span>@endif</span>
+                            <span class="text-sm">@if ($discordCounts)<span class="font-bold text-white">{{ number_format($discordCounts['members'], 0, ',', '.') }}</span> <span class="text-iron-300">member Discord</span>@else<span class="text-iron-300">Gabung Discord</span>@endif</span>
                             <x-icon name="external" class="ml-auto size-3.5 text-iron-500" />
                         </a>
                     @endif

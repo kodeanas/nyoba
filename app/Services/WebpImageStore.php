@@ -22,6 +22,18 @@ class WebpImageStore
 
     public const THUMBNAIL_QUALITY = 75;
 
+    /** Logo besar (network & server): tampil paling tinggi ±160 px, disimpan 2× supaya tetap tajam di layar HP. */
+    public const LOGO_MAX_WIDTH = 1000;
+
+    public const LOGO_MAX_HEIGHT = 360;
+
+    /** Logo kecil di navbar & ikon tab browser. */
+    public const ICON_MAX_WIDTH = 256;
+
+    public const ICON_MAX_HEIGHT = 128;
+
+    public const LOGO_QUALITY = 88;
+
     /**
      * @return array{path: string, thumbnail_path: string}
      */
@@ -39,6 +51,49 @@ class WebpImageStore
         Storage::disk('public')->put($paths['thumbnail_path'], $this->encode($this->squareThumbnail($source, self::THUMBNAIL_SIZE), self::THUMBNAIL_QUALITY));
 
         return $paths;
+    }
+
+    /**
+     * Logo/ikon: dikecilkan sampai muat di batas ukuran lalu disimpan sebagai WebP (latar transparan tetap).
+     *
+     * @return string path di disk public
+     */
+    public function storeFitted(UploadedFile $file, string $directory, int $maxWidth, int $maxHeight): string
+    {
+        $path = $directory.'/'.Str::uuid()->toString().'.webp';
+        Storage::disk('public')->put($path, $this->fittedWebp($this->load($file), $maxWidth, $maxHeight));
+
+        return $path;
+    }
+
+    /**
+     * Sama seperti storeFitted(), untuk isi file yang sudah ada. Null bila bukan gambar.
+     */
+    public function fittedWebpFromBinary(string $binary, int $maxWidth, int $maxHeight): ?string
+    {
+        $image = @imagecreatefromstring($binary);
+
+        if (! $image instanceof GdImage) {
+            return null;
+        }
+
+        if (! imageistruecolor($image)) {
+            imagepalettetotruecolor($image);
+        }
+
+        return $this->fittedWebp($image, $maxWidth, $maxHeight);
+    }
+
+    private function fittedWebp(GdImage $source, int $maxWidth, int $maxHeight): string
+    {
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $scale = min(1, $maxWidth / $width, $maxHeight / $height);
+
+        return $this->encode(
+            $this->copyResized($source, 0, 0, $width, $height, max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))),
+            self::LOGO_QUALITY,
+        );
     }
 
     private function load(UploadedFile $file): GdImage

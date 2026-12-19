@@ -35,9 +35,7 @@
     <section class="relative flex min-h-[calc(100dvh-4.5rem)] flex-col">
         <div class="absolute inset-x-0 -top-18 bottom-0 -z-10 overflow-hidden">
             {{-- Blur tipis supaya video tidak "bertabrakan" dengan logo --}}
-            <video class="size-full scale-105 object-cover blur-[3px] motion-reduce:hidden" autoplay muted loop playsinline preload="auto" aria-hidden="true">
-                <source src="{{ asset('videos/hero.webm') }}" type="video/webm">
-            </video>
+            <x-background-video effects="scale-105 blur-[3px]" />
             {{-- Overlay: gelap merata + sorotan gelap di tengah di belakang konten --}}
             <div class="absolute inset-0 bg-ink-950/55"></div>
             <div class="absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_50%,rgb(11_11_16/0.8),transparent)]"></div>
@@ -48,7 +46,7 @@
         <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-4 py-6 short:py-4 text-center [text-shadow:0_2px_10px_rgb(0_0_0/0.85)] sm:py-8">
             {{-- Logo server --}}
             @if ($server->logoUrl())
-                <img src="{{ $server->logoUrl() }}" alt="{{ $server->name }}"
+                <img fetchpriority="high" src="{{ $server->logoUrl() }}" alt="{{ $server->name }}"
                     class="logo-outline-strong logo-float w-[min(46rem,86vw)] max-h-[26vh] object-contain sm:max-h-[34vh] short:max-h-[27vh]">
             @endif
 

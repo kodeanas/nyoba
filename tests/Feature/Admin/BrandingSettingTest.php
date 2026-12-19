@@ -5,9 +5,11 @@ namespace Tests\Feature\Admin;
 use App\Models\Server;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\WebpImageStore;
 use Database\Seeders\ServerSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -71,7 +73,51 @@ class BrandingSettingTest extends TestCase
         $this->put(route('admin.settings.update'), ['tab' => 'tampilan', 'reset_network_icon' => '1']);
 
         Storage::disk('public')->assertMissing($path);
-        $this->assertSame('images/logo-et.png', Setting::get(Setting::NETWORK_ICON));
+        $this->assertSame('images/logo-et.webp', Setting::get(Setting::NETWORK_ICON));
+    }
+
+    public function test_uploaded_logos_are_shrunk_to_webp(): void
+    {
+        $this->put(route('admin.settings.update'), ['tab' => 'tampilan', 'network_icon' => UploadedFile::fake()->image('ikon.png', 512, 512)]);
+        $this->put(route('admin.settings.servers.update', $this->evertale), [
+            'name' => 'EvertaleMC',
+            'address' => 'evertalemc.id',
+            'logo' => UploadedFile::fake()->image('logo.png', 2400, 900),
+        ])->assertSessionHasNoErrors();
+
+        $iconPath = Setting::get(Setting::NETWORK_ICON);
+        $logoPath = $this->evertale->refresh()->logo_path;
+
+        $this->assertStringEndsWith('.webp', $iconPath);
+        $this->assertSame([WebpImageStore::ICON_MAX_HEIGHT, WebpImageStore::ICON_MAX_HEIGHT], array_slice(getimagesizefromstring(Storage::disk('public')->get($iconPath)), 0, 2));
+        $this->assertStringEndsWith('.webp', $logoPath);
+        $this->assertSame([960, WebpImageStore::LOGO_MAX_HEIGHT], array_slice(getimagesizefromstring(Storage::disk('public')->get($logoPath)), 0, 2));
+    }
+
+    public function test_migration_moves_existing_logos_to_webp(): void
+    {
+        Storage::disk('public')->put('servers/lama.png', UploadedFile::fake()->image('lama.png', 1200, 480)->getContent());
+        $this->evertale->update(['logo_path' => 'servers/lama.png']);
+        Server::query()->where('slug', 'jackalsid')->update(['logo_path' => 'images/logo-jackalsid.png']);
+        Setting::put(Setting::NETWORK_LOGO, 'images/logo-evertale.png');
+
+        (require database_path('migrations/2026_12_19_073454_optimize_logo_images.php'))->up();
+
+        $logoPath = $this->evertale->refresh()->logo_path;
+        $this->assertStringStartsWith('servers/', $logoPath);
+        $this->assertStringEndsWith('.webp', $logoPath);
+        Storage::disk('public')->assertExists($logoPath);
+        Storage::disk('public')->assertMissing('servers/lama.png');
+        $this->assertSame('images/logo-jackalsid.webp', Server::query()->where('slug', 'jackalsid')->value('logo_path'));
+        $this->assertSame('images/logo-evertale.webp', DB::table('settings')->where('key', Setting::NETWORK_LOGO)->value('value'));
+    }
+
+    public function test_bundled_logos_have_a_webp_version(): void
+    {
+        foreach ([Setting::get(Setting::NETWORK_LOGO), Setting::get(Setting::NETWORK_ICON), ...Server::query()->pluck('logo_path')] as $path) {
+            $this->assertStringEndsWith('.webp', $path);
+            $this->assertFileExists(public_path($path));
+        }
     }
 
     public function test_landing_texts_are_editable_and_subtitle_can_be_emptied(): void

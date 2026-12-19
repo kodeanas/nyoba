@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Server;
 use App\Models\Setting;
 use App\PaymentGateway;
+use App\Services\WebpImageStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -50,10 +51,10 @@ class SettingController extends Controller
         'banned_words' => Setting::BANNED_WORDS,
     ];
 
-    /** Upload logo network: input => key setting. */
+    /** Upload logo network: input => [key setting, lebar maks, tinggi maks]. Disimpan sebagai WebP seukuran tampilnya. */
     private const IMAGE_FIELDS = [
-        'network_logo' => Setting::NETWORK_LOGO,
-        'network_icon' => Setting::NETWORK_ICON,
+        'network_logo' => [Setting::NETWORK_LOGO, WebpImageStore::LOGO_MAX_WIDTH, WebpImageStore::LOGO_MAX_HEIGHT],
+        'network_icon' => [Setting::NETWORK_ICON, WebpImageStore::ICON_MAX_WIDTH, WebpImageStore::ICON_MAX_HEIGHT],
     ];
 
     public function edit(Request $request): View
@@ -75,7 +76,7 @@ class SettingController extends Controller
     /**
      * Simpan isian yang dikirim tab yang sedang dibuka saja.
      */
-    public function update(SettingRequest $request): RedirectResponse
+    public function update(SettingRequest $request, WebpImageStore $images): RedirectResponse
     {
         foreach (self::PLAIN_FIELDS as $field => $key) {
             if ($request->has($field)) {
@@ -89,12 +90,12 @@ class SettingController extends Controller
             }
         }
 
-        foreach (self::IMAGE_FIELDS as $field => $key) {
+        foreach (self::IMAGE_FIELDS as $field => [$key, $maxWidth, $maxHeight]) {
             $uploadedImage = $request->file($field);
 
             if ($uploadedImage !== null) {
                 $this->deleteUploadedImage(Setting::get($key));
-                Setting::put($key, $uploadedImage->store(Setting::IMAGE_DIRECTORY, 'public'));
+                Setting::put($key, $images->storeFitted($uploadedImage, Setting::IMAGE_DIRECTORY, $maxWidth, $maxHeight));
             } elseif ($request->boolean("reset_{$field}")) {
                 $this->deleteUploadedImage(Setting::get($key));
                 Setting::put($key, null);
@@ -105,14 +106,14 @@ class SettingController extends Controller
             ->with('status', 'Pengaturan berhasil disimpan.');
     }
 
-    public function updateServer(ServerProfileRequest $request, Server $server): RedirectResponse
+    public function updateServer(ServerProfileRequest $request, Server $server, WebpImageStore $images): RedirectResponse
     {
         $attributes = $request->safe()->except('logo');
         $uploadedLogo = $request->file('logo');
 
         if ($uploadedLogo !== null) {
             $this->deleteUploadedImage($server->logo_path);
-            $attributes['logo_path'] = $uploadedLogo->store(Server::IMAGE_DIRECTORY, 'public');
+            $attributes['logo_path'] = $images->storeFitted($uploadedLogo, Server::IMAGE_DIRECTORY, WebpImageStore::LOGO_MAX_WIDTH, WebpImageStore::LOGO_MAX_HEIGHT);
         }
 
         $server->update($attributes);

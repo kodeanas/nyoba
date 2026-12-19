@@ -30,7 +30,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
         <title>Evertale Network — Pilih Server</title>
-        <link rel="icon" href="{{ Setting::imageUrl(Setting::NETWORK_ICON) }}" type="image/png">
+        <link rel="icon" href="{{ Setting::imageUrl(Setting::NETWORK_ICON) }}">
 
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -42,9 +42,7 @@
 
             {{-- Video background --}}
             <div class="absolute inset-0 -z-10 overflow-hidden">
-                <video class="size-full object-cover motion-reduce:hidden" autoplay muted loop playsinline preload="auto" aria-hidden="true">
-                    <source src="{{ asset('videos/hero.webm') }}" type="video/webm">
-                </video>
+                <x-background-video />
                 <div class="absolute inset-0 bg-ink-950/60"></div>
                 <div class="absolute inset-0 bg-radial from-transparent to-ink-950/80"></div>
             </div>
@@ -61,7 +59,7 @@
             {{-- Isi --}}
             <main class="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-6 px-4 pb-2 text-center short:gap-4">
                 <div>
-                    <img src="{{ Setting::imageUrl(Setting::NETWORK_LOGO) }}" alt="Evertale Network"
+                    <img fetchpriority="high" src="{{ Setting::imageUrl(Setting::NETWORK_LOGO) }}" alt="Evertale Network"
                         class="mx-auto h-24 w-auto drop-shadow-[0_12px_30px_rgb(0_0_0/0.6)] sm:h-28 lg:h-[clamp(5rem,12vh,9rem)]">
                     <h1 class="mt-2 font-display text-2xl text-white sm:text-3xl lg:text-4xl short:lg:text-3xl">{{ Setting::get(Setting::LANDING_TITLE) }}</h1>
                     @if (Setting::get(Setting::LANDING_SUBTITLE))
@@ -90,7 +88,7 @@
 
 
                             <div @class(['flex flex-1 flex-col items-center p-5 short:p-4', 'opacity-60 grayscale-[35%]' => $isComingSoon])>
-                                <img src="{{ $server->logoUrl() }}" alt="{{ $server->name }}" @class([
+                                <img fetchpriority="high" src="{{ $server->logoUrl() }}" alt="{{ $server->name }}" @class([
                                     'logo-outline h-24 w-auto max-w-full object-contain transition duration-300 lg:h-[clamp(4.5rem,12vh,8.5rem)] short:lg:h-[10vh]',
                                     'group-hover:scale-105' => ! $isComingSoon,
                                 ])>

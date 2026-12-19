@@ -50,7 +50,7 @@
         <meta name="robots" content="noindex, nofollow">
 
         <title>{{ $title }} — Dapur Belakang</title>
-        <link rel="icon" href="{{ \App\Models\Setting::imageUrl(\App\Models\Setting::NETWORK_ICON) }}" type="image/png">
+        <link rel="icon" href="{{ \App\Models\Setting::imageUrl(\App\Models\Setting::NETWORK_ICON) }}">
 
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])

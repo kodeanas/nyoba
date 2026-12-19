@@ -68,6 +68,42 @@ function setupCarousel(carousel) {
 document.querySelectorAll('[data-carousel]').forEach(setupCarousel);
 
 /**
+ * Video latar (<x-background-video>): mulai diunduh setelah halaman selesai dimuat supaya logo & teks didahulukan,
+ * hanya diputar selama terlihat dan tab aktif. Mode hemat data / kurangi animasi: cukup posternya.
+ */
+const startBackgroundVideos = () => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (navigator.connection?.saveData || prefersReducedMotion) {
+        return;
+    }
+
+    document.querySelectorAll('[data-background-video]').forEach((video) => {
+        let isVisible = false;
+        const sync = () => {
+            if (isVisible && !document.hidden) {
+                video.play().catch(() => {});
+            } else {
+                video.pause();
+            }
+        };
+
+        video.addEventListener('playing', () => video.toggleAttribute('data-playing', true), { once: true });
+        new IntersectionObserver(([entry]) => {
+            isVisible = entry.isIntersecting;
+            sync();
+        }).observe(video);
+        document.addEventListener('visibilitychange', sync);
+    });
+};
+
+if (document.readyState === 'complete') {
+    startBackgroundVideos();
+} else {
+    window.addEventListener('load', startBackgroundVideos, { once: true });
+}
+
+/**
  * Navbar: menempel di atas saat di-scroll ([data-scrolled]). HP/tablet: [data-nav-toggle] membuka/menutup [data-nav-menu].
  * Tertutup otomatis saat klik di luar, tekan Escape, atau layar dilebarkan ke desktop.
  */

@@ -37,9 +37,7 @@
     @endphp
     <section class="relative">
         <div class="absolute inset-x-0 -top-18 bottom-0 -z-10 overflow-hidden">
-            <video class="size-full scale-105 object-cover blur-[3px] motion-reduce:hidden" autoplay muted loop playsinline preload="auto" aria-hidden="true">
-                <source src="{{ asset('videos/hero.webm') }}" type="video/webm">
-            </video>
+            <x-background-video effects="scale-105 blur-[3px]" />
             <div class="absolute inset-0 bg-ink-950/65"></div>
             <div class="absolute inset-0 bg-linear-to-r from-ink-950/90 via-ink-950/40 to-transparent max-md:hidden"></div>
             <div class="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-ink-950/80 to-transparent"></div>
@@ -47,7 +45,7 @@
         </div>
 
         <div class="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 pt-2 pb-10 md:flex-row md:items-center md:gap-8 lg:pb-14">
-            <img src="{{ $server->logoUrl() }}" alt="{{ $server->name }}"
+            <img fetchpriority="high" src="{{ $server->logoUrl() }}" alt="{{ $server->name }}"
                 class="logo-outline-strong h-24 w-auto shrink-0 object-contain sm:h-32 lg:h-40">
 
             <div class="w-full min-w-0 text-center md:text-left">

@@ -60,8 +60,8 @@ class Setting extends Model
 
     /** Nilai bawaan bila belum pernah diatur di admin. */
     public const DEFAULTS = [
-        self::NETWORK_LOGO => 'images/logo-evertale.png',
-        self::NETWORK_ICON => 'images/logo-et.png',
+        self::NETWORK_LOGO => 'images/logo-evertale.webp',
+        self::NETWORK_ICON => 'images/logo-et.webp',
         self::LANDING_TITLE => 'Pilih server petualanganmu',
         self::LANDING_SUBTITLE => 'Empat server Minecraft Java & Bedrock Indonesia dalam satu network.',
     ];

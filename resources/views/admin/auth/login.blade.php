@@ -12,7 +12,7 @@
         <meta name="robots" content="noindex, nofollow">
 
         <title>Masuk — Dapur Belakang</title>
-        <link rel="icon" href="{{ Setting::imageUrl(Setting::NETWORK_ICON) }}" type="image/png">
+        <link rel="icon" href="{{ Setting::imageUrl(Setting::NETWORK_ICON) }}">
 
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])

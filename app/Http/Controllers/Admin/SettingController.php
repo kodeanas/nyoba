@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ServerProfileRequest;
 use App\Http\Requests\Admin\SettingRequest;
+use App\LegalPage;
 use App\Models\Product;
 use App\Models\Server;
 use App\Models\Setting;
@@ -26,6 +27,7 @@ class SettingController extends Controller
         'sosial' => 'Sosial media',
         'pembayaran' => 'Pembayaran',
         'maintenance' => 'Maintenance',
+        'legal' => 'Halaman legal',
         'lainnya' => 'WhatsApp & komentar',
     ];
 
@@ -87,6 +89,12 @@ class SettingController extends Controller
         foreach (self::LIST_FIELDS as $field => $key) {
             if ($request->has($field)) {
                 Setting::put($key, $request->listValue($field));
+            }
+        }
+
+        foreach (LegalPage::cases() as $legalPage) {
+            if ($request->has($legalPage->inputName())) {
+                $legalPage->saveBody($request->input($legalPage->inputName()));
             }
         }
 

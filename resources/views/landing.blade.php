@@ -148,7 +148,14 @@
                 @else
                     <span></span>
                 @endif
-                <p>© 2021 – {{ date('Y') }} Evertale Network · Not affiliated with Mojang or Microsoft.</p>
+                <div class="flex flex-col items-center gap-1 sm:items-end">
+                    <nav class="flex flex-wrap justify-center gap-x-4 gap-y-1" aria-label="Halaman legal">
+                        @foreach (\App\LegalPage::cases() as $legalPage)
+                            <a href="{{ route('legal.show', $legalPage) }}" class="hover:text-white">{{ $legalPage->title() }}</a>
+                        @endforeach
+                    </nav>
+                    <p>© 2021 – {{ date('Y') }} Evertale Network · Not affiliated with Mojang or Microsoft.</p>
+                </div>
             </footer>
         </div>
     </body>

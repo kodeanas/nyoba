@@ -233,9 +233,9 @@
                     <div>
                         <h3 class="font-display text-xl text-gold-300">Links</h3>
                         <ul class="mt-3 space-y-2 text-sm">
-                            <li><a href="#" class="hover:text-white">Syarat &amp; Ketentuan</a></li>
-                            <li><a href="#" class="hover:text-white">Kebijakan Privasi</a></li>
-                            <li><a href="#" class="hover:text-white">Refund Policy</a></li>
+                            @foreach (\App\LegalPage::cases() as $legalPage)
+                                <li><a href="{{ route('legal.show', $legalPage) }}" class="hover:text-white">{{ $legalPage->title() }}</a></li>
+                            @endforeach
                         </ul>
                     </div>
                 </div>

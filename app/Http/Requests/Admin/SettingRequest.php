@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\LegalPage;
 use App\PaymentGateway;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -14,6 +15,9 @@ use Illuminate\Validation\Validator;
  */
 class SettingRequest extends FormRequest
 {
+    /** Isi halaman legal (Markdown). Kolom settings.value bertipe TEXT (64 KB). */
+    public const LEGAL_PAGE_MAX_LENGTH = 30000;
+
     /** Pola link sosial media: harus URL lengkap http(s). */
     private const URL_RULES = ['nullable', 'string', 'max:255', 'url:http,https'];
 
@@ -48,6 +52,7 @@ class SettingRequest extends FormRequest
             'maintenance_enabled' => ['sometimes', 'in:0,1'],
             'maintenance_message' => ['nullable', 'string', 'max:300'],
             'maintenance_until' => ['nullable', 'string', 'max:60'],
+            ...collect(LegalPage::cases())->mapWithKeys(fn (LegalPage $page): array => [$page->inputName() => ['nullable', 'string', 'max:'.self::LEGAL_PAGE_MAX_LENGTH]])->all(),
         ];
     }
 

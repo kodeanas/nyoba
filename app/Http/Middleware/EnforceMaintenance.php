@@ -23,6 +23,7 @@ class EnforceMaintenance
         'midtrans.notification',
         'tripay.callback',
         'player-heads.show',
+        'legal.show',
         '*.orders.index',
         '*.orders.show',
         '*.orders.status',

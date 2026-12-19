@@ -12,7 +12,7 @@
 @php
     use App\Models\Setting;
 
-    $tabIcons = ['tampilan' => 'image', 'server' => 'grid', 'sosial' => 'share', 'pembayaran' => 'coins', 'maintenance' => 'construction', 'lainnya' => 'settings'];
+    $tabIcons = ['tampilan' => 'image', 'server' => 'grid', 'sosial' => 'share', 'pembayaran' => 'coins', 'maintenance' => 'construction', 'legal' => 'shield', 'lainnya' => 'settings'];
     $openServer = old('server_slug', $servers->first()?->slug);
 @endphp
 
@@ -322,6 +322,35 @@
             </section>
 
             <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
+        </form>
+    @elseif ($tab === 'legal')
+        {{-- ============ HALAMAN LEGAL ============ --}}
+        <form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-4xl space-y-6" novalidate>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="tab" value="legal">
+
+            <p class="text-sm text-iron-400">Ditautkan di footer semua halaman. Ditulis dengan Markdown seperti berita: <code>## Judul bagian</code>, <code>- poin</code>, <code>**tebal**</code>. Kosongkan untuk kembali ke teks bawaan. Tanggal "Terakhir diperbarui" otomatis berubah saat isinya diubah.</p>
+
+            @foreach (\App\LegalPage::cases() as $legalPage)
+                <section class="card space-y-3 p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="font-display text-xl text-white">{{ $legalPage->title() }}</h2>
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="text-iron-400">{{ $legalPage->isCustomized() ? 'Sudah diubah' : 'Teks bawaan' }} · {{ $legalPage->updatedAt()->locale('id')->translatedFormat('j F Y') }}</span>
+                            <a href="{{ route('legal.show', $legalPage) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-semibold text-gold-300 hover:underline">Lihat <x-icon name="external" class="size-3.5" /></a>
+                        </div>
+                    </div>
+                    <label for="{{ $legalPage->inputName() }}" class="sr-only">Isi {{ $legalPage->title() }}</label>
+                    <textarea id="{{ $legalPage->inputName() }}" name="{{ $legalPage->inputName() }}" rows="16" maxlength="{{ \App\Http\Requests\Admin\SettingRequest::LEGAL_PAGE_MAX_LENGTH }}"
+                        class="admin-input font-mono text-sm" @error($legalPage->inputName()) aria-invalid="true" @enderror>{{ old($legalPage->inputName(), $legalPage->body()) }}</textarea>
+                    @error($legalPage->inputName()) <p class="admin-error">{{ $message }}</p> @enderror
+                </section>
+            @endforeach
+
+            <div class="flex justify-end">
+                <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
+            </div>
         </form>
     @elseif ($tab === 'maintenance')
         {{-- ============ MAINTENANCE ============ --}}

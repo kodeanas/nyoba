@@ -245,9 +245,77 @@ class Product extends Model
             price: (int) $this->price,
             discountType: $this->discount_type,
             discountValue: $this->discount_value,
-            deliveryCommands: array_values($this->delivery_commands ?? []),
+            deliveryCommands: $this->withBalanceAmount($this->delivery_commands ?? [], (int) ($this->type_attributes['amount'] ?? 0)),
             isDurationOption: false,
         )];
+    }
+
+    /**
+     * Produk Balance dengan nominal bebas: pemain mengetik nominal Rupiah, Balance dihitung dari kurs.
+     */
+    public function isCustomBalance(): bool
+    {
+        return $this->category?->display_type === ProductDisplayType::Currency && (bool) ($this->type_attributes['custom_amount'] ?? false);
+    }
+
+    /** Kurs custom balance: Balance yang didapat per Rp1.000. */
+    public function balancePerThousand(): int
+    {
+        return (int) ($this->type_attributes['balance_per_thousand'] ?? 0);
+    }
+
+    public function customBalanceMinPrice(): int
+    {
+        return max((int) ($this->type_attributes['min_price'] ?? 0), Order::MINIMUM_PAYMENT);
+    }
+
+    public function customBalanceMaxPrice(): int
+    {
+        return min((int) ($this->type_attributes['max_price'] ?? Order::MAXIMUM_PAYMENT), Order::MAXIMUM_PAYMENT);
+    }
+
+    /**
+     * Balance untuk nominal Rupiah tertentu, dibulatkan ke bawah.
+     */
+    public function balanceForPrice(int $price): int
+    {
+        return intdiv($price * $this->balancePerThousand(), 1000);
+    }
+
+    /**
+     * Pilihan beli custom balance untuk nominal yang diketik pemain. {amount} di command diganti jumlah Balance-nya.
+     */
+    public function customBalanceOption(int $price): ProductOption
+    {
+        $amount = $this->balanceForPrice($price);
+
+        return new ProductOption(
+            key: ProductOption::DEFAULT_KEY,
+            durationDays: null,
+            price: $price,
+            discountType: null,
+            discountValue: null,
+            deliveryCommands: $this->withBalanceAmount($this->delivery_commands ?? [], $amount),
+            isDurationOption: false,
+            customLabel: '$'.number_format($amount, 0, ',', '.'),
+        );
+    }
+
+    /**
+     * Produk Balance: {amount} di command diganti jumlah Balance. Produk lain / jumlah belum ada: command apa adanya.
+     *
+     * @param  array<int, string>  $commands
+     * @return list<string>
+     */
+    private function withBalanceAmount(array $commands, int $amount): array
+    {
+        $commands = array_values(array_map('strval', $commands));
+
+        if ($amount < 1 || $this->category?->display_type !== ProductDisplayType::Currency) {
+            return $commands;
+        }
+
+        return array_map(fn (string $command): string => str_replace('{amount}', (string) $amount, $command), $commands);
     }
 
     public function findPurchaseOption(?string $key): ?ProductOption

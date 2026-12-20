@@ -69,6 +69,18 @@
         ['label' => 'Metode', 'value' => 'QRIS'],
     ];
     $confirmLabelFor = fn (PurchaseQuote $quote): string => 'Lanjut bayar '.$formatPrice($quote->price);
+
+    /** Custom balance: rincian pop up diisi JS sesuai nominal yang diketik (__BALANCE__ / __PRICE__). */
+    $isCustomBalance = $product->isCustomBalance();
+    $customBalanceDetails = [
+        ['label' => 'Produk', 'value' => $product->name.' ('.$category->name.')', 'style' => 'strong'],
+        ['label' => 'Balance diterima', 'value' => '__BALANCE__', 'style' => 'strong'],
+        ['label' => 'Dikirim ke', 'value' => $player['name'].' · '.($editionLabels[$player['edition']] ?? $player['edition'])],
+        ['label' => 'Server', 'value' => $server->name],
+        ['label' => 'Total bayar', 'value' => '__PRICE__', 'style' => 'strong', 'divider' => true],
+        ['label' => 'Metode', 'value' => 'QRIS'],
+    ];
+    $customPriceValue = old('custom_price');
     $purchaseNote = $product->isCustom()
         ? 'Setelah lanjut, QR QRIS muncul dan berlaku '.\App\Models\Order::PAYMENT_WINDOW_MINUTES.' menit. Setelah bayar kamu dapat kode pesanan untuk dikirim ke WhatsApp admin.'
         : 'Setelah lanjut, QR QRIS muncul dan berlaku '.\App\Models\Order::PAYMENT_WINDOW_MINUTES.' menit. Item dikirim otomatis setelah pembayaran masuk. Pastikan nickname di atas benar.';
@@ -142,7 +154,12 @@
                                             @case(ProductDisplayType::Currency)
                                                 <div class="relative text-center">
                                                     <p class="text-sm font-semibold uppercase tracking-[0.3em] text-iron-400">Balance in-game</p>
-                                                    <p class="mt-2 font-display text-5xl text-gold-300 sm:text-7xl">${{ $formatNumber((int) ($details['amount'] ?? 0)) }}</p>
+                                                    @if ($product->isCustomBalance())
+                                                        <p class="mt-2 font-display text-4xl text-gold-300 sm:text-6xl">Rp1.000 = ${{ $formatNumber($product->balancePerThousand()) }}</p>
+                                                        <p class="mt-2 text-sm text-iron-300">Pilih sendiri nominalnya, {{ $formatPrice($product->customBalanceMinPrice()) }} – {{ $formatPrice($product->customBalanceMaxPrice()) }}</p>
+                                                    @else
+                                                        <p class="mt-2 font-display text-5xl text-gold-300 sm:text-7xl">${{ $formatNumber((int) ($details['amount'] ?? 0)) }}</p>
+                                                    @endif
                                                 </div>
                                                 @break
 
@@ -316,7 +333,9 @@
                             data-confirm-note="{{ $purchaseNote }}"
                             data-confirm-label="{{ $confirmLabelFor($selectedQuote) }}">
                             @csrf
-                            <input type="hidden" name="expected_price" value="{{ $selectedQuote->price }}" data-expected-price>
+                            @unless ($isCustomBalance)
+                                <input type="hidden" name="expected_price" value="{{ $selectedQuote->price }}" data-expected-price>
+                            @endunless
 
                             @if ($standing->hasRank())
                                 <p class="mt-4 text-sm text-iron-300">Rank permanen kamu: <span class="font-bold text-white">{{ $standing->ownedProduct->name }}</span></p>
@@ -364,8 +383,45 @@
                                 @enderror
                             @endif
 
+                            {{-- Custom balance: pemain mengetik nominal Rupiah (perilakunya di app.js, [data-custom-balance]) --}}
+                            @if ($isCustomBalance)
+                                @php
+                                    $minPrice = $product->customBalanceMinPrice();
+                                    $maxPrice = $product->customBalanceMaxPrice();
+                                    $presets = array_values(array_filter([10_000, 25_000, 50_000, 100_000], fn (int $preset): bool => $preset >= $minPrice && $preset <= $maxPrice));
+                                @endphp
+                                <div class="mt-5 rounded-xl bg-ink-950/60 p-4 ring-1 ring-white/5" data-custom-balance
+                                    data-rate="{{ $product->balancePerThousand() }}" data-min="{{ $minPrice }}" data-max="{{ $maxPrice }}"
+                                    data-confirm-template="{{ json_encode($customBalanceDetails) }}">
+                                    <label for="custom_price" class="text-xs font-bold uppercase tracking-wider text-iron-400">Nominal pembelian</label>
+                                    <div class="relative mt-2">
+                                        <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-bold text-iron-400">Rp</span>
+                                        <input id="custom_price" name="custom_price" type="number" inputmode="numeric" min="{{ $minPrice }}" max="{{ $maxPrice }}" step="1"
+                                            value="{{ $customPriceValue }}" placeholder="{{ number_format($minPrice, 0, '', '') }}" required
+                                            class="admin-input mt-0 pl-10 font-mono text-lg" aria-describedby="custom_price_hint" @error('custom_price') aria-invalid="true" @enderror>
+                                    </div>
+                                    @if ($presets !== [])
+                                        <div class="mt-2 flex flex-wrap gap-1.5">
+                                            @foreach ($presets as $preset)
+                                                <button type="button" data-custom-balance-preset="{{ $preset }}" class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-iron-200 transition hover:border-white/30 hover:text-white">{{ $formatPrice($preset) }}</button>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    @error('custom_price')
+                                        <p class="admin-error" id="custom_price_hint">{{ $message }}</p>
+                                    @else
+                                        <p class="admin-hint" id="custom_price_hint" data-custom-balance-hint>{{ $formatPrice($minPrice) }} – {{ $formatPrice($maxPrice) }}, kurs Rp1.000 = ${{ $formatNumber($product->balancePerThousand()) }}</p>
+                                    @enderror
+                                    <div class="my-3 border-t border-white/8"></div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs font-bold uppercase tracking-wider text-iron-400">Kamu dapat</span>
+                                        <span class="font-display text-3xl text-gold-300" data-custom-balance-amount aria-live="polite">$0</span>
+                                    </div>
+                                </div>
+                            @endif
+
                             {{-- Harga (satu panel per pilihan, yang tampil mengikuti pilihan durasi) --}}
-                            @foreach ($availableQuotes as $quote)
+                            @foreach ($isCustomBalance ? [] : $availableQuotes as $quote)
                                 @php
                                     $option = $quote->option;
                                 @endphp
@@ -453,7 +509,11 @@
                                 @foreach ($availableQuotes as $quote)
                                     <div data-option-action="{{ $quote->option->key }}" @if ($quote->option->key !== $selectedQuote->option->key) hidden @endif>
                                         <button type="submit" class="btn-block w-full bg-gold-400 py-3 text-ink-950">
-                                            <x-icon name="cart" /> Beli · {{ $formatPrice($quote->price) }}
+                                            @if ($isCustomBalance)
+                                                <x-icon name="cart" /> <span>Beli<span data-custom-balance-button-price></span></span>
+                                            @else
+                                                <x-icon name="cart" /> Beli · {{ $formatPrice($quote->price) }}
+                                            @endif
                                         </button>
                                         <p class="mt-2 text-center text-xs text-iron-400">
                                             {{ $product->isCustom() ? 'Bayar QRIS, lalu kirim kode pesanan ke WhatsApp admin.' : 'Bayar pakai QRIS (semua m-banking & e-wallet).' }}

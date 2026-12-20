@@ -56,7 +56,12 @@
                         <img src="{{ $coverUrl }}" alt="" loading="lazy" data-pixel-image class="mx-auto mb-3 h-20 w-auto max-w-full object-contain transition group-hover:scale-105">
                     @endif
                     <span class="block text-xs font-semibold uppercase tracking-widest text-iron-400">Balance</span>
-                    <span class="mt-1 block font-display text-3xl text-gold-300 transition group-hover:scale-105">${{ number_format($details['amount'] ?? 0, 0, ',', '.') }}</span>
+                    @if ($product->isCustomBalance())
+                        <span class="mt-1 block font-display text-3xl text-gold-300 transition group-hover:scale-105">Nominal bebas</span>
+                        <span class="mt-1 block text-xs text-iron-300">Rp1.000 = ${{ number_format($product->balancePerThousand(), 0, ',', '.') }}</span>
+                    @else
+                        <span class="mt-1 block font-display text-3xl text-gold-300 transition group-hover:scale-105">${{ number_format($details['amount'] ?? 0, 0, ',', '.') }}</span>
+                    @endif
                 </span>
                 @break
 
@@ -101,7 +106,7 @@
     @endif
 
     <div class="relative mt-auto pt-4">
-        <x-price :amount="$cheapestOption->finalPrice()" :old="$cheapestOption->hasDiscount() ? $cheapestOption->price : null" :from="$optionCount > 1" />
+        <x-price :amount="$cheapestOption->finalPrice()" :old="$cheapestOption->hasDiscount() ? $cheapestOption->price : null" :from="$optionCount > 1 || $product->isCustomBalance()" />
         @if ($cheapestOption->isDurationOption)
             <p class="mt-1 flex items-center gap-1 text-xs text-iron-400"><x-icon name="clock" class="size-3.5" /> {{ $product->purchaseOptionsSummary() }}</p>
         @elseif ($product->duration_days)

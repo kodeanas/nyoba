@@ -24,6 +24,7 @@ final readonly class ProductOption
         public ?int $discountValue,
         public array $deliveryCommands,
         public bool $isDurationOption,
+        public ?string $customLabel = null,
     ) {}
 
     /**
@@ -44,7 +45,16 @@ final readonly class ProductOption
 
     public function label(): string
     {
-        return self::labelFor($this->durationDays);
+        return $this->customLabel ?? self::labelFor($this->durationDays);
+    }
+
+    /**
+     * Keterangan pilihan yang disimpan di pesanan: durasi ("30 hari") atau jumlah custom balance ("$40.000").
+     * Null untuk produk satu harga.
+     */
+    public function orderLabel(): ?string
+    {
+        return $this->isDurationOption || $this->customLabel !== null ? $this->label() : null;
     }
 
     /**
@@ -95,7 +105,7 @@ final readonly class ProductOption
      */
     public function withDeliveryCommands(array $deliveryCommands): self
     {
-        return new self($this->key, $this->durationDays, $this->price, $this->discountType, $this->discountValue, $deliveryCommands, $this->isDurationOption);
+        return new self($this->key, $this->durationDays, $this->price, $this->discountType, $this->discountValue, $deliveryCommands, $this->isDurationOption, $this->customLabel);
     }
 
     /**

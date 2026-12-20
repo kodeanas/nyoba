@@ -152,7 +152,12 @@ class ProductRequest extends FormRequest
     private function typeAttributeRules(): array
     {
         return match ($this->selectedDisplayType()) {
-            ProductDisplayType::Currency => [
+            ProductDisplayType::Currency => $this->boolean('type_attributes.custom_amount') ? [
+                'type_attributes.custom_amount' => ['boolean'],
+                'type_attributes.balance_per_thousand' => ['required', 'integer', 'min:1', 'max:1000000000'],
+                'type_attributes.min_price' => ['required', 'integer', 'min:'.Order::MINIMUM_PAYMENT, 'max:'.Order::MAXIMUM_PAYMENT],
+                'type_attributes.max_price' => ['required', 'integer', 'gte:type_attributes.min_price', 'max:'.Order::MAXIMUM_PAYMENT],
+            ] : [
                 'type_attributes.amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
             ],
             ProductDisplayType::Rank => [
@@ -268,6 +273,9 @@ class ProductRequest extends FormRequest
             'custom_fields.*.placeholder' => 'contoh isian',
             'sort_order' => 'urutan',
             'type_attributes.amount' => 'jumlah Balance',
+            'type_attributes.balance_per_thousand' => 'Balance per Rp1.000',
+            'type_attributes.min_price' => 'nominal minimal',
+            'type_attributes.max_price' => 'nominal maksimal',
             'type_attributes.tier' => 'tingkat rank',
             'type_attributes.color' => 'warna',
             'type_attributes.luckperms_group' => 'grup LuckPerms',
@@ -311,6 +319,7 @@ class ProductRequest extends FormRequest
             'type_attributes.items.min' => 'Paket minimal berisi 2 produk.',
             'type_attributes.items.max' => 'Paket maksimal berisi '.self::MAX_BUNDLE_ITEMS.' produk.',
             'type_attributes.items.*.product_id.distinct' => 'Ada produk yang dipilih dua kali.',
+            'type_attributes.max_price.gte' => 'Nominal maksimal tidak boleh lebih kecil dari minimal.',
             'available_until.after' => 'Waktu selesai harus setelah waktu mulai.',
             'type_attributes.luckperms_group.required' => 'Kategori ini memakai upgrade bayar selisih, jadi grup LuckPerms wajib diisi.',
             'type_attributes.luckperms_group.regex' => 'Nama grup hanya huruf kecil, angka, titik, strip, dan underscore.',
@@ -341,6 +350,10 @@ class ProductRequest extends FormRequest
             $typeAttributes['enchantments'] = $this->splitLines($typeAttributes['enchantments']);
         }
 
+        if ($this->selectedDisplayType() === ProductDisplayType::Currency) {
+            $typeAttributes['custom_amount'] = filter_var($typeAttributes['custom_amount'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        }
+
         if ($this->isBundle()) {
             $typeAttributes['items'] = $this->bundleItemRows($typeAttributes['items'] ?? []);
             $typeAttributes['credits_owned_rank'] = filter_var($typeAttributes['credits_owned_rank'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -359,6 +372,12 @@ class ProductRequest extends FormRequest
             'requires_online' => $this->boolean('requires_online'),
             'custom_fields' => $this->customFieldRows(),
             'type_attributes' => $typeAttributes,
+            /** Custom balance: harga produk = nominal minimal (untuk label "Mulai" di kartu), tanpa diskon. */
+            ...($typeAttributes['custom_amount'] ?? false ? [
+                'price' => $typeAttributes['min_price'] ?? null,
+                'discount_type' => null,
+                'discount_value' => null,
+            ] : []),
             'duration_prices' => $this->durationPriceRows(),
             'available_from' => $this->filled('available_from') ? $this->input('available_from') : null,
             'available_until' => $this->filled('available_until') ? $this->input('available_until') : null,
@@ -488,6 +507,7 @@ class ProductRequest extends FormRequest
                 $product === null => 'Produk ini tidak ditemukan di server ini.',
                 $product->isBundle() => "{$product->name} adalah paket. Paket tidak bisa berisi paket lain.",
                 $product->isCustom() => "{$product->name} adalah produk custom. Paket hanya boleh berisi produk otomatis.",
+                $product->isCustomBalance() => "{$product->name} nominalnya diketik pemain, jadi tidak bisa masuk paket.",
                 $option === null => "Pilihan {$product->name} ini sudah tidak dijual. Pilih lagi.",
                 array_filter($option->deliveryCommands, fn (string $command): bool => trim($command) !== '') === [] => "{$product->name} belum punya command pengiriman.",
                 $product->category->display_type === ProductDisplayType::Rank && $option->durationDays !== null => "Rank di dalam paket harus pilihan Permanen ({$product->name}).",

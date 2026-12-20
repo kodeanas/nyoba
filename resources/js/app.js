@@ -275,6 +275,68 @@ document.querySelectorAll('[data-purchase-form]').forEach((form) => {
 });
 
 /**
+ * Custom balance di halaman produk: pemain mengetik nominal Rupiah, Balance & rincian pop up konfirmasi ikut terhitung.
+ * Nominal di luar batas ditolak sebelum pop up muncul (server tetap memvalidasi ulang).
+ */
+document.querySelectorAll('[data-custom-balance]').forEach((box) => {
+    const form = box.closest('form');
+    const input = box.querySelector('input[name="custom_price"]');
+    const amountOutput = box.querySelector('[data-custom-balance-amount]');
+    const hint = box.querySelector('[data-custom-balance-hint]');
+    const buttonPrice = form.querySelector('[data-custom-balance-button-price]');
+    const rate = Number(box.dataset.rate);
+    const min = Number(box.dataset.min);
+    const max = Number(box.dataset.max);
+    const template = box.dataset.confirmTemplate;
+    const formatNumber = (value) => value.toLocaleString('id-ID');
+    const rangeText = `Rp${formatNumber(min)} – Rp${formatNumber(max)}`;
+
+    const price = () => Math.floor(Number(input.value) || 0);
+    const isValid = () => price() >= min && price() <= max;
+
+    const update = () => {
+        const balance = Math.floor((price() * rate) / 1000);
+        amountOutput.textContent = `$${formatNumber(isValid() ? balance : 0)}`;
+        if (buttonPrice) {
+            buttonPrice.textContent = isValid() ? ` · Rp${formatNumber(price())}` : '';
+        }
+        form.dataset.confirmDetails = template.replaceAll('__BALANCE__', `$${formatNumber(balance)}`).replaceAll('__PRICE__', `Rp${formatNumber(price())}`);
+        form.dataset.confirmLabel = `Lanjut bayar Rp${formatNumber(price())}`;
+        input.removeAttribute('aria-invalid');
+        hint?.classList.remove('text-red-300');
+    };
+
+    input.addEventListener('input', update);
+    box.querySelectorAll('[data-custom-balance-preset]').forEach((preset) => {
+        preset.addEventListener('click', () => {
+            input.value = preset.dataset.customBalancePreset;
+            update();
+        });
+    });
+
+    form.addEventListener(
+        'submit',
+        (event) => {
+            if (isValid()) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            input.setAttribute('aria-invalid', 'true');
+            if (hint) {
+                hint.textContent = `Isi nominal antara ${rangeText}.`;
+                hint.classList.add('text-red-300');
+            }
+            input.focus();
+        },
+        { capture: true },
+    );
+
+    update();
+});
+
+/**
  * Toolbar format kecil (tebal/miring/coret) untuk textarea "satu per baris", mis. benefit produk di admin.
  * Tiap baris yang dipilih dibungkus sendiri, karena satu baris = satu benefit.
  */

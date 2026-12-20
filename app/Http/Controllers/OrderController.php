@@ -8,6 +8,8 @@ use App\Models\Server;
 use App\OrderStatus;
 use App\PaymentGateway;
 use App\ProductOption;
+use App\PurchaseQuote;
+use App\Rupiah;
 use App\Services\MidtransSnap;
 use App\Services\MinecraftPlayerDirectory;
 use App\Services\RankUpgrade;
@@ -58,14 +60,26 @@ class OrderController extends Controller
         $validated = $request->validate([
             'option' => $product->hasDurationOptions() ? ['required', 'string', Rule::in($optionKeys)] : ['nullable'],
             'expected_price' => ['nullable', 'integer'],
+            'custom_price' => $product->isCustomBalance()
+                ? ['required', 'integer', 'min:'.$product->customBalanceMinPrice(), 'max:'.$product->customBalanceMaxPrice()]
+                : ['nullable'],
             ...$product->customFieldRules(),
         ], [
+            'custom_price.required' => 'Isi nominal pembelian dulu.',
+            'custom_price.integer' => 'Nominal harus angka bulat.',
+            'custom_price.min' => 'Nominal minimal '.Rupiah::format($product->customBalanceMinPrice()).'.',
+            'custom_price.max' => 'Nominal maksimal '.Rupiah::format($product->customBalanceMaxPrice()).'.',
             'option.required' => 'Pilih durasi dulu.',
             'option.in' => 'Pilihan durasi ini sudah tidak tersedia. Pilih lagi.',
         ], $product->customFieldAttributeNames());
 
-        $option = $product->findPurchaseOption($validated['option'] ?? null) ?? $product->purchaseOptions()[0];
-        $quote = $rankUpgrade->quoteFor($product, $option, $player);
+        if ($product->isCustomBalance()) {
+            $option = $product->customBalanceOption((int) $validated['custom_price']);
+            $quote = PurchaseQuote::fullPrice($option);
+        } else {
+            $option = $product->findPurchaseOption($validated['option'] ?? null) ?? $product->purchaseOptions()[0];
+            $quote = $rankUpgrade->quoteFor($product, $option, $player);
+        }
 
         if ($quote->isOwned) {
             throw ValidationException::withMessages(['option' => $product->isBundle()
@@ -81,7 +95,7 @@ class OrderController extends Controller
 
         $unfinished = $product->isCustom() ? null : $player->orders()
             ->where('product_id', $product->id)
-            ->where('option_label', $option->isDurationOption ? $option->label() : null)
+            ->where('option_label', $option->orderLabel())
             ->where('price', Order::payableAmount($quote->price))
             ->where('gateway', $gateway)
             ->where('status', OrderStatus::AwaitingPayment)

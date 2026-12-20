@@ -160,7 +160,45 @@
                         @break
 
                     @case('currency')
-                        <div class="sm:max-w-xs">
+                        @php $isCustomBalance = filter_var($attribute('custom_amount'), FILTER_VALIDATE_BOOLEAN); @endphp
+                        {{-- Custom balance: pemain mengetik nominal Rupiah; isian jumlah tetap disembunyikan lewat CSS (has-checked). --}}
+                        <div class="group/balance space-y-4">
+                        <label class="flex cursor-pointer items-start justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
+                            <span>
+                                <span class="block text-sm font-semibold text-white">Custom balance</span>
+                                <span class="block text-xs text-iron-400">Pemain mengetik sendiri nominal Rupiah, Balance dihitung dari kurs di bawah.</span>
+                            </span>
+                            <input type="hidden" name="type_attributes[custom_amount]" value="0">
+                            <input type="checkbox" name="type_attributes[custom_amount]" value="1" class="peer sr-only" @checked($isCustomBalance) data-custom-balance-toggle>
+                            <span class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-ink-700 transition peer-checked:bg-gold-400 peer-focus-visible:ring-2 peer-focus-visible:ring-gold-300 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"></span>
+                        </label>
+
+                        <div class="hidden gap-4 group-has-checked/balance:grid sm:grid-cols-3">
+                            <div>
+                                <label for="balance_per_thousand" class="admin-label">Balance per Rp1.000</label>
+                                <div class="relative">
+                                    <span class="pointer-events-none absolute inset-y-0 left-3.5 mt-2 flex items-center font-bold text-iron-400">$</span>
+                                    <input id="balance_per_thousand" name="type_attributes[balance_per_thousand]" type="number" min="1" value="{{ $attribute('balance_per_thousand') }}"
+                                        class="admin-input pl-7 font-mono" placeholder="2500" @error('type_attributes.balance_per_thousand') aria-invalid="true" @enderror>
+                                </div>
+                                @error('type_attributes.balance_per_thousand') <p class="admin-error">{{ $message }}</p> @else <p class="admin-hint">Mis. 2500: bayar Rp10.000 dapat $25.000.</p> @enderror
+                            </div>
+                            <div>
+                                <label for="custom_min_price" class="admin-label">Nominal minimal (Rp)</label>
+                                <input id="custom_min_price" name="type_attributes[min_price]" type="number" min="{{ \App\Models\Order::MINIMUM_PAYMENT }}" value="{{ $attribute('min_price') }}"
+                                    class="admin-input font-mono" placeholder="5000" @error('type_attributes.min_price') aria-invalid="true" @enderror>
+                                @error('type_attributes.min_price') <p class="admin-error">{{ $message }}</p> @else <p class="admin-hint">Paling kecil Rp{{ number_format(\App\Models\Order::MINIMUM_PAYMENT, 0, ',', '.') }}.</p> @enderror
+                            </div>
+                            <div>
+                                <label for="custom_max_price" class="admin-label">Nominal maksimal (Rp)</label>
+                                <input id="custom_max_price" name="type_attributes[max_price]" type="number" max="{{ \App\Models\Order::MAXIMUM_PAYMENT }}" value="{{ $attribute('max_price') }}"
+                                    class="admin-input font-mono" placeholder="500000" @error('type_attributes.max_price') aria-invalid="true" @enderror>
+                                @error('type_attributes.max_price') <p class="admin-error">{{ $message }}</p> @else <p class="admin-hint">Paling besar Rp{{ number_format(\App\Models\Order::MAXIMUM_PAYMENT, 0, ',', '.') }}.</p> @enderror
+                            </div>
+                            <p class="admin-hint sm:col-span-3">Harga & diskon di bagian Harga diabaikan: pemain membayar sesuai nominal yang diketik. Di command, tulis <code class="text-iron-300">{amount}</code> untuk jumlah Balance-nya, mis. <code class="text-iron-300">eco give {player} {amount}</code>.</p>
+                        </div>
+
+                        <div class="sm:max-w-xs group-has-checked/balance:hidden">
                             <label for="currency_amount" class="admin-label">Jumlah Balance</label>
                             <div class="relative">
                                 <span class="pointer-events-none absolute inset-y-0 left-3.5 mt-2 flex items-center font-bold text-iron-400">$</span>
@@ -172,6 +210,7 @@
                             @else
                                 <p class="admin-hint">Bisa dipakai di command sebagai <code class="text-iron-300">{amount}</code>.</p>
                             @enderror
+                        </div>
                         </div>
                         @break
 
@@ -259,7 +298,7 @@
     <div class="space-y-6">
         {{-- Harga --}}
         <fieldset class="min-w-0" data-pricing-single @if ($usesDurations) hidden disabled @endif>
-        <section class="card space-y-5 p-5 sm:p-6" data-discount>
+        <section class="card space-y-5 p-5 sm:p-6 [form:has([data-custom-balance-toggle]:checked:enabled)_&]:hidden" data-discount>
             <h2 class="font-display text-xl text-white">Harga</h2>
 
             <div>

@@ -61,7 +61,7 @@
         <p class="relative flex items-center gap-1.5 text-sm font-bold text-emerald-400"><x-icon name="check" class="size-4" /> Sudah dimiliki</p>
     @else
         <x-price :amount="$cheapestQuote->price"
-            :old="$cheapestQuote->isUpgrade() ? $cheapestQuote->option->finalPrice() : ($cheapestQuote->option->hasDiscount() ? $cheapestQuote->option->price : null)"
+            :old="$cheapestQuote->isUpgrade() || $cheapestQuote->option->hasDiscount() ? $cheapestQuote->option->price : null"
             :from="$availableQuotes->count() > 1" class="relative" />
         @if ($upgradeQuote)
             <p class="relative mt-1 flex items-center gap-1 text-xs font-semibold text-gold-200">

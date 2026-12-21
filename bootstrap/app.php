@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnforceMaintenance;
+use App\Http\TrustedProxies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,8 +15,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        /** Di production aplikasi berada di belakang reverse proxy (Traefik Dokploy) — percayai header X-Forwarded-*. */
-        $middleware->trustProxies(at: '*');
+        /**
+         * Pengunjung → Cloudflare → Traefik (Dokploy) → aplikasi. Yang dipercaya hanya jaringan internal & IP Cloudflare,
+         * jadi $request->ip() = IP asli pengunjung (penting untuk rate limit & blokir komentar), dan header palsu dari
+         * pengunjung yang melewati Cloudflare tidak dipercaya.
+         */
+        $middleware->trustProxies(at: TrustedProxies::addresses());
 
         /** Satu-satunya area yang butuh login adalah panel admin. */
         $middleware->redirectGuestsTo(fn (): string => route('admin.login'));

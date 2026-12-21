@@ -16,6 +16,7 @@
 
     $needsWhatsapp = $order->isPending() && $order->fulfillment_mode === FulfillmentMode::Manual;
     $whatsappUrl = $needsWhatsapp ? $order->whatsappUrl() : null;
+    $supportWhatsappUrl = $order->supportWhatsappUrl();
 @endphp
 
 <x-layouts.app :title="'Pesanan '.$order->code.' — Store EvertaleMC'" active="store">
@@ -157,6 +158,20 @@
                     <p class="mt-1">Catatan admin: {{ $order->admin_note }}</p>
                 @endif
             </section>
+        @endif
+
+        @if ($supportWhatsappUrl)
+            <a href="{{ $supportWhatsappUrl }}" target="_blank" rel="noopener"
+                class="group mt-4 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm transition hover:border-emerald-400/40 hover:bg-emerald-500/10">
+                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-300">
+                    <x-icon name="message" />
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-semibold text-white">Bingung atau ada kendala?</span>
+                    <span class="block text-iron-300">Chat admin di WhatsApp <span class="font-mono font-semibold text-emerald-300">{{ \App\Models\Order::supportWhatsappNumber() }}</span>. Kode pesanan sudah terisi otomatis.</span>
+                </span>
+                <x-icon name="arrow-right" class="shrink-0 text-iron-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-300" />
+            </a>
         @endif
 
         {{-- Rincian --}}

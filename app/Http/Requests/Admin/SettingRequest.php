@@ -49,6 +49,8 @@ class SettingRequest extends FormRequest
             'social_youtube_url' => self::URL_RULES,
             'social_instagram_url' => self::URL_RULES,
             'payment_gateway' => ['sometimes', 'required', Rule::enum(PaymentGateway::class)],
+            'payment_fee_flat' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000'],
+            'payment_fee_percent' => ['sometimes', 'required', 'numeric', 'min:0', 'max:20', 'decimal:0,2'],
             'maintenance_enabled' => ['sometimes', 'in:0,1'],
             'maintenance_message' => ['nullable', 'string', 'max:300'],
             'maintenance_until' => ['nullable', 'string', 'max:60'],
@@ -102,6 +104,8 @@ class SettingRequest extends FormRequest
             'social_youtube_url' => 'link YouTube',
             'social_instagram_url' => 'link Instagram',
             'payment_gateway' => 'penyedia pembayaran',
+            'payment_fee_flat' => 'biaya tetap',
+            'payment_fee_percent' => 'persentase biaya',
             'maintenance_message' => 'pesan maintenance',
             'maintenance_until' => 'perkiraan selesai',
         ];
@@ -124,6 +128,10 @@ class SettingRequest extends FormRequest
             'reset_network_logo' => $this->boolean('reset_network_logo'),
             'reset_network_icon' => $this->boolean('reset_network_icon'),
         ]);
+
+        if ($this->has('payment_fee_percent')) {
+            $this->merge(['payment_fee_percent' => str_replace(',', '.', trim((string) $this->input('payment_fee_percent')))]);
+        }
 
         if (! $this->has('whatsapp_admin_number')) {
             return;

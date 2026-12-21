@@ -63,7 +63,7 @@ class TripayOrderPaymentTest extends TestCase
         $this->product();
         Http::fake([self::CREATE_URL => Http::response(['success' => true, 'message' => '', 'data' => [
             'reference' => 'DEV-T123', 'status' => 'UNPAID', 'checkout_url' => 'https://tripay.co.id/checkout/DEV-T123',
-            'qr_url' => 'https://tripay.co.id/qr/DEV-T123', 'qr_string' => '000201010212',
+            'qr_url' => 'https://tripay.co.id/qr/DEV-T123', 'qr_string' => '000201010212', 'fee_merchant' => 1_100,
         ]])]);
 
         $response = $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'sultan']));
@@ -73,6 +73,7 @@ class TripayOrderPaymentTest extends TestCase
 
         $this->assertSame([PaymentGateway::Tripay, OrderStatus::AwaitingPayment], [$order->gateway, $order->status]);
         $this->assertSame(['DEV-T123', 'https://tripay.co.id/qr/DEV-T123', 'sandbox', null], [$order->gateway_transaction_id, $order->qr_url, $order->gateway_mode, $order->snap_token]);
+        $this->assertSame(1_100, $order->gateway_fee);
 
         Http::assertSent(fn (HttpRequest $request): bool => $request->url() === self::CREATE_URL
             && $request->hasHeader('Authorization', 'Bearer tripay-api-TEST')
@@ -127,7 +128,7 @@ class TripayOrderPaymentTest extends TestCase
     public function test_paid_callback_marks_the_order_paid_once(): void
     {
         $order = $this->tripayOrder();
-        $this->fakeDetailApi($order, 'PAID');
+        $this->fakeDetailApi($order, 'PAID', ['fee_merchant' => 1_250]);
 
         $this->sendCallback($order, 'PAID')->assertOk()->assertExactJson(['success' => true]);
         $this->sendCallback($order, 'PAID')->assertOk();
@@ -135,6 +136,7 @@ class TripayOrderPaymentTest extends TestCase
         $order->refresh();
         $this->assertSame(OrderStatus::Pending, $order->status);
         $this->assertSame(['paid', 'qris'], [$order->gateway_status, $order->payment_type]);
+        $this->assertSame(1_250, $order->gateway_fee);
         $this->assertNotNull($order->paid_at);
     }
 

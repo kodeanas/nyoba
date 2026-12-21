@@ -15,6 +15,7 @@ final readonly class PurchaseQuote
      * @param  list<string>  $extraCommands  command tambahan setelah command produk (isi paket, hapus rank permanen lama)
      * @param  Product|null  $grantedRank  rank permanen yang didapat pemain dari pembelian ini
      * @param  string|null  $creditNote  keterangan potongan selain upgrade, mis. "Crescent sudah dimiliki"
+     * @param  int|null  $discount  diskon yang dipakai; null = diskon pilihan dari harga normal. Saat ada potongan rank, diskon dihitung dari sisa harga setelah potongan.
      */
     public function __construct(
         public ProductOption $option,
@@ -25,6 +26,7 @@ final readonly class PurchaseQuote
         public array $extraCommands = [],
         public ?Product $grantedRank = null,
         public ?string $creditNote = null,
+        public ?int $discount = null,
     ) {}
 
     /**
@@ -43,6 +45,30 @@ final readonly class PurchaseQuote
     public function hasCredit(): bool
     {
         return $this->credit > 0;
+    }
+
+    /**
+     * Diskon dalam Rupiah yang benar-benar dipakai untuk harga ini.
+     */
+    public function discountAmount(): int
+    {
+        return $this->discount ?? $this->option->discountAmount();
+    }
+
+    public function hasDiscount(): bool
+    {
+        return $this->discountAmount() > 0;
+    }
+
+    /**
+     * Sisa harga setelah potongan rank, yaitu dasar hitungan diskon persen. Null bila tidak perlu dijelaskan:
+     * tanpa potongan, tanpa diskon, atau diskonnya nominal tetap.
+     */
+    public function percentDiscountBase(): ?int
+    {
+        return $this->hasCredit() && $this->hasDiscount() && $this->option->discountType === DiscountType::Percent
+            ? $this->option->price - $this->credit
+            : null;
     }
 
     /**

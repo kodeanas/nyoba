@@ -54,7 +54,7 @@ class Tripay
      * Buat transaksi QRIS untuk pesanan. Batas bayar = $order->expires_at. Pemain membayar persis harga pesanan
      * (biaya QRIS ditanggung merchant — atur di dashboard Tripay).
      *
-     * @return array{reference: string, checkout_url: string|null, qr_url: string|null, qr_string: string|null, status: string}
+     * @return array{reference: string, checkout_url: string|null, qr_url: string|null, qr_string: string|null, status: string, fee_merchant: int|null}
      *
      * @throws TripayException
      */
@@ -94,6 +94,7 @@ class Tripay
             'qr_url' => $data['qr_url'] ?? null,
             'qr_string' => $data['qr_string'] ?? null,
             'status' => (string) ($data['status'] ?? 'UNPAID'),
+            'fee_merchant' => isset($data['fee_merchant']) ? (int) $data['fee_merchant'] : null,
         ];
     }
 

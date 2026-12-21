@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 | Plugin EvertaleWebStatistic (server EvertaleMC) → website. Endpoint di config.yml plugin: https://<domain>/api/webbridge
 | POST wajib bertanda tangan HMAC (WEBBRIDGE_SECRET). /health dipanggil plugin tanpa tanda tangan dan tidak membuka isi data.
 */
-Route::prefix('webbridge')->name('webbridge.')->middleware('throttle:60,1')->group(function (): void {
+Route::prefix('webbridge')->name('webbridge.')->middleware('throttle:webbridge')->group(function (): void {
     Route::get('/health', [WebBridgeController::class, 'health'])->name('health');
 
     Route::middleware(VerifyWebBridgeSignature::class)->group(function (): void {
@@ -27,7 +27,7 @@ Route::prefix('webbridge')->name('webbridge.')->middleware('throttle:60,1')->gro
 });
 
 /* API publik read-only untuk frontend (data sudah disaring). */
-Route::prefix('server')->name('api.server.')->middleware('throttle:60,1')->group(function (): void {
+Route::prefix('server')->name('api.server.')->middleware('throttle:public-api')->group(function (): void {
     Route::get('/status', [ServerStatusController::class, 'status'])->name('status');
     Route::get('/economy', [ServerStatusController::class, 'economy'])->name('economy');
 });

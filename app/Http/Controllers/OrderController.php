@@ -140,6 +140,7 @@ class OrderController extends Controller
                     'checkout_url' => $transaction['checkout_url'],
                     'qr_url' => $transaction['qr_url'],
                     'qr_string' => $transaction['qr_string'],
+                    'gateway_fee' => $transaction['fee_merchant'],
                 ]);
             } else {
                 $snap = $midtrans->createTransaction($order, $returnUrl);

@@ -48,6 +48,14 @@ class Setting extends Model
     /** Penyedia pembayaran pesanan untuk checkout baru: "midtrans" / "tripay" (lihat App\PaymentGateway). */
     public const PAYMENT_GATEWAY = 'payment_gateway';
 
+    /**
+     * Tarif biaya QRIS untuk estimasi di analitik (pesanan yang biaya aslinya tidak tercatat, mis. Midtrans / pesanan lama).
+     * Biaya = flat (Rupiah) + persen dari harga, dibulatkan ke atas.
+     */
+    public const PAYMENT_FEE_FLAT = 'payment_fee_flat';
+
+    public const PAYMENT_FEE_PERCENT = 'payment_fee_percent';
+
     /** Maintenance keseluruhan: "1" = aktif. Pesan & perkiraan selesai (teks bebas) boleh kosong. */
     public const MAINTENANCE_ENABLED = 'maintenance_enabled';
 
@@ -64,6 +72,9 @@ class Setting extends Model
         self::NETWORK_ICON => 'images/logo-et.webp',
         self::LANDING_TITLE => 'Pilih server petualanganmu',
         self::LANDING_SUBTITLE => 'Empat server Minecraft Java & Bedrock Indonesia dalam satu network.',
+        self::WHATSAPP_ADMIN_NUMBER => '6285855249767',
+        self::PAYMENT_FEE_FLAT => '750',
+        self::PAYMENT_FEE_PERCENT => '0.7',
     ];
 
     /**

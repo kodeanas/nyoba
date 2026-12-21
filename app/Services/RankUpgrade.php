@@ -153,6 +153,10 @@ class RankUpgrade
 
     public function quoteFor(Product $product, ProductOption $option, ?Player $player): PurchaseQuote
     {
+        if ($product->isCustom()) {
+            return PurchaseQuote::fullPrice($option);
+        }
+
         if ($product->isBundle()) {
             return $this->bundleQuote($product, $option, $player);
         }
@@ -165,10 +169,10 @@ class RankUpgrade
      * - OFF: rank sama/lebih tinggi sudah dimiliki → paket ditutup; selain itu harga penuh.
      * - ON : rank sama/lebih tinggi sudah dimiliki → dipotong harga rank itu dan rank-nya tidak dikirim;
      *        rank lebih rendah dimiliki → dipotong nilai rank lama (seperti upgrade).
+     * Potongan rank dikurangkan dari harga normal paket dulu, baru diskon paket dihitung dari sisanya.
      */
     private function bundleQuote(Product $bundle, ProductOption $option, ?Player $player): PurchaseQuote
     {
-        $finalPrice = $option->finalPrice();
         $rankItem = $bundle->bundleRankItem();
         $rank = $rankItem?->product;
         $standing = $rank !== null && $player !== null ? $this->ownedRankIn($rank->category, $player) : RankStanding::none();
@@ -193,40 +197,42 @@ class RankUpgrade
         $option = $option->withDeliveryCommands([]);
 
         if ($isRankOwned && ! $bundle->creditsOwnedRank()) {
-            return new PurchaseQuote($option, $finalPrice, isOwned: true, extraCommands: $commands);
+            return new PurchaseQuote($option, $option->finalPrice(), isOwned: true, extraCommands: $commands);
         }
 
         if ($skipsRank) {
-            $price = max(self::MINIMUM_UPGRADE_PRICE, $finalPrice - $this->ownedValue($rank, $rank->category));
+            ['price' => $price, 'credit' => $credit, 'discount' => $discount] = $this->priceAfterCredit($option, $this->ownedValue($rank, $rank->category));
 
-            return new PurchaseQuote($option, $price, credit: $finalPrice - $price, extraCommands: $commands, creditNote: "{$rank->name} sudah dimiliki");
+            return new PurchaseQuote($option, $price, credit: $credit, extraCommands: $commands, creditNote: "{$rank->name} sudah dimiliki", discount: $discount);
         }
 
         if ($rank === null || ! $standing->hasRank() || ! $bundle->creditsOwnedRank()) {
-            return new PurchaseQuote($option, $finalPrice, extraCommands: $commands, grantedRank: $rank);
+            return new PurchaseQuote($option, $option->finalPrice(), extraCommands: $commands, grantedRank: $rank);
         }
 
-        $price = max(self::MINIMUM_UPGRADE_PRICE, $finalPrice - $this->ownedValue($standing->ownedProduct, $rank->category));
+        ['price' => $price, 'credit' => $credit, 'discount' => $discount] = $this->priceAfterCredit($option, $this->ownedValue($standing->ownedProduct, $rank->category));
 
         return new PurchaseQuote(
             option: $option,
             price: $price,
-            credit: $finalPrice - $price,
+            credit: $credit,
             upgradeFrom: $standing->ownedProduct,
             extraCommands: $commands,
             grantedRank: $rank,
+            discount: $discount,
         );
     }
 
     /**
-     * Harga satu pilihan: tercakup rank milik pemain → ditutup; Permanen di atas rank milik pemain → bayar selisih;
-     * selain itu harga penuh. Pilihan Permanen di kategori upgrade selalu menghapus rank permanen di bawahnya.
+     * Harga satu pilihan: tercakup rank milik pemain → ditutup; Permanen di atas rank milik pemain → bayar selisih
+     * (harga normal dikurangi nilai rank lama dulu, baru diskon dari sisanya); selain itu harga normal dikurangi diskon.
+     * Pilihan Permanen di kategori upgrade selalu menghapus rank permanen di bawahnya. Produk custom selalu harga penuh.
      */
     public function quote(Product $product, ProductOption $option, RankStanding $standing): PurchaseQuote
     {
         $category = $product->category;
 
-        if (! $category->usesRankUpgrade()) {
+        if (! $category->usesRankUpgrade() || $product->isCustom()) {
             return PurchaseQuote::fullPrice($option);
         }
 
@@ -242,16 +248,81 @@ class RankUpgrade
             return new PurchaseQuote($option, $finalPrice, extraCommands: $extraCommands, grantedRank: $isPermanent ? $product : null);
         }
 
-        $price = max(self::MINIMUM_UPGRADE_PRICE, $finalPrice - $this->ownedValue($standing->ownedProduct, $category));
+        ['price' => $price, 'credit' => $credit, 'discount' => $discount] = $this->priceAfterCredit($option, $this->ownedValue($standing->ownedProduct, $category));
 
         return new PurchaseQuote(
             option: $option,
             price: $price,
-            credit: max($finalPrice - $price, 0),
+            credit: $credit,
             upgradeFrom: $standing->ownedProduct,
             extraCommands: $extraCommands,
             grantedRank: $product,
+            discount: $discount,
         );
+    }
+
+    /**
+     * Satu upgrade nyata untuk penjelasan di store. Diutamakan rank milik pemain → produk yang dibuka; selain itu
+     * dua rank berurutan dari produk yang dijual, diutamakan rank tujuan yang sedang diskon. Null bila upgrade belum aktif atau tidak ada pasangan rank permanen.
+     *
+     * @param  Collection<int, Product>  $products  produk kategori ini yang sedang dijual
+     */
+    public function exampleQuote(ProductCategory $category, Collection $products, RankStanding $standing, ?Product $target = null): ?PurchaseQuote
+    {
+        if (! $category->usesRankUpgrade() || ! $this->isActive()) {
+            return null;
+        }
+
+        $ranks = $products
+            ->filter(fn (Product $product): bool => ! $product->isCustom() && $this->permanentOptionOf($product) !== null)
+            ->sortBy(fn (Product $product): int => $product->rankTier())
+            ->values();
+        $nextRank = $target !== null && ! $standing->covers($target) ? $ranks->firstWhere('id', $target->id) : null;
+
+        if ($standing->hasRank()) {
+            $nextRank ??= $this->discountedOrFirst($ranks->reject(fn (Product $rank): bool => $standing->covers($rank)));
+        }
+
+        $ownedRank = $nextRank === null ? null : ($standing->ownedProduct
+            ?? $ranks->last(fn (Product $rank): bool => $rank->rankTier() < $nextRank->rankTier()));
+
+        if ($ownedRank === null) {
+            $nextRank = $this->discountedOrFirst($ranks->skip(1));
+            $ownedRank = $nextRank === null ? null : $ranks->last(fn (Product $rank): bool => $rank->rankTier() < $nextRank->rankTier());
+        }
+
+        return $nextRank === null || $ownedRank === null
+            ? null
+            : $this->quote($nextRank, $this->permanentOptionOf($nextRank), new RankStanding($ownedRank, $ownedRank->rankTier()));
+    }
+
+    /**
+     * @param  Collection<int, Product>  $ranks  rank dengan pilihan Permanen, urut tingkat
+     */
+    private function discountedOrFirst(Collection $ranks): ?Product
+    {
+        return $ranks->first(fn (Product $rank): bool => $this->permanentOptionOf($rank)->hasDiscount()) ?? $ranks->first();
+    }
+
+    private function permanentOptionOf(Product $product): ?ProductOption
+    {
+        return collect($product->purchaseOptions())->first(fn (ProductOption $option): bool => $option->durationDays === null);
+    }
+
+    /**
+     * Harga setelah potongan rank lama: harga normal dikurangi nilai rank lama dulu, baru diskon pilihan dihitung dari sisanya.
+     * Jadi hasilnya tidak bisa minus walau hanya rank atas yang sedang diskon. Minimal MINIMUM_UPGRADE_PRICE;
+     * potongan dibatasi supaya harga normal − potongan − diskon selalu sama dengan total bayar.
+     *
+     * @return array{price: int, credit: int, discount: int}
+     */
+    private function priceAfterCredit(ProductOption $option, int $ownedValue): array
+    {
+        $credit = min(max($ownedValue, 0), max($option->price - self::MINIMUM_UPGRADE_PRICE, 0));
+        $remaining = $option->price - $credit;
+        $price = max(self::MINIMUM_UPGRADE_PRICE, $remaining - $option->discountAmountFrom($remaining));
+
+        return ['price' => $price, 'credit' => $credit, 'discount' => max($remaining - $price, 0)];
     }
 
     /**
@@ -261,7 +332,7 @@ class RankUpgrade
     public function ownedValue(Product $owned, ProductCategory $category): int
     {
         $owned->setRelation('category', $category);
-        $permanentOption = collect($owned->purchaseOptions())->first(fn (ProductOption $option): bool => $option->durationDays === null);
+        $permanentOption = $this->permanentOptionOf($owned);
 
         if ($permanentOption === null) {
             return (int) $owned->price;

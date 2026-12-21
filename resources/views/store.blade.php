@@ -6,6 +6,7 @@
     @var \App\Models\ProductCategory|null $selectedCategory
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $products
     @var \App\RankStanding $standing  rank permanen pemain di kategori ini (upgrade bayar selisih)
+    @var \App\PurchaseQuote|null $upgradeExample  contoh hitungan upgrade; null = penjelasan upgrade tidak ditampilkan
     @var array<int, list<\App\PurchaseQuote>> $cardQuotes  harga tiap produk untuk pemain ini
     @var \App\Models\Product|null $playerRank  rank permanen tertinggi pemain (dari laporan plugin)
     @var \App\Models\Player|null $topCustomer  belanja terbanyak bulan ini
@@ -265,7 +266,9 @@
                                 <p class="mt-1 max-w-xl text-sm text-iron-400">{{ $selectedCategory->description }}</p>
                             @endif
                             @if ($standing->hasRank())
-                                <p class="mt-2 text-sm text-iron-300">Rank permanen kamu: <span class="font-bold text-white">{{ $standing->ownedProduct->name }}</span>. Upgrade cukup bayar selisihnya.</p>
+                                <p class="mt-2 text-sm text-iron-300">Rank permanen kamu: <span class="font-bold text-white">{{ $standing->ownedProduct->name }}</span>. Upgrade cukup bayar selisihnya. @if ($upgradeExample)<a href="#cara-upgrade" class="font-semibold text-gold-300 hover:underline">Lihat cara hitungnya</a>@endif</p>
+                            @elseif ($upgradeExample)
+                                <p class="mt-2 text-sm text-iron-300">Sudah punya rank permanen? Upgrade cukup bayar selisihnya. <a href="#cara-upgrade" class="font-semibold text-gold-300 hover:underline">Lihat cara hitungnya</a></p>
                             @endif
                         </div>
                         @if ($biggestDiscountPercent > 0)
@@ -293,6 +296,9 @@
                                 @endif
                             @endforeach
                         </div>
+                        @if ($upgradeExample)
+                            <x-rank-upgrade-guide :example="$upgradeExample" :standing="$standing" class="mt-4" />
+                        @endif
                     @endif
                 @else
                     <div class="card grid place-items-center px-6 py-16 text-center">

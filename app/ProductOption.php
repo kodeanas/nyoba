@@ -79,6 +79,14 @@ final readonly class ProductOption
     }
 
     /**
+     * Potongan diskon untuk nominal tertentu, mis. sisa harga setelah potongan rank lama (persen dihitung dari nominal itu).
+     */
+    public function discountAmountFrom(int $amount): int
+    {
+        return $this->hasDiscount() ? $this->discountType->discountAmount($amount, $this->discountValue) : 0;
+    }
+
+    /**
      * Harga yang dibayar pemain setelah diskon.
      */
     public function finalPrice(): int

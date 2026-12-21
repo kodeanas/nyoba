@@ -42,6 +42,8 @@ class SettingController extends Controller
         'social_youtube_url' => Setting::SOCIAL_YOUTUBE_URL,
         'social_instagram_url' => Setting::SOCIAL_INSTAGRAM_URL,
         'payment_gateway' => Setting::PAYMENT_GATEWAY,
+        'payment_fee_flat' => Setting::PAYMENT_FEE_FLAT,
+        'payment_fee_percent' => Setting::PAYMENT_FEE_PERCENT,
         'maintenance_enabled' => Setting::MAINTENANCE_ENABLED,
         'maintenance_message' => Setting::MAINTENANCE_MESSAGE,
         'maintenance_until' => Setting::MAINTENANCE_UNTIL,

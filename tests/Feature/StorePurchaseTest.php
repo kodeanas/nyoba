@@ -16,6 +16,7 @@ use App\ProductDisplayType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\PaysOrders;
 use Tests\TestCase;
 
@@ -178,12 +179,50 @@ class StorePurchaseTest extends TestCase
 
     public function test_order_page_explains_when_no_whatsapp_number_is_set(): void
     {
+        Setting::put(Setting::WHATSAPP_ADMIN_NUMBER, '');
         $order = Order::factory()->for($this->player)->create();
 
         $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
             ->assertOk()
             ->assertDontSee('Kirim ke WhatsApp Admin')
             ->assertSee('Nomor WhatsApp admin belum tersedia');
+    }
+
+    /**
+     * @return array<string, array{string|null}>
+     */
+    public static function orderStates(): array
+    {
+        return [
+            'menunggu pembayaran' => ['awaitingPayment'],
+            'dibayar' => [null],
+            'selesai' => ['completed'],
+        ];
+    }
+
+    #[DataProvider('orderStates')]
+    public function test_order_page_offers_whatsapp_help_with_the_order_code(?string $state): void
+    {
+        Http::fake(['api.sandbox.midtrans.com/v2/*' => Http::response(['transaction_status' => 'pending', 'status_code' => '201'])]);
+        $factory = Order::factory()->for($this->player);
+        $order = ($state === null ? $factory : $factory->{$state}())->create();
+
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+            ->assertOk()
+            ->assertSee('Bingung atau ada kendala?')
+            ->assertSee('085855249767')
+            ->assertSee('https://wa.me/6285855249767?text='.rawurlencode("Halo Admin Evertale, saya butuh bantuan soal pesanan {$order->code}"), false);
+    }
+
+    public function test_whatsapp_help_is_hidden_when_the_number_is_cleared(): void
+    {
+        Http::fake(['api.sandbox.midtrans.com/v2/*' => Http::response(['transaction_status' => 'pending', 'status_code' => '201'])]);
+        Setting::put(Setting::WHATSAPP_ADMIN_NUMBER, '');
+        $order = Order::factory()->for($this->player)->awaitingPayment()->create();
+
+        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+            ->assertOk()
+            ->assertDontSee('Bingung atau ada kendala?');
     }
 
     public function test_my_orders_lists_only_the_players_own_orders(): void

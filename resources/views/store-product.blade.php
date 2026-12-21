@@ -8,6 +8,7 @@
     @var int $categoryProductCount
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $relatedProducts
     @var \App\RankStanding $standing  rank permanen pemain di kategori ini
+    @var \App\PurchaseQuote|null $upgradeExample  contoh hitungan upgrade; null = penjelasan upgrade tidak ditampilkan
     @var non-empty-list<\App\PurchaseQuote> $quotes  harga tiap pilihan beli untuk pemain ini
     @var array<int, list<\App\PurchaseQuote>> $cardQuotes  harga produk lain (kartu di bawah)
     @var int $purchaseCount  pembelian pemain yang dihitung untuk batas beli produk ini
@@ -56,14 +57,15 @@
         ['label' => 'Masa berlaku', 'value' => $quote->option->durationDays ? $quote->option->durationDays.' hari' : 'Permanen'],
         ['label' => 'Dikirim ke', 'value' => $player['name'].' · '.($editionLabels[$player['edition']] ?? $player['edition'])],
         ['label' => 'Server', 'value' => $server->name],
-        ...($quote->option->hasDiscount() ? [
-            ['label' => 'Harga normal', 'value' => $formatPrice($quote->option->price), 'style' => 'strike', 'divider' => true],
-            ['label' => 'Diskon '.$quote->option->discountLabel(), 'value' => '−'.$formatPrice($quote->option->discountAmount()), 'style' => 'positive'],
-        ] : [
-            ['label' => 'Harga '.$product->name, 'value' => $formatPrice($quote->option->finalPrice()), 'divider' => true],
-        ]),
+        /** Urutan sama dengan rumus: potongan rank lama dulu, baru diskon dari sisanya. */
+        $quote->hasDiscount()
+            ? ['label' => 'Harga normal', 'value' => $formatPrice($quote->option->price), 'style' => 'strike', 'divider' => true]
+            : ['label' => 'Harga '.$product->name, 'value' => $formatPrice($quote->option->price), 'divider' => true],
         ...($quote->hasCredit() ? [
             ['label' => $quote->creditLabel(), 'value' => '−'.$formatPrice($quote->credit), 'style' => 'positive'],
+        ] : []),
+        ...($quote->hasDiscount() ? [
+            ['label' => 'Diskon '.$quote->option->discountLabel().($quote->percentDiscountBase() ? ' dari '.$formatPrice($quote->percentDiscountBase()) : ''), 'value' => '−'.$formatPrice($quote->discountAmount()), 'style' => 'positive'],
         ] : []),
         ['label' => 'Total bayar', 'value' => $formatPrice($quote->price), 'style' => 'strong'],
         ['label' => 'Metode', 'value' => 'QRIS'],
@@ -338,7 +340,9 @@
                             @endunless
 
                             @if ($standing->hasRank())
-                                <p class="mt-4 text-sm text-iron-300">Rank permanen kamu: <span class="font-bold text-white">{{ $standing->ownedProduct->name }}</span></p>
+                                <p class="mt-4 text-sm text-iron-300">Rank permanen kamu: <span class="font-bold text-white">{{ $standing->ownedProduct->name }}</span>. @if ($upgradeExample)<a href="#cara-upgrade" class="font-semibold text-gold-300 hover:underline">Lihat cara hitungnya</a>@endif</p>
+                            @elseif ($upgradeExample)
+                                <p class="mt-4 text-sm text-iron-300">Sudah punya rank permanen? Upgrade cukup bayar selisihnya. <a href="#cara-upgrade" class="font-semibold text-gold-300 hover:underline">Lihat cara hitungnya</a></p>
                             @endif
 
                             {{-- Pilihan durasi --}}
@@ -426,26 +430,26 @@
                                     $option = $quote->option;
                                 @endphp
                                 <div class="mt-5 rounded-xl bg-ink-950/60 p-4 ring-1 ring-white/5" data-option-panel="{{ $option->key }}" @if ($option->key !== $selectedQuote->option->key) hidden @endif>
-                                    @if ($option->hasDiscount() || $quote->hasCredit())
-                                        @if ($option->hasDiscount())
-                                            <div class="flex items-center justify-between gap-2 text-sm">
-                                                <span class="text-iron-400">Harga normal</span>
-                                                <span class="text-red-400 line-through">{{ $formatPrice($option->price) }}</span>
-                                            </div>
-                                            <div class="mt-1 flex items-center justify-between gap-2 text-sm">
-                                                <span class="text-iron-400">Diskon</span>
-                                                <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $option->discountLabel() }}</span>
-                                            </div>
-                                        @endif
+                                    @if ($quote->hasDiscount() || $quote->hasCredit())
+                                        {{-- Urutan sama dengan rumus: potongan rank lama dulu, baru diskon dari sisanya. --}}
+                                        <div class="flex items-center justify-between gap-2 text-sm">
+                                            <span class="text-iron-400">Harga normal</span>
+                                            <span @class(['text-red-400 line-through' => $quote->hasDiscount(), 'text-iron-200' => ! $quote->hasDiscount()])>{{ $formatPrice($option->price) }}</span>
+                                        </div>
                                         @if ($quote->hasCredit())
-                                            <div @class(['flex items-center justify-between gap-2 text-sm', 'mt-1' => $option->hasDiscount()])>
-                                                <span class="text-iron-400">Harga {{ $product->name }}</span>
-                                                <span class="text-iron-200">{{ $formatPrice($option->finalPrice()) }}</span>
-                                            </div>
                                             <div class="mt-1 flex items-center justify-between gap-2 text-sm">
                                                 <span class="text-iron-400">{{ $quote->creditLabel() }}</span>
                                                 <span class="font-semibold text-emerald-400">−{{ $formatPrice($quote->credit) }}</span>
                                             </div>
+                                        @endif
+                                        @if ($quote->hasDiscount())
+                                            <div class="mt-1 flex items-center justify-between gap-2 text-sm">
+                                                <span class="flex items-center gap-2 text-iron-400">Diskon <span class="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $option->discountLabel() }}</span></span>
+                                                <span class="font-semibold text-emerald-400">−{{ $formatPrice($quote->discountAmount()) }}</span>
+                                            </div>
+                                            @if ($discountBase = $quote->percentDiscountBase())
+                                                <p class="mt-1 text-xs text-iron-400">Diskon dihitung dari {{ $formatPrice($discountBase) }}, sisa setelah potongan rank.</p>
+                                            @endif
                                         @endif
                                         <div class="my-3 border-t border-white/8"></div>
                                     @endif
@@ -453,7 +457,7 @@
                                         <span class="text-xs font-bold uppercase tracking-wider text-iron-400">{{ $quote->hasCredit() ? 'Bayar' : 'Harga' }}{{ $hasDurationOptions ? ' · '.$option->label() : '' }}</span>
                                         <x-price :amount="$quote->price" size="lg" />
                                     </div>
-                                    @if ($option->hasDiscount() || $quote->hasCredit())
+                                    @if ($quote->hasDiscount() || $quote->hasCredit())
                                         <p class="mt-2 text-right text-xs font-semibold text-emerald-400">Hemat {{ $formatPrice($option->price - $quote->price) }}</p>
                                     @endif
                                 </div>
@@ -573,6 +577,10 @@
                             @endforeach
                         </ul>
                     </section>
+                @endif
+
+                @if ($upgradeExample)
+                    <x-rank-upgrade-guide :example="$upgradeExample" :standing="$standing" class="min-w-0 lg:col-start-1" />
                 @endif
 
                 {{-- Cara kerja pembelian --}}

@@ -206,6 +206,17 @@ class BundleTest extends TestCase
         $this->assertSame(['eco give NalaBlu 50000', 'broadcast NalaBlu beli paket'], $this->payOrder($order)->delivery->commands);
     }
 
+    public function test_bundle_discount_is_calculated_after_the_rank_credit(): void
+    {
+        $bundle = $this->bundle(['discount_type' => 'percent', 'discount_value' => 10], creditsOwnedRank: true);
+        $this->reportGroups(['noctis']);
+
+        $this->purchase($bundle, 42_300)->assertSessionHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertSame([42_300, 23_000], [$order->price, $order->upgrade_credit]);
+    }
+
     public function test_crediting_bundle_works_like_an_upgrade_for_a_lower_rank(): void
     {
         $bundle = $this->bundle(creditsOwnedRank: true);

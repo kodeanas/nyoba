@@ -173,7 +173,87 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups(['noctis']);
 
         $quote = $this->permanentQuoteFor($this->crescent);
-        $this->assertSame([RankUpgrade::MINIMUM_UPGRADE_PRICE, 15_000], [$quote->price, $quote->credit]);
+        $this->assertSame([RankUpgrade::MINIMUM_UPGRADE_PRICE, 23_000, 32_000], [$quote->price, $quote->credit, $quote->discountAmount()]);
+    }
+
+    public function test_discount_is_calculated_from_the_price_left_after_the_owned_rank(): void
+    {
+        $this->crescent->update(['duration_prices' => [
+            ...$this->crescent->duration_prices,
+            'permanen' => [...$this->crescent->duration_prices['permanen'], 'discount_type' => 'percent', 'discount_value' => 50],
+        ]]);
+        $this->reportGroups(['noctis']);
+
+        $quote = $this->permanentQuoteFor($this->crescent);
+        $this->assertSame([16_500, 23_000, 16_500], [$quote->price, $quote->credit, $quote->discountAmount()]);
+
+        $this->actingAsPlayer()->get($this->crescent->storeUrl())
+            ->assertOk()
+            ->assertSee('data-expected-price="16500"', false)
+            ->assertSeeInOrder(['Harga normal', 'Rp56.000', 'Potongan Noctis', '−Rp23.000', 'Diskon', '−Rp16.500', 'Diskon dihitung dari Rp33.000, sisa setelah potongan rank.'])
+            ->assertSeeInOrder(['Harga untukmu: Noctis ke Crescent', 'Crescent lagi diskon', 'Diskon 50% dihitung dari Rp33.000', 'Bukan dari harga normal Rp56.000']);
+    }
+
+    public function test_upgrade_example_prefers_a_discounted_rank(): void
+    {
+        $eclipse = $this->rankProduct('Eclipse', tier: 3, prices: ['30' => 40_000, 'permanen' => 100_000]);
+        $eclipse->update(['duration_prices' => [
+            ...$eclipse->duration_prices,
+            'permanen' => [...$eclipse->duration_prices['permanen'], 'discount_type' => 'percent', 'discount_value' => 50],
+        ]]);
+
+        foreach (['default' => 'Contoh: Crescent ke Eclipse', 'noctis' => 'Harga untukmu: Noctis ke Eclipse'] as $group => $heading) {
+            $this->reportGroups([$group]);
+
+            $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))
+                ->assertOk()
+                ->assertSeeInOrder([$heading, 'Eclipse lagi diskon']);
+        }
+    }
+
+    public function test_price_parts_add_up_when_the_owned_rank_is_worth_more(): void
+    {
+        $this->noctis->update(['duration_prices' => [
+            ...$this->noctis->duration_prices,
+            'permanen' => [...$this->noctis->duration_prices['permanen'], 'price' => 80_000],
+        ]]);
+        $this->reportGroups(['noctis']);
+
+        $quote = $this->permanentQuoteFor($this->crescent);
+        $this->assertSame([RankUpgrade::MINIMUM_UPGRADE_PRICE, 55_000, 0], [$quote->price, $quote->credit, $quote->discountAmount()]);
+    }
+
+    public function test_store_explains_the_upgrade_with_the_players_own_price(): void
+    {
+        $this->reportGroups(['noctis']);
+
+        foreach ([route('evertalemc.store.category', 'rank'), $this->crescent->storeUrl()] as $url) {
+            $this->actingAsPlayer()->get($url)
+                ->assertOk()
+                ->assertSee('href="#cara-upgrade"', false)
+                ->assertSeeInOrder(['Cara hitung upgrade rank', 'Harga untukmu: Noctis ke Crescent', 'Rp56.000', 'Potongan Noctis', '−Rp23.000', 'Yang dibayar', 'Rp33.000']);
+        }
+    }
+
+    public function test_store_explains_the_upgrade_with_an_example_when_there_is_no_upgrade_left_to_offer(): void
+    {
+        foreach ([['default'], ['crescent']] as $groups) {
+            $this->reportGroups($groups);
+
+            $this->actingAsPlayer()->get($this->noctis->storeUrl())
+                ->assertOk()
+                ->assertSeeInOrder(['Contoh: Noctis ke Crescent', 'Yang dibayar', 'Rp33.000']);
+        }
+    }
+
+    public function test_upgrade_explanation_is_hidden_while_upgrades_are_not_in_effect(): void
+    {
+        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))->assertOk()->assertDontSee('cara-upgrade');
+
+        $this->reportGroups(['noctis']);
+        $this->rankCategory->update(['upgrade_enabled' => false]);
+
+        $this->actingAsPlayer()->get($this->crescent->storeUrl())->assertOk()->assertDontSee('cara-upgrade');
     }
 
     public function test_highest_permanent_rank_closes_every_rank_and_purchases_are_refused(): void

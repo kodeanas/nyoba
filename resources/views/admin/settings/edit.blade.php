@@ -321,6 +321,32 @@
                 </fieldset>
             </section>
 
+            <section class="card space-y-5 p-5 sm:p-6">
+                <div>
+                    <h2 class="font-display text-xl text-white">Estimasi biaya transaksi</h2>
+                    <p class="mt-1 text-sm text-iron-400">
+                        Biaya asli tiap transaksi Tripay tercatat otomatis untuk analitik di Dashboard. Tarif ini hanya dipakai untuk pesanan yang biayanya
+                        tidak tercatat (pesanan lama atau Midtrans). Samakan dengan tarif QRIS di dashboard Tripay.
+                    </p>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="payment_fee_flat" class="admin-label">Biaya tetap (Rp)</label>
+                        <input id="payment_fee_flat" name="payment_fee_flat" type="number" min="0" max="100000" step="1" inputmode="numeric" class="admin-input"
+                            value="{{ old('payment_fee_flat', Setting::get(Setting::PAYMENT_FEE_FLAT)) }}" @error('payment_fee_flat') aria-invalid="true" @enderror>
+                        @error('payment_fee_flat') <p class="admin-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="payment_fee_percent" class="admin-label">Persentase dari harga (%)</label>
+                        <input id="payment_fee_percent" name="payment_fee_percent" type="text" inputmode="decimal" maxlength="5" class="admin-input"
+                            value="{{ old('payment_fee_percent', str_replace('.', ',', (string) Setting::get(Setting::PAYMENT_FEE_PERCENT))) }}" @error('payment_fee_percent') aria-invalid="true" @enderror>
+                        @error('payment_fee_percent') <p class="admin-error">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+                <p class="admin-hint">Contoh tarif QRIS Tripay: Rp750 + 0,7%. Pesanan Rp50.000 → biaya Rp1.100.</p>
+            </section>
+
             <button type="submit" class="btn-block bg-gold-400 px-6 text-sm text-ink-950"><x-icon name="check" /> Simpan</button>
         </form>
     @elseif ($tab === 'legal')

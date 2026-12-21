@@ -30,7 +30,7 @@ use LogicException;
  * Produk custom diproses admin: pemain mengirim kode ke WhatsApp admin.
  */
 #[Fillable([
-    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'option_label', 'grants_permanent_rank', 'rank_product_id', 'upgrade_from_product_id', 'upgrade_from_name', 'upgrade_credit', 'credit_label', 'price',
+    'code', 'server_id', 'player_id', 'product_id', 'product_name', 'category_name', 'option_label', 'grants_permanent_rank', 'rank_product_id', 'upgrade_from_product_id', 'upgrade_from_name', 'upgrade_credit', 'credit_label', 'price', 'gateway_fee',
     'fulfillment_mode', 'custom_inputs', 'delivery_commands', 'delivery_requires_online', 'status', 'admin_note', 'processed_at',
     'gateway', 'gateway_mode', 'snap_token', 'snap_redirect_url', 'checkout_url', 'qr_url', 'qr_string',
     'gateway_transaction_id', 'gateway_status', 'payment_type', 'expires_at', 'paid_at',
@@ -69,6 +69,7 @@ class Order extends Model
     {
         return [
             'price' => 'integer',
+            'gateway_fee' => 'integer',
             'grants_permanent_rank' => 'boolean',
             'upgrade_credit' => 'integer',
             'fulfillment_mode' => FulfillmentMode::class,
@@ -288,6 +289,7 @@ class Order extends Model
             $order->gateway_status = strtolower($status);
             $order->gateway_transaction_id = $gateway['reference'] ?? $order->gateway_transaction_id;
             $order->payment_type = isset($gateway['payment_method']) ? strtolower((string) $gateway['payment_method']) : $order->payment_type;
+            $order->gateway_fee = isset($gateway['fee_merchant']) ? (int) $gateway['fee_merchant'] : $order->gateway_fee;
 
             /** amount = yang dibayar pemain (harga + biaya yang dibebankan ke pemain, bila ada). */
             $paidForOrder = (int) ($gateway['amount'] ?? 0) - (int) ($gateway['fee_customer'] ?? 0);
@@ -532,6 +534,37 @@ class Order extends Model
         }
 
         return 'https://wa.me/'.$number.'?text='.rawurlencode(implode("\n", $lines));
+    }
+
+    /**
+     * Link WhatsApp admin untuk pemain yang bingung soal pesanannya (bayar, status, item belum masuk).
+     * Null bila nomor admin dikosongkan.
+     */
+    public function supportWhatsappUrl(): ?string
+    {
+        $number = Setting::get(Setting::WHATSAPP_ADMIN_NUMBER);
+
+        if (blank($number)) {
+            return null;
+        }
+
+        $message = "Halo Admin Evertale, saya butuh bantuan soal pesanan {$this->code} ({$this->status->label()}).";
+
+        return 'https://wa.me/'.$number.'?text='.rawurlencode($message);
+    }
+
+    /**
+     * Nomor WhatsApp admin dalam format lokal untuk ditampilkan, mis. 6285855249767 → 085855249767.
+     */
+    public static function supportWhatsappNumber(): ?string
+    {
+        $number = Setting::get(Setting::WHATSAPP_ADMIN_NUMBER);
+
+        if (blank($number)) {
+            return null;
+        }
+
+        return str_starts_with($number, '62') ? '0'.substr($number, 2) : $number;
     }
 
     /**

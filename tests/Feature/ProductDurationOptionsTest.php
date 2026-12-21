@@ -85,6 +85,34 @@ class ProductDurationOptionsTest extends TestCase
         $this->assertSame('30 hari · Permanen', $product->purchaseOptionsSummary());
     }
 
+    public function test_discount_choice_survives_when_another_category_has_the_same_durations(): void
+    {
+        $otherCategory = ProductCategory::factory()->for($this->server)->ofType(ProductDisplayType::Cosmetic)
+            ->withDurationOptions()->create(['name' => 'Tags', 'slug' => 'tags']);
+        $field = "discount_type_{$this->rankCategory->id}";
+        $row = ['price' => '23000', $field => 'percent', 'discount_value' => '40', 'delivery_commands' => 'rk setrank {player} noctis perm'];
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('admin.products.store'), $this->productPayload(['duration_prices' => ['permanen' => $row]]))->assertSessionHasNoErrors();
+
+        $product = Product::query()->sole();
+        $this->assertSame(['percent', 40], [$product->duration_prices['permanen']['discount_type'], (int) $product->duration_prices['permanen']['discount_value']]);
+
+        $editUrl = route('admin.products.edit', $product);
+        $checkedRadio = 'name="duration_prices[permanen]['.$field.']" value="percent" class="sr-only" data-discount-type checked';
+        $this->get($editUrl)
+            ->assertOk()
+            ->assertSee($checkedRadio, false)
+            ->assertSee("name=\"duration_prices[permanen][discount_type_{$otherCategory->id}]\"", false)
+            ->assertDontSee('[discount_type]"', false);
+
+        /** Pilihan juga tetap terisi saat form kembali karena ada isian lain yang salah. */
+        $this->from($editUrl)
+            ->put(route('admin.products.update', $product), $this->productPayload(['duration_prices' => ['permanen' => [...$row, 'discount_value' => '150']]]))
+            ->assertSessionHasErrors('duration_prices.permanen.discount_value');
+        $this->get($editUrl)->assertOk()->assertSee($checkedRadio, false);
+    }
+
     public function test_product_form_shows_a_price_row_per_duration_of_the_category(): void
     {
         $product = $this->vipProduct();

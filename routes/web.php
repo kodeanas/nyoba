@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductCategoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\PromoBannerController;
+use App\Http\Controllers\Admin\RankUpgradePreviewController;
 use App\Http\Controllers\Admin\RuleSectionController;
 use App\Http\Controllers\Admin\ServerStatusController as AdminServerStatusController;
 use App\Http\Controllers\Admin\SettingController;
@@ -97,6 +98,7 @@ Route::prefix('dapur-belakang')->name('admin.')->middleware(['auth', ResolveAdmi
         ->parameters(['kategori-produk' => 'productCategory'])
         ->names('product-categories');
 
+    Route::post('/produk/proyeksi-upgrade', RankUpgradePreviewController::class)->name('products.upgrade-preview');
     Route::resource('produk', ProductController::class)
         ->except('show')
         ->parameters(['produk' => 'product'])

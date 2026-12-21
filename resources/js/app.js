@@ -757,6 +757,8 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
 
     categorySelect?.addEventListener('change', showPricingForSelectedCategory);
 
+    setUpUpgradePreview(form);
+
     // Color picker <-> input hex saling sinkron, dan ikut mewarnai preview tag.
     const tagPreviews = form.querySelectorAll('[data-tag-preview]');
     form.querySelectorAll('[data-color-field]').forEach((field) => {
@@ -791,6 +793,71 @@ document.querySelectorAll('[data-product-form]').forEach((form) => {
     });
 
 });
+
+/**
+ * Proyeksi harga upgrade di form produk rank. Dihitung server (rumus checkout) dari isian yang belum disimpan;
+ * respons kosong = kategori terpilih tidak memakai upgrade.
+ */
+function setUpUpgradePreview(form) {
+    const panel = form.querySelector('[data-upgrade-preview]');
+    if (!panel) {
+        return;
+    }
+
+    const body = panel.querySelector('[data-upgrade-preview-body]');
+    const relevantField = /^(product_category_id|name|fulfillment_mode|price|discount_type|discount_value|duration_days|type_attributes\[tier\]|duration_prices\[[^\]]+\]\[(price|discount_type_\d+|discount_value)\])$/;
+    let timer;
+    let request;
+
+    const refresh = async () => {
+        request?.abort();
+        request = new AbortController();
+        const { signal } = request;
+
+        const data = new FormData();
+        new FormData(form).forEach((value, name) => {
+            if (relevantField.test(name)) {
+                data.append(name.replace(/discount_type_\d+/, 'discount_type'), value);
+            }
+        });
+        data.append('product_id', panel.dataset.productId);
+
+        try {
+            const response = await fetch(panel.dataset.upgradePreview, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value },
+                body: data,
+                signal,
+            });
+            const html = response.ok ? (await response.text()).trim() : '';
+            if (signal.aborted) {
+                return;
+            }
+
+            if (response.ok) {
+                body.innerHTML = html;
+                panel.hidden = html === '';
+            } else {
+                body.textContent = response.status === 422 ? 'Isian harga atau diskon belum valid.' : 'Proyeksi gagal dimuat. Muat ulang halaman lalu coba lagi.';
+            }
+        } catch {
+            if (!signal.aborted) {
+                body.textContent = 'Proyeksi gagal dimuat. Cek koneksimu.';
+            }
+        }
+    };
+
+    const schedule = (event) => {
+        if (relevantField.test(event.target.name ?? '')) {
+            clearTimeout(timer);
+            timer = setTimeout(refresh, 300);
+        }
+    };
+
+    form.addEventListener('input', schedule);
+    form.addEventListener('change', schedule);
+    refresh();
+}
 
 /**
  * Diskon produk admin: pilihan [data-discount-type] (tanpa / Rupiah / persen) + [data-discount-value],

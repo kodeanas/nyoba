@@ -293,6 +293,14 @@
                 'lines' => $lines,
             ])
         @endforeach
+
+        {{-- Proyeksi harga upgrade rank: dihitung server dari isian form yang belum disimpan (resources/js/app.js). --}}
+        <section class="card p-5 sm:p-6" aria-labelledby="upgrade-preview-heading" hidden
+            data-upgrade-preview="{{ route('admin.products.upgrade-preview') }}" data-product-id="{{ $product->id }}">
+            <h2 id="upgrade-preview-heading" class="font-display text-xl text-white">Proyeksi harga upgrade</h2>
+            <p class="mt-1 text-sm text-iron-400">Yang akan dibayar pemain kalau isian di form ini disimpan. Hanya untuk rank permanen.</p>
+            <div class="mt-4" data-upgrade-preview-body aria-live="polite"></div>
+        </section>
     </div>
 
     <div class="space-y-6">

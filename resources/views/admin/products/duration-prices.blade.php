@@ -30,7 +30,9 @@
                 $idPrefix = "duration-{$durationCategory->id}-{$key}";
                 $saved = $product->duration_prices[$key] ?? [];
                 $price = old("{$errorPrefix}.price", $saved['price'] ?? null);
-                $discountType = (string) old("{$errorPrefix}.discount_type", $saved['discount_type'] ?? '');
+                /** Radio bernama sama saling mencabut pilihan walau panelnya tersembunyi, jadi namanya dibedakan per kategori. */
+                $discountTypeField = "discount_type_{$durationCategory->id}";
+                $discountType = (string) old("{$errorPrefix}.{$discountTypeField}", old("{$errorPrefix}.discount_type", $saved['discount_type'] ?? ''));
                 $discountValue = old("{$errorPrefix}.discount_value", $saved['discount_value'] ?? null);
                 $commands = old("{$errorPrefix}.delivery_commands", $saved['delivery_commands'] ?? []);
                 $previewDiscount = DiscountType::tryFrom($discountType)?->discountAmount((int) $price, (int) $discountValue) ?? 0;
@@ -56,7 +58,7 @@
                             <div class="grid grid-cols-3 gap-1 rounded-lg bg-ink-950 p-1 ring-1 ring-white/10">
                                 @foreach (['' => 'Tanpa', DiscountType::Fixed->value => 'Rupiah', DiscountType::Percent->value => 'Persen'] as $typeValue => $typeLabel)
                                     <label class="cursor-pointer rounded-md px-3 py-1.5 text-center text-xs font-semibold text-iron-400 transition hover:text-white has-checked:bg-gold-400 has-checked:text-ink-950 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
-                                        <input type="radio" name="{{ $name }}[discount_type]" value="{{ $typeValue }}" class="sr-only" data-discount-type @checked($discountType === $typeValue)>
+                                        <input type="radio" name="{{ $name }}[{{ $discountTypeField }}]" value="{{ $typeValue }}" class="sr-only" data-discount-type @checked($discountType === $typeValue)>
                                         {{ $typeLabel }}
                                     </label>
                                 @endforeach

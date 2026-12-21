@@ -262,6 +262,59 @@ class RankUpgrade
     }
 
     /**
+     * Proyeksi harga upgrade untuk admin: dari tiap rank di bawah ke rank ini, dan dari rank ini ke tiap rank di atasnya.
+     * Null bila rank ini tidak punya harga Permanen atau produk custom (tidak ikut upgrade).
+     *
+     * @param  Product  $draft  rank dengan isian form yang belum disimpan
+     * @param  Product|null  $saved  rank yang sama dengan harga tersimpan, untuk pembanding
+     * @return array{from: list<array{rank: Product, quote: PurchaseQuote, savedPrice: int|null}>, to: list<array{rank: Product, quote: PurchaseQuote, savedPrice: int|null}>}|null
+     */
+    public function previewFor(Product $draft, ?Product $saved = null): ?array
+    {
+        if (! $this->isUpgradeRank($draft)) {
+            return null;
+        }
+
+        $others = $this->rankProductsOf($draft->category)
+            ->filter(fn (Product $rank): bool => $rank->id !== $draft->id && $this->isUpgradeRank($rank))
+            ->sortBy(fn (Product $rank): int => $rank->rankTier());
+
+        return [
+            'from' => $others->filter(fn (Product $rank): bool => $rank->rankTier() < $draft->rankTier())
+                ->map(fn (Product $rank): array => [
+                    'rank' => $rank,
+                    'quote' => $this->upgradeQuote($rank, $draft),
+                    'savedPrice' => $saved === null ? null : $this->upgradeQuote($rank, $saved)?->price,
+                ])->values()->all(),
+            'to' => $others->filter(fn (Product $rank): bool => $rank->rankTier() > $draft->rankTier())
+                ->map(fn (Product $rank): array => [
+                    'rank' => $rank,
+                    'quote' => $this->upgradeQuote($draft, $rank),
+                    'savedPrice' => $saved === null ? null : $this->upgradeQuote($saved, $rank)?->price,
+                ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Harga upgrade permanen dari satu rank ke rank lain. Null bila bukan kenaikan atau salah satunya tidak ikut upgrade.
+     */
+    private function upgradeQuote(Product $from, Product $to): ?PurchaseQuote
+    {
+        if (! $this->isUpgradeRank($from) || ! $this->isUpgradeRank($to) || $from->rankTier() >= $to->rankTier()) {
+            return null;
+        }
+
+        return $this->quote($to, $this->permanentOptionOf($to), new RankStanding($from, $from->rankTier()));
+    }
+
+    private function isUpgradeRank(Product $product): bool
+    {
+        $permanentOption = $this->permanentOptionOf($product);
+
+        return ! $product->isCustom() && $permanentOption !== null && $permanentOption->price > 0;
+    }
+
+    /**
      * Satu upgrade nyata untuk penjelasan di store. Diutamakan rank milik pemain → produk yang dibuka; selain itu
      * dua rank berurutan dari produk yang dijual, diutamakan rank tujuan yang sedang diskon. Null bila upgrade belum aktif atau tidak ada pasangan rank permanen.
      *

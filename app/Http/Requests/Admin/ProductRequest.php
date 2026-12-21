@@ -414,6 +414,7 @@ class ProductRequest extends FormRequest
 
     /**
      * Baris harga per durasi: isian kosong jadi null, command "satu per baris" jadi array.
+     * Jenis diskon dari form bernama "discount_type_{id kategori}" (lihat admin/products/duration-prices.blade.php).
      *
      * @return array<string, array{price: mixed, discount_type: mixed, discount_value: mixed, delivery_commands: list<string>}>
      */
@@ -423,11 +424,12 @@ class ProductRequest extends FormRequest
 
         foreach ((array) $this->input('duration_prices', []) as $key => $row) {
             $row = (array) $row;
-            $hasDiscountType = filled($row['discount_type'] ?? null);
+            $discountType = $row['discount_type_'.$this->integer('product_category_id')] ?? $row['discount_type'] ?? null;
+            $hasDiscountType = filled($discountType);
 
             $rows[(string) $key] = [
                 'price' => filled($row['price'] ?? null) ? $row['price'] : null,
-                'discount_type' => $hasDiscountType ? $row['discount_type'] : null,
+                'discount_type' => $hasDiscountType ? $discountType : null,
                 'discount_value' => $hasDiscountType && filled($row['discount_value'] ?? null) ? $row['discount_value'] : null,
                 'delivery_commands' => $this->splitLines($row['delivery_commands'] ?? null),
             ];

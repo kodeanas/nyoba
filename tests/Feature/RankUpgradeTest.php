@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\FulfillmentMode;
 use App\Http\Controllers\StoreAccessController;
 use App\Models\MinecraftPlayer;
 use App\Models\Order;
@@ -254,6 +255,24 @@ class RankUpgradeTest extends TestCase
         $this->rankCategory->update(['upgrade_enabled' => false]);
 
         $this->actingAsPlayer()->get($this->crescent->storeUrl())->assertOk()->assertDontSee('cara-upgrade');
+    }
+
+    public function test_custom_rank_also_deducts_the_owned_rank(): void
+    {
+        $this->crescent->update(['fulfillment_mode' => FulfillmentMode::Manual, 'custom_fields' => []]);
+        $this->reportGroups(['noctis']);
+
+        $this->actingAsPlayer()->get($this->crescent->storeUrl())
+            ->assertOk()
+            ->assertSee('data-expected-price="33000"', false)
+            ->assertSee('Harga untukmu: Noctis ke Crescent');
+
+        $this->actingAsPlayer()
+            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33_000])
+            ->assertSessionHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertSame([33_000, 23_000, 'Potongan Noctis', null], [$order->price, $order->upgrade_credit, $order->credit_label, $order->delivery_commands]);
     }
 
     public function test_highest_permanent_rank_closes_every_rank_and_purchases_are_refused(): void

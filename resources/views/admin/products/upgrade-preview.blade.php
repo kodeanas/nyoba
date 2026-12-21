@@ -13,7 +13,7 @@
 
 @if ($category->usesRankUpgrade())
     @if ($preview === null)
-        <p class="text-sm text-iron-400">{{ $draft->isCustom() ? 'Produk custom selalu dijual harga penuh, tanpa potongan rank lama.' : 'Isi harga Permanen dulu untuk melihat harga upgrade-nya.' }}</p>
+        <p class="text-sm text-iron-400">Isi harga Permanen dulu untuk melihat harga upgrade-nya.</p>
     @else
         @unless ($isUpgradeActive)
             <p class="mb-4 rounded-lg bg-gold-500/10 px-3 py-2 text-sm text-gold-200">Plugin belum pernah mengirim data rank pemain, jadi untuk sekarang semua pemain masih membayar harga penuh.</p>

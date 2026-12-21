@@ -71,7 +71,7 @@ class StoreController extends Controller
             'category' => $category,
             'product' => $product,
             'standing' => $standing,
-            'upgradeExample' => $product->isCustom() ? null : $rankUpgrade->exampleQuote($category, $categoryProducts, $standing, $product),
+            'upgradeExample' => $rankUpgrade->exampleQuote($category, $categoryProducts, $standing, $product),
             'quotes' => $rankUpgrade->quotesForPlayer($product, $player),
             'purchaseCount' => $product->purchase_limit === null ? 0 : Order::countPurchasesTowardsLimit($player, $product),
             'categoryProductCount' => $categoryProducts->count(),

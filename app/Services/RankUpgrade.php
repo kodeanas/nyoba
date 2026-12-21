@@ -153,10 +153,6 @@ class RankUpgrade
 
     public function quoteFor(Product $product, ProductOption $option, ?Player $player): PurchaseQuote
     {
-        if ($product->isCustom()) {
-            return PurchaseQuote::fullPrice($option);
-        }
-
         if ($product->isBundle()) {
             return $this->bundleQuote($product, $option, $player);
         }
@@ -226,13 +222,14 @@ class RankUpgrade
     /**
      * Harga satu pilihan: tercakup rank milik pemain → ditutup; Permanen di atas rank milik pemain → bayar selisih
      * (harga normal dikurangi nilai rank lama dulu, baru diskon dari sisanya); selain itu harga normal dikurangi diskon.
-     * Pilihan Permanen di kategori upgrade selalu menghapus rank permanen di bawahnya. Produk custom selalu harga penuh.
+     * Pilihan Permanen di kategori upgrade selalu menghapus rank permanen di bawahnya. Rank custom dihitung sama, tapi
+     * command-nya tidak dijalankan: admin yang memberi rank baru dan mencabut rank lama.
      */
     public function quote(Product $product, ProductOption $option, RankStanding $standing): PurchaseQuote
     {
         $category = $product->category;
 
-        if (! $category->usesRankUpgrade() || $product->isCustom()) {
+        if (! $category->usesRankUpgrade()) {
             return PurchaseQuote::fullPrice($option);
         }
 
@@ -263,7 +260,7 @@ class RankUpgrade
 
     /**
      * Proyeksi harga upgrade untuk admin: dari tiap rank di bawah ke rank ini, dan dari rank ini ke tiap rank di atasnya.
-     * Null bila rank ini tidak punya harga Permanen atau produk custom (tidak ikut upgrade).
+     * Null bila rank ini tidak punya harga Permanen.
      *
      * @param  Product  $draft  rank dengan isian form yang belum disimpan
      * @param  Product|null  $saved  rank yang sama dengan harga tersimpan, untuk pembanding
@@ -311,7 +308,7 @@ class RankUpgrade
     {
         $permanentOption = $this->permanentOptionOf($product);
 
-        return ! $product->isCustom() && $permanentOption !== null && $permanentOption->price > 0;
+        return $permanentOption !== null && $permanentOption->price > 0;
     }
 
     /**
@@ -327,7 +324,7 @@ class RankUpgrade
         }
 
         $ranks = $products
-            ->filter(fn (Product $product): bool => ! $product->isCustom() && $this->permanentOptionOf($product) !== null)
+            ->filter(fn (Product $product): bool => $this->permanentOptionOf($product) !== null)
             ->sortBy(fn (Product $product): int => $product->rankTier())
             ->values();
         $nextRank = $target !== null && ! $standing->covers($target) ? $ranks->firstWhere('id', $target->id) : null;

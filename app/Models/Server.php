@@ -4,11 +4,11 @@ namespace App\Models;
 
 use Database\Factories\ServerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Route;
 
 /**
  * Server Minecraft di Evertale Network (EvertaleMC, JackalsID, MythRavenMC, ClutchPvP).
@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\Route;
 #[Fillable([
     'slug', 'name', 'logo_path', 'accent_color', 'address', 'bedrock_port', 'versions', 'modes',
     'tagline', 'subtitle', 'description', 'is_coming_soon', 'is_hidden', 'is_maintenance', 'maintenance_message', 'maintenance_until', 'sort_order', 'rules_intro', 'rules_updated_at',
+    'webbridge_secret', 'webbridge_store_secret', 'players_synced_at', 'ranks_synced_at',
 ])]
+#[Hidden(['webbridge_secret', 'webbridge_store_secret'])]
 class Server extends Model
 {
     /** @use HasFactory<ServerFactory> */
@@ -34,6 +36,10 @@ class Server extends Model
             'bedrock_port' => 'integer',
             'sort_order' => 'integer',
             'rules_updated_at' => 'datetime',
+            'webbridge_secret' => 'encrypted',
+            'webbridge_store_secret' => 'encrypted',
+            'players_synced_at' => 'datetime',
+            'ranks_synced_at' => 'datetime',
         ];
     }
 
@@ -41,11 +47,75 @@ class Server extends Model
     public const IMAGE_DIRECTORY = 'servers';
 
     /**
-     * Server yang sedang punya website sendiri (EvertaleMC). Dimuat sekali per request untuk layout.
+     * Server utama: dipakai bila halaman tidak berada di bawah /{server} (landing, halaman legal, 404),
+     * dan memakai secret plugin dari .env bila secret di panel masih kosong (server ini sudah memakai plugin sebelum multi-server).
+     */
+    public const PRIMARY_SLUG = 'evertalemc';
+
+    /** Nama plugin => [kolom secret di tabel servers, key config .env untuk server utama]. */
+    public const WEBBRIDGE_SECRETS = [
+        'statistic' => ['webbridge_secret', 'services.webbridge.secret'],
+        'store' => ['webbridge_store_secret', 'services.webbridge.store_secret'],
+    ];
+
+    private const CURRENT_BINDING = 'server.current';
+
+    /**
+     * Server yang sedang dibuka: dari URL publik /{server}, server yang dikelola di panel admin,
+     * atau server pengirim kiriman plugin. Selain itu server utama.
      */
     public static function current(): ?self
     {
-        return once(fn (): ?self => static::query()->where('slug', 'evertalemc')->first());
+        if (app()->bound(self::CURRENT_BINDING)) {
+            return app(self::CURRENT_BINDING);
+        }
+
+        return once(fn (): ?self => static::query()->where('slug', self::PRIMARY_SLUG)->first());
+    }
+
+    /**
+     * Server halaman /{server} yang sedang dibuka (selalu ada di dalam route server.*).
+     */
+    public static function currentOrFail(): self
+    {
+        return static::current() ?? abort(404);
+    }
+
+    public static function setCurrent(self $server): void
+    {
+        app()->instance(self::CURRENT_BINDING, $server);
+    }
+
+    /**
+     * Website server ini bisa dibuka pengunjung (tidak Coming Soon dan tidak disembunyikan).
+     */
+    public function isPublic(): bool
+    {
+        return ! $this->is_coming_soon && ! $this->is_hidden;
+    }
+
+    /**
+     * Secret plugin ("statistic" = EvertaleWebStatistic, "store" = EvertaleStore). Kosong = plugin server ini belum bisa mengirim data.
+     */
+    public function webbridgeSecret(string $plugin): string
+    {
+        [$column, $legacyConfigKey] = self::WEBBRIDGE_SECRETS[$plugin];
+
+        if (filled($this->{$column})) {
+            return (string) $this->{$column};
+        }
+
+        return $this->slug === self::PRIMARY_SLUG ? (string) config($legacyConfigKey) : '';
+    }
+
+    /**
+     * Secret plugin masih diambil dari .env (belum pernah dibuat dari panel).
+     */
+    public function usesEnvWebbridgeSecret(string $plugin): bool
+    {
+        [$column, $legacyConfigKey] = self::WEBBRIDGE_SECRETS[$plugin];
+
+        return blank($this->{$column}) && $this->slug === self::PRIMARY_SLUG && filled(config($legacyConfigKey));
     }
 
     /**
@@ -61,13 +131,16 @@ class Server extends Model
     }
 
     /**
-     * Beranda server ini, atau null bila belum punya website (Coming Soon / route belum ada).
+     * Beranda server ini, atau null bila website-nya belum dibuka (Coming Soon / disembunyikan).
      */
     public function homeUrl(): ?string
     {
-        $routeName = $this->slug.'.home';
+        return $this->isPublic() ? route('server.home', ['server' => $this]) : null;
+    }
 
-        return ! $this->is_coming_soon && Route::has($routeName) ? route($routeName) : null;
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
     }
 
     /**

@@ -77,8 +77,8 @@ class OrderDeliveryTest extends TestCase
 
     public function test_unacknowledged_delivery_is_offered_again_after_two_minutes(): void
     {
-        $delivery = OrderDelivery::factory()->sent(secondsAgo: 121)->create();
-        OrderDelivery::factory()->sent(secondsAgo: 30)->create();
+        $delivery = OrderDelivery::factory()->sent(secondsAgo: 121)->for(Order::factory()->for($this->server))->create();
+        OrderDelivery::factory()->sent(secondsAgo: 30)->for(Order::factory()->for($this->server))->create();
 
         $this->sendToWebBridge('deliveries/pull', $this->pullPayload())
             ->assertJsonCount(1, 'deliveries')
@@ -152,7 +152,7 @@ class OrderDeliveryTest extends TestCase
         $order = $this->placePaidOrder($this->player, $this->product(['requires_online' => true]));
 
         $this->withSession(['store_player' => ['name' => 'NalaBlu', 'edition' => 'java', 'uuid' => 'aaaa-1']])
-            ->get(route('evertalemc.orders.show', $order))
+            ->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee('Menunggu server')
             ->assertSee('hanya bisa masuk saat kamu sedang online');

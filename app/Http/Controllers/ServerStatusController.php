@@ -2,19 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Server;
 use App\Services\ServerStatus;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
- * API publik read-only status EvertaleMC (data dari plugin, sudah disaring:
- * tanpa saldo per pemain online, xuid, maupun TPS).
+ * API publik read-only status satu server (data dari plugin, sudah disaring:
+ * tanpa saldo per pemain online, xuid, maupun TPS). Server dipilih lewat ?server=slug (bawaan server utama).
  */
 class ServerStatusController extends Controller
 {
     private const API_CACHE_SECONDS = 15;
 
-    public function status(ServerStatus $serverStatus): JsonResponse
+    public function status(Request $request): JsonResponse
     {
+        $serverStatus = $this->statusOf($request);
+
         return $this->cachedJson([
             'online' => $serverStatus->isOnline(),
             'lastSeenAt' => $serverStatus->lastStatusAt()?->toIso8601String(),
@@ -32,9 +36,9 @@ class ServerStatusController extends Controller
         ]);
     }
 
-    public function economy(ServerStatus $serverStatus): JsonResponse
+    public function economy(Request $request): JsonResponse
     {
-        $economy = $serverStatus->economy();
+        $economy = $this->statusOf($request)->economy();
 
         return $this->cachedJson($economy === null ? null : [
             'total' => $economy['total'],
@@ -47,6 +51,18 @@ class ServerStatusController extends Controller
             'updatedAt' => $economy['receivedAt']->toIso8601String(),
             'stale' => $economy['isStale'],
         ]);
+    }
+
+    /**
+     * Server yang Coming Soon / disembunyikan tidak dibuka datanya.
+     */
+    private function statusOf(Request $request): ServerStatus
+    {
+        $server = Server::query()->where('slug', (string) $request->query('server', Server::PRIMARY_SLUG))->first();
+
+        abort_unless($server?->isPublic() ?? false, 404);
+
+        return ServerStatus::forServer($server);
     }
 
     /**

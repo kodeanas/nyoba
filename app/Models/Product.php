@@ -127,11 +127,14 @@ class Product extends Model
     }
 
     /**
-     * Alamat halaman detail produk di store publik.
+     * Alamat halaman detail produk di store publik server pemilik produk.
      */
     public function storeUrl(): string
     {
-        return route('evertalemc.store.product', [$this->category->slug, $this->slug]);
+        $currentServer = Server::current();
+        $server = $currentServer?->id === $this->category->server_id ? $currentServer : $this->category->server;
+
+        return route('server.store.product', ['server' => $server, 'categorySlug' => $this->category->slug, 'productSlug' => $this->slug]);
     }
 
     /**

@@ -34,18 +34,18 @@
             {{-- Navbar: 4 menu utama + dropdown Info + indikator online. Menu aktif dari prop $active. --}}
             @php
                 $navItems = [
-                    ['key' => 'beranda', 'icon' => 'home', 'label' => 'Beranda', 'url' => route('evertalemc.home')],
-                    ['key' => 'store', 'icon' => 'basket', 'label' => 'Store', 'url' => route('evertalemc.store')],
-                    ['key' => 'berita', 'icon' => 'newspaper', 'label' => 'Berita', 'url' => route('evertalemc.news.index')],
-                    ['key' => 'vote', 'icon' => 'vote', 'label' => 'Vote', 'url' => route('evertalemc.vote')],
+                    ['key' => 'beranda', 'icon' => 'home', 'label' => 'Beranda', 'url' => route('server.home')],
+                    ['key' => 'store', 'icon' => 'basket', 'label' => 'Store', 'url' => route('server.store')],
+                    ['key' => 'berita', 'icon' => 'newspaper', 'label' => 'Berita', 'url' => route('server.news.index')],
+                    ['key' => 'vote', 'icon' => 'vote', 'label' => 'Vote', 'url' => route('server.vote')],
                 ];
 
                 /** url null = halaman belum dibuat, tampil sebagai "Segera". */
                 $infoItems = [
-                    ['key' => 'rules', 'icon' => 'gavel', 'label' => 'Rules', 'url' => route('evertalemc.rules')],
+                    ['key' => 'rules', 'icon' => 'gavel', 'label' => 'Rules', 'url' => route('server.rules')],
                     ['key' => 'panduan', 'icon' => 'book', 'label' => 'Panduan', 'url' => null],
                     ['key' => 'maps', 'icon' => 'map', 'label' => 'Maps', 'url' => null],
-                    ['key' => 'gallery', 'icon' => 'image', 'label' => 'Gallery', 'url' => route('evertalemc.gallery')],
+                    ['key' => 'gallery', 'icon' => 'image', 'label' => 'Gallery', 'url' => route('server.gallery')],
                 ];
                 $isInfoActive = in_array($active, array_column($infoItems, 'key'), true);
 
@@ -207,8 +207,8 @@
                     <div>
                         <h3 class="font-display text-xl text-gold-300">Toko</h3>
                         <ul class="mt-3 space-y-2 text-sm">
-                            <li><a href="{{ route('evertalemc.orders.index') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="cart" /> Pesanan Saya</a></li>
-                            <li><a href="{{ route('evertalemc.store') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="basket" /> Semua Produk</a></li>
+                            <li><a href="{{ route('server.orders.index') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="cart" /> Pesanan Saya</a></li>
+                            <li><a href="{{ route('server.store') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="basket" /> Semua Produk</a></li>
                         </ul>
                     </div>
                     @if ($socialLinks !== [])
@@ -227,7 +227,7 @@
                             @foreach ($footerVoteSites as $footerVoteSite)
                                 <li><a href="{{ $footerVoteSite->vote_url }}" target="_blank" rel="noopener" class="flex items-center gap-2 hover:text-white"><x-icon name="vote" /> {{ $footerVoteSite->name }}</a></li>
                             @endforeach
-                            <li><a href="{{ route('evertalemc.vote') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="arrow-right" /> Semua situs vote</a></li>
+                            <li><a href="{{ route('server.vote') }}" class="flex items-center gap-2 hover:text-white"><x-icon name="arrow-right" /> Semua situs vote</a></li>
                         </ul>
                     </div>
                     <div>

@@ -1,5 +1,5 @@
 {{--
-    Gallery EvertaleMC gaya profil Instagram: grid kotak 3 kolom (terbaru di kiri atas), filter album, klik = postingan terbuka di pop up.
+    Gallery server gaya profil Instagram: grid kotak 3 kolom (terbaru di kiri atas), filter album, klik = postingan terbuka di pop up.
     Pop up dimuat saat diklik (?partial=1). Bila halaman dibuka lewat link postingan, pop up-nya ikut dirender & langsung terbuka.
     @var \App\Models\Server $server
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\GalleryAlbum> $albums
@@ -12,10 +12,10 @@
     use App\Models\Setting;
 
     $networkIconUrl = Setting::imageUrl(Setting::NETWORK_ICON);
-    $galleryUrl = route('evertalemc.gallery', array_filter(['album' => $selectedAlbum?->slug, 'page' => $posts->currentPage() > 1 ? $posts->currentPage() : null]));
+    $galleryUrl = route('server.gallery', array_filter(['album' => $selectedAlbum?->slug, 'page' => $posts->currentPage() > 1 ? $posts->currentPage() : null]));
 @endphp
 
-<x-layouts.app title="Gallery — EvertaleMC" active="gallery">
+<x-layouts.app :title="'Gallery — '.\App\Models\Server::current()?->name" active="gallery">
     <div class="mx-auto max-w-4xl px-4 pt-6 pb-16" data-gallery data-gallery-url="{{ $galleryUrl }}">
         {{-- Header profil ala Instagram --}}
         <header class="flex items-center gap-5 sm:gap-10 sm:px-6">
@@ -37,7 +37,7 @@
         <nav class="-mx-4 mt-8 flex gap-2 overflow-x-auto border-t border-white/8 px-4 pt-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:justify-center sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="Filter album">
             @foreach ([null, ...$albums] as $album)
                 @php $isSelected = $album?->id === $selectedAlbum?->id; @endphp
-                <a href="{{ route('evertalemc.gallery', array_filter(['album' => $album?->slug])) }}" @if ($isSelected) aria-current="page" @endif
+                <a href="{{ route('server.gallery', array_filter(['album' => $album?->slug])) }}" @if ($isSelected) aria-current="page" @endif
                     class="shrink-0 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-sm font-semibold text-iron-200 transition hover:border-white/25 hover:text-white aria-[current=page]:border-gold-400 aria-[current=page]:bg-gold-400 aria-[current=page]:text-ink-950">
                     {{ $album?->name ?? 'Semua' }}
                 </a>
@@ -51,7 +51,7 @@
             <div class="mt-4 grid grid-cols-3 gap-1 sm:gap-3">
                 @foreach ($posts as $post)
                     @php $cover = $post->cover; @endphp
-                    <a href="{{ route('evertalemc.gallery.show', $post) }}" class="group relative aspect-square overflow-hidden bg-ink-900 focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:outline-none sm:rounded-xl"
+                    <a href="{{ route('server.gallery.show', $post) }}" class="group relative aspect-square overflow-hidden bg-ink-900 focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:outline-none sm:rounded-xl"
                         data-gallery-item data-gallery-open="gallery-post-{{ $post->id }}" aria-label="Buka postingan, {{ $post->published_at->diffForHumans() }}">
                         @if ($cover)
                             <img src="{{ $cover->thumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover">

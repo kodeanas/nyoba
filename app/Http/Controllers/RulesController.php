@@ -12,11 +12,11 @@ class RulesController extends Controller
 {
     public function __invoke(): View
     {
-        $server = Server::current();
+        $server = Server::currentOrFail();
 
         return view('rules', [
             'server' => $server,
-            'sections' => $server?->ruleSections()->active()->ordered()->get() ?? collect(),
+            'sections' => $server->ruleSections()->active()->ordered()->get(),
         ]);
     }
 }

@@ -8,7 +8,7 @@
     use App\Models\VoteSite;
 @endphp
 
-<x-layouts.app title="Vote — EvertaleMC" active="vote">
+<x-layouts.app :title="'Vote — '.\App\Models\Server::current()?->name" active="vote">
     <div class="mx-auto max-w-6xl px-4 pt-6 pb-16">
         <p class="text-xs font-bold uppercase tracking-[0.25em] text-emerald-400">{{ $server->name }}</p>
         <h1 class="font-display text-4xl text-white sm:text-5xl">Vote Server</h1>

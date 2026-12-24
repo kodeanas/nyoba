@@ -31,7 +31,7 @@ class RulesPageTest extends TestCase
         RuleSection::factory()->for($this->evertale)->text('Buka tiket di **Discord**.')->create(['title' => 'Banding', 'sort_order' => 3]);
         RuleSection::factory()->for($this->evertale)->inactive()->create(['title' => 'Draf Tersembunyi']);
 
-        $this->get(route('evertalemc.rules'))
+        $this->get(route('server.rules'))
             ->assertOk()
             ->assertSee('Main di sini berarti setuju.')
             ->assertSeeInOrder(['Umum', 'Chat', 'Banding'])
@@ -46,7 +46,7 @@ class RulesPageTest extends TestCase
     {
         RuleSection::factory()->for($this->evertale)->text('<script>alert(1)</script> [klik](javascript:alert(1))')->create(['title' => 'Teks']);
 
-        $this->get(route('evertalemc.rules'))
+        $this->get(route('server.rules'))
             ->assertOk()
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertDontSee('javascript:alert', false);
@@ -54,7 +54,7 @@ class RulesPageTest extends TestCase
 
     public function test_empty_rules_page_still_renders(): void
     {
-        $this->get(route('evertalemc.rules'))->assertOk()->assertSee('Rules belum ditulis');
+        $this->get(route('server.rules'))->assertOk()->assertSee('Rules belum ditulis');
     }
 
     public function test_seeder_fills_the_default_rules_once(): void
@@ -66,6 +66,6 @@ class RulesPageTest extends TestCase
 
         $this->assertSame(9, $this->evertale->ruleSections()->count());
         $this->assertTrue($this->evertale->ruleSections()->where('title', 'Chat (diedit admin)')->exists());
-        $this->get(route('evertalemc.rules'))->assertOk()->assertSee('Hacked client apa pun');
+        $this->get(route('server.rules'))->assertOk()->assertSee('Hacked client apa pun');
     }
 }

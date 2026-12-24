@@ -17,7 +17,7 @@
     $inputId = 'gallery-comment-'.$post->id;
 @endphp
 
-<dialog id="gallery-post-{{ $post->id }}" data-gallery-post data-post-url="{{ route('evertalemc.gallery.show', $post) }}" @if ($autoOpen ?? false) data-gallery-autoopen @endif
+<dialog id="gallery-post-{{ $post->id }}" data-gallery-post data-post-url="{{ route('server.gallery.show', $post) }}" @if ($autoOpen ?? false) data-gallery-autoopen @endif
     aria-label="Postingan gallery"
     class="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-5xl overflow-visible bg-transparent p-0 text-white backdrop:bg-ink-950/85 backdrop:backdrop-blur-sm">
     <div class="grid max-h-[92dvh] overflow-hidden rounded-2xl bg-ink-900 ring-1 ring-white/10 md:grid-cols-[minmax(0,1fr)_22rem]">
@@ -111,7 +111,7 @@
 
             <div class="border-t border-white/8 px-4 py-3">
                 <div class="flex items-center gap-4">
-                    <form method="POST" action="{{ route('evertalemc.gallery.like', $post) }}" data-gallery-like-form>
+                    <form method="POST" action="{{ route('server.gallery.like', $post) }}" data-gallery-like-form>
                         @csrf
                         <button type="submit" class="group block text-iron-100 transition hover:text-white" aria-pressed="{{ $post->liked_by_player ? 'true' : 'false' }}" aria-label="Suka">
                             <x-icon name="heart" class="size-6 transition group-aria-pressed:scale-110 group-aria-pressed:fill-red-500 group-aria-pressed:text-red-500" />
@@ -131,11 +131,11 @@
             @if (! $commentsOpen)
                 <p class="flex items-center gap-2 border-t border-white/8 px-4 py-3 text-sm text-iron-400"><x-icon name="ban" class="size-4" /> Komentar untuk postingan ini sudah ditutup.</p>
             @elseif ($player === null)
-                <a href="{{ route('evertalemc.gallery.sign-in', $post) }}" class="flex items-center justify-between gap-2 border-t border-white/8 px-4 py-3 text-sm text-iron-300 transition hover:text-white">
+                <a href="{{ route('server.gallery.sign-in', $post) }}" class="flex items-center justify-between gap-2 border-t border-white/8 px-4 py-3 text-sm text-iron-300 transition hover:text-white">
                     Masukkan nickname untuk like & komentar <x-icon name="arrow-right" class="size-4 text-gold-300" />
                 </a>
             @else
-                <form method="POST" action="{{ route('evertalemc.gallery.comments.store', $post) }}" class="border-t border-white/8 px-4 py-3" novalidate data-gallery-comment-form>
+                <form method="POST" action="{{ route('server.gallery.comments.store', $post) }}" class="border-t border-white/8 px-4 py-3" novalidate data-gallery-comment-form>
                     @csrf
                     <input type="hidden" name="{{ StoreNewsCommentRequest::TIMESTAMP_FIELD }}" value="{{ $formToken }}">
                     <input type="hidden" name="parent_id" value="" data-gallery-parent-input>

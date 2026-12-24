@@ -66,10 +66,10 @@ class TripayOrderPaymentTest extends TestCase
             'qr_url' => 'https://tripay.co.id/qr/DEV-T123', 'qr_string' => '000201010212', 'fee_merchant' => 1_100,
         ]])]);
 
-        $response = $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'sultan']));
+        $response = $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'sultan']));
 
         $order = Order::query()->sole();
-        $response->assertRedirect(route('evertalemc.orders.show', $order));
+        $response->assertRedirect(route('server.orders.show', ['server' => $order->server, 'order' => $order]));
 
         $this->assertSame([PaymentGateway::Tripay, OrderStatus::AwaitingPayment], [$order->gateway, $order->status]);
         $this->assertSame(['DEV-T123', 'https://tripay.co.id/qr/DEV-T123', 'sandbox', null], [$order->gateway_transaction_id, $order->qr_url, $order->gateway_mode, $order->snap_token]);
@@ -93,10 +93,10 @@ class TripayOrderPaymentTest extends TestCase
         $order = $this->tripayOrder();
         $this->fakeDetailApi($order, 'UNPAID');
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee($order->qr_url, false)
-            ->assertSee(route('evertalemc.orders.status', $order), false)
+            ->assertSee(route('server.orders.status', ['server' => $order->server, 'order' => $order]), false)
             ->assertDontSee('data-snap-checkout', false);
     }
 
@@ -105,9 +105,9 @@ class TripayOrderPaymentTest extends TestCase
         $this->product();
         Http::fake([self::CREATE_URL => Http::response(['success' => false, 'message' => 'Payment channel is not enabled'], 400)]);
 
-        $this->actingAsPlayer($this->player)->from(route('evertalemc.store'))
-            ->post(route('evertalemc.store.purchase', ['tags', 'sultan']))
-            ->assertRedirect(route('evertalemc.store'))
+        $this->actingAsPlayer($this->player)->from(route('server.store'))
+            ->post(route('server.store.purchase', ['tags', 'sultan']))
+            ->assertRedirect(route('server.store'))
             ->assertSessionHas('error');
 
         $this->assertSame(OrderStatus::Cancelled, Order::query()->sole()->status);
@@ -119,7 +119,7 @@ class TripayOrderPaymentTest extends TestCase
         Order::factory()->for($this->player)->awaitingPayment()->create(['product_id' => $product->id, 'price' => 50_000]);
         Http::fake([self::CREATE_URL => Http::response(['success' => true, 'data' => ['reference' => 'DEV-T9', 'status' => 'UNPAID', 'qr_url' => 'https://tripay.co.id/qr/DEV-T9']])]);
 
-        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'sultan']));
+        $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'sultan']));
 
         $this->assertSame(2, Order::query()->count());
         $this->assertSame('DEV-T9', Order::query()->latest('id')->first()->gateway_transaction_id);
@@ -206,9 +206,9 @@ class TripayOrderPaymentTest extends TestCase
         $order = $this->tripayOrder();
         $this->fakeDetailApi($order, 'PAID');
 
-        $this->actingAsPlayer(Player::factory()->create())->getJson(route('evertalemc.orders.status', $order))->assertNotFound();
+        $this->actingAsPlayer(Player::factory()->create())->getJson(route('server.orders.status', ['server' => $order->server, 'order' => $order]))->assertNotFound();
 
-        $this->actingAsPlayer($this->player)->getJson(route('evertalemc.orders.status', $order))
+        $this->actingAsPlayer($this->player)->getJson(route('server.orders.status', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertExactJson(['status' => OrderStatus::Pending->value]);
     }

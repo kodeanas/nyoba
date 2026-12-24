@@ -74,10 +74,10 @@ class AdminPanelTest extends TestCase
     {
         $publicResponses = [
             $this->get(route('landing')),
-            $this->get(route('evertalemc.home')),
-            $this->get(route('evertalemc.store')),
+            $this->get(route('server.home')),
+            $this->get(route('server.store')),
             $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'Steve', 'edition' => 'java']])
-                ->get(route('evertalemc.store')),
+                ->get(route('server.store')),
         ];
 
         foreach ($publicResponses as $response) {

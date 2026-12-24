@@ -1,5 +1,6 @@
 {{--
-    Status koneksi plugin EvertaleWebStatistic + performa server EvertaleMC (khusus admin).
+    Status koneksi plugin EvertaleWebStatistic + performa server yang sedang dikelola (khusus admin).
+    @var \App\Models\Server $server
     @var \App\Services\ServerStatus $serverStatus
     @var array{tps: ?float, mspt: ?float, uptimeSeconds: ?int}|null $performance
     @var array{total: ?float, receivedAt: \Illuminate\Support\Carbon, isStale: bool, lastResyncAt: ?\Illuminate\Support\Carbon, cacheEntries: ?int}|null $economy
@@ -33,9 +34,15 @@
         ['label' => 'Data status', 'interval' => 'tiap 60 detik', 'health' => $health['status']],
         ['label' => 'Data ekonomi', 'interval' => 'tiap 5 menit', 'health' => $health['economy']],
     ];
+
+    /** Secret plugin server ini (lihat Server::webbridgeSecret). */
+    $secretRows = [
+        ['plugin' => 'statistic', 'label' => 'secret EvertaleWebStatistic', 'env' => 'WEBBRIDGE_SECRET', 'missing' => 'semua kiriman status, ekonomi, dan sinkron pemain dari server ini ditolak.'],
+        ['plugin' => 'store', 'label' => 'secret EvertaleStore (pengiriman pesanan)', 'env' => 'WEBBRIDGE_STORE_SECRET', 'missing' => 'plugin pengiriman di server ini tidak bisa mengambil pesanan.'],
+    ];
 @endphp
 
-<x-layouts.admin title="Status Server" active="server-status" description="Data server EvertaleMC dari plugin EvertaleWebStatistic. TPS dan uptime hanya terlihat di sini.">
+<x-layouts.admin title="Status Server" active="server-status" description="Data {{ $server->name }} dari plugin EvertaleWebStatistic di server itu. TPS dan uptime hanya terlihat di sini.">
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="card p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-iron-500">Server</p>
@@ -107,7 +114,7 @@
 
         <section class="card p-5 sm:p-6" aria-labelledby="sinkron-pemain">
             <h2 id="sinkron-pemain" class="font-display text-xl text-white">Cek nickname store</h2>
-            <p class="mt-1 text-sm text-iron-400">Nickname di store harus pernah join EvertaleMC. Data dikirim plugin saat server start dan dari setiap kiriman status.</p>
+            <p class="mt-1 text-sm text-iron-400">Nickname di store {{ $server->name }} harus pernah join {{ $server->name }}. Data dikirim plugin saat server start dan dari setiap kiriman status.</p>
             <dl class="mt-4 space-y-2 text-sm">
                 <div class="flex justify-between gap-3">
                     <dt class="text-iron-400">Status</dt>
@@ -190,7 +197,10 @@
 
         <section class="card p-5 sm:p-6" aria-labelledby="pengaturan-plugin">
             <h2 id="pengaturan-plugin" class="font-display text-xl text-white">Pengaturan plugin</h2>
-            <p class="mt-1 text-sm text-iron-400">Isi di <code class="font-mono text-iron-200">config.yml</code> EvertaleWebStatistic, lalu jalankan <code class="font-mono text-iron-200">/webbridge reload</code>.</p>
+            <p class="mt-1 text-sm text-iron-400">
+                Untuk plugin di server <span class="font-semibold text-iron-200">{{ $server->name }}</span>. Isi di <code class="font-mono text-iron-200">config.yml</code> plugin, lalu jalankan reload
+                (<code class="font-mono text-iron-200">/webbridge reload</code>). Endpoint-nya sama untuk semua server; website mengenali server dari secret-nya.
+            </p>
 
             <p class="admin-label mt-5">endpoint</p>
             <div class="flex items-center gap-2">
@@ -200,19 +210,30 @@
                 </button>
             </div>
 
-            <p class="admin-label mt-5">secret</p>
-            @if ($isSecretConfigured)
-                <p class="text-sm text-iron-200">Sudah diisi di server (<code class="font-mono">WEBBRIDGE_SECRET</code>). Isi plugin dengan nilai yang sama persis.</p>
-            @else
-                <p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300"><code class="font-mono">WEBBRIDGE_SECRET</code> belum diisi di environment, jadi semua kiriman plugin ditolak.</p>
-            @endif
-
-            <p class="admin-label mt-5">secret plugin pengiriman (EvertaleStore)</p>
-            @if ($isStoreSecretConfigured)
-                <p class="text-sm text-iron-200">Sudah diisi (<code class="font-mono">WEBBRIDGE_STORE_SECRET</code>). Harus berbeda dari secret statistik.</p>
-            @else
-                <p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300"><code class="font-mono">WEBBRIDGE_STORE_SECRET</code> belum diisi, jadi plugin pengiriman tidak bisa mengambil pesanan.</p>
-            @endif
+            @foreach ($secretRows as $secretRow)
+                @php($secret = $server->webbridgeSecret($secretRow['plugin']))
+                <p class="admin-label mt-5">{{ $secretRow['label'] }}</p>
+                @if ($server->usesEnvWebbridgeSecret($secretRow['plugin']))
+                    <p class="text-sm text-iron-200">Memakai <code class="font-mono">{{ $secretRow['env'] }}</code> dari environment. Isi plugin dengan nilai yang sama persis.</p>
+                @elseif ($secret !== '')
+                    <div class="flex items-center gap-2">
+                        <code class="min-w-0 flex-1 truncate rounded bg-ink-950 px-3 py-2 font-mono text-sm text-iron-200 blur-sm transition hover:blur-none focus:blur-none" tabindex="0" title="Arahkan kursor untuk melihat">{{ $secret }}</code>
+                        <button type="button" data-copy="{{ $secret }}" class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/5 px-2.5 py-2 text-xs font-semibold text-iron-200 hover:bg-white/10">
+                            <x-icon name="copy" class="size-3.5" /> <span data-copy-label>Salin</span>
+                        </button>
+                    </div>
+                @else
+                    <p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">Belum dibuat, jadi {{ $secretRow['missing'] }}</p>
+                @endif
+                <form method="POST" action="{{ route('admin.server-status.secret') }}" class="mt-2"
+                    @if ($secret !== '') data-confirm-label="Buat baru" data-confirm-tone="danger" data-confirm="Secret lama {{ $server->name }} langsung tidak berlaku. Plugin harus diisi secret baru dulu supaya bisa terhubung lagi. Lanjutkan?" @endif>
+                    @csrf
+                    <input type="hidden" name="plugin" value="{{ $secretRow['plugin'] }}">
+                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-iron-200 hover:bg-white/10">
+                        <x-icon name="shield" class="size-3.5" /> {{ $secret === '' ? 'Buat secret' : 'Buat secret baru' }}
+                    </button>
+                </form>
+            @endforeach
         </section>
     </div>
 </x-layouts.admin>

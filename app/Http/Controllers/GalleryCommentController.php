@@ -9,6 +9,7 @@ use App\Models\GalleryComment;
 use App\Models\GalleryPost;
 use App\Models\NewsComment;
 use App\Models\Player;
+use App\Models\Server;
 use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +31,7 @@ class GalleryCommentController extends Controller
 
     public function store(StoreGalleryCommentRequest $request, GalleryPost $galleryPost): JsonResponse|RedirectResponse
     {
-        abort_unless($galleryPost->isPublished(), 404);
+        abort_unless($galleryPost->isPublished() && $galleryPost->server_id === Server::currentOrFail()->id, 404);
 
         $player = StoreAccessController::currentPlayer($request);
 
@@ -46,7 +47,7 @@ class GalleryCommentController extends Controller
         if ($rejection !== null) {
             return $request->expectsJson()
                 ? response()->json(['message' => $rejection], 422)
-                : redirect()->route('evertalemc.gallery.show', $galleryPost)->withErrors(['body' => $rejection])->withInput();
+                : redirect()->route('server.gallery.show', $galleryPost)->withErrors(['body' => $rejection])->withInput();
         }
 
         $holdReason = NewsComment::holdReasonFor($body, Setting::list(Setting::BANNED_WORDS));
@@ -69,7 +70,7 @@ class GalleryCommentController extends Controller
             : 'Komentarmu sudah terkirim.';
 
         if (! $request->expectsJson()) {
-            return redirect()->route('evertalemc.gallery.show', $galleryPost)->with('status', $message);
+            return redirect()->route('server.gallery.show', $galleryPost)->with('status', $message);
         }
 
         return response()->json([
@@ -85,7 +86,7 @@ class GalleryCommentController extends Controller
      */
     public function signIn(Request $request, GalleryPost $galleryPost): RedirectResponse
     {
-        abort_unless($galleryPost->isPublished(), 404);
+        abort_unless($galleryPost->isPublished() && $galleryPost->server_id === Server::currentOrFail()->id, 404);
 
         return $this->redirectToNicknameGate($request, $galleryPost);
     }
@@ -148,10 +149,10 @@ class GalleryCommentController extends Controller
 
     private function redirectToNicknameGate(Request $request, GalleryPost $galleryPost): JsonResponse|RedirectResponse
     {
-        $request->session()->put('url.intended', route('evertalemc.gallery.show', $galleryPost));
+        $request->session()->put('url.intended', route('server.gallery.show', $galleryPost));
 
         return $request->expectsJson()
-            ? response()->json(['redirect' => route('evertalemc.store')], 401)
-            : redirect()->route('evertalemc.store');
+            ? response()->json(['redirect' => route('server.store')], 401)
+            : redirect()->route('server.store');
     }
 }

@@ -7,8 +7,8 @@ use App\Http\Middleware\VerifyWebBridgeSignature;
 use Illuminate\Support\Facades\Route;
 
 /*
-| Plugin EvertaleWebStatistic (server EvertaleMC) → website. Endpoint di config.yml plugin: https://<domain>/api/webbridge
-| POST wajib bertanda tangan HMAC (WEBBRIDGE_SECRET). /health dipanggil plugin tanpa tanda tangan dan tidak membuka isi data.
+| Plugin EvertaleWebStatistic & EvertaleStore (semua server; server dikenali dari secret-nya) → website. Endpoint di config.yml plugin: https://<domain>/api/webbridge
+| POST wajib bertanda tangan HMAC (secret per server, lihat VerifyWebBridgeSignature). /health dipanggil plugin tanpa tanda tangan dan tidak membuka isi data.
 */
 Route::prefix('webbridge')->name('webbridge.')->middleware('throttle:webbridge')->group(function (): void {
     Route::get('/health', [WebBridgeController::class, 'health'])->name('health');

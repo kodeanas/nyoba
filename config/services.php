@@ -49,7 +49,8 @@ return [
     ],
 
     /*
-    | Plugin server EvertaleMC → /api/webbridge/*. Masing-masing harus sama persis dengan `secret` di config.yml plugin-nya.
+    | Secret plugin server utama (EvertaleMC) → /api/webbridge/*, dipakai selama secret di panel admin (Status Server) masih kosong.
+    | Server lain membuat secret-nya di panel. Masing-masing harus sama persis dengan `secret` di config.yml plugin-nya.
     | secret: EvertaleWebStatistic (status, ekonomi, sinkron pemain). store_secret: plugin pengiriman pesanan (/deliveries/*).
     */
     'webbridge' => [

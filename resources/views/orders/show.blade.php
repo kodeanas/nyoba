@@ -19,13 +19,13 @@
     $supportWhatsappUrl = $order->supportWhatsappUrl();
 @endphp
 
-<x-layouts.app :title="'Pesanan '.$order->code.' — Store EvertaleMC'" active="store">
+<x-layouts.app :title="'Pesanan '.$order->code.' — Store '.\App\Models\Server::current()?->name" active="store">
     <div class="mx-auto max-w-3xl px-4 pt-6 pb-16">
         <nav aria-label="Breadcrumb" class="text-sm">
             <ol class="flex flex-wrap items-center gap-1.5 text-iron-400">
-                <li><a href="{{ route('evertalemc.store') }}" class="hover:text-white">Store</a></li>
+                <li><a href="{{ route('server.store') }}" class="hover:text-white">Store</a></li>
                 <li aria-hidden="true">/</li>
-                <li><a href="{{ route('evertalemc.orders.index') }}" class="hover:text-white">Pesanan saya</a></li>
+                <li><a href="{{ route('server.orders.index') }}" class="hover:text-white">Pesanan saya</a></li>
                 <li aria-hidden="true">/</li>
                 <li class="font-mono font-semibold text-white" aria-current="page">{{ $order->code }}</li>
             </ol>
@@ -51,7 +51,7 @@
                 <p class="relative mt-1 text-sm text-iron-300">{{ $order->product_name }}</p>
 
                 @if ($canBePaid && $order->gateway === PaymentGateway::Tripay)
-                    <div class="relative mx-auto mt-6 max-w-xs" data-payment-status-poll="{{ route('evertalemc.orders.status', $order) }}" data-payment-status="{{ $order->status->value }}">
+                    <div class="relative mx-auto mt-6 max-w-xs" data-payment-status-poll="{{ route('server.orders.status', $order) }}" data-payment-status="{{ $order->status->value }}">
                         @if ($order->qr_url)
                             <div class="rounded-2xl bg-white p-3">
                                 <img src="{{ $order->qr_url }}" alt="QR code QRIS untuk membayar {{ $order->formattedPrice() }}" width="300" height="300" class="mx-auto aspect-square w-full">
@@ -61,7 +61,7 @@
                         <p class="mt-2 text-xs text-iron-400">
                             Bayar sebelum <span class="font-semibold text-white">{{ $order->expires_at->format('H:i') }} WIB</span>.
                             Sudah bayar tapi status belum berubah?
-                            <a href="{{ route('evertalemc.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">Cek lagi</a>
+                            <a href="{{ route('server.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">Cek lagi</a>
                         </p>
                         @if ($order->checkout_url)
                             <a href="{{ $order->checkout_url }}" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-300 hover:underline">
@@ -77,7 +77,7 @@
                         <p class="mt-2 text-xs text-iron-400">
                             Bayar sebelum <span class="font-semibold text-white">{{ $order->expires_at->format('H:i') }} WIB</span>.
                             Sudah bayar tapi status belum berubah?
-                            <a href="{{ route('evertalemc.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">Cek lagi</a>
+                            <a href="{{ route('server.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">Cek lagi</a>
                         </p>
                         <noscript>
                             <a href="{{ $order->snap_redirect_url }}" class="mt-3 block text-sm font-semibold text-gold-300 underline">Buka halaman pembayaran</a>
@@ -86,8 +86,8 @@
                 @else
                     <p class="relative mx-auto mt-6 max-w-sm text-sm text-iron-300">
                         Pembayaran ini sudah tidak bisa dilanjutkan. Kalau belum membayar,
-                        <a href="{{ route('evertalemc.store') }}" class="font-semibold text-gold-300 hover:underline">beli lagi dari store</a>.
-                        Kalau sudah membayar, <a href="{{ route('evertalemc.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">cek lagi</a>.
+                        <a href="{{ route('server.store') }}" class="font-semibold text-gold-300 hover:underline">beli lagi dari store</a>.
+                        Kalau sudah membayar, <a href="{{ route('server.orders.show', $order) }}" class="font-semibold text-gold-300 hover:underline">cek lagi</a>.
                     </p>
                 @endif
             </section>
@@ -149,7 +149,7 @@
             <section class="mt-4 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-iron-300">
                 <p class="font-bold text-white">Pesanan dibatalkan karena tidak dibayar sampai batas waktu.</p>
                 <p class="mt-1">Tidak ada uang yang terpotong. Kalau kamu sudah terlanjur membayar, hubungi admin dengan kode <span class="font-mono font-semibold text-gold-300">{{ $order->code }}</span>.</p>
-                <a href="{{ route('evertalemc.store') }}" class="btn-block mt-3 bg-gold-400 text-sm text-ink-950"><x-icon name="basket" /> Kembali ke store</a>
+                <a href="{{ route('server.store') }}" class="btn-block mt-3 bg-gold-400 text-sm text-ink-950"><x-icon name="basket" /> Kembali ke store</a>
             </section>
         @elseif ($order->status === OrderStatus::Completed)
             <section class="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
@@ -226,7 +226,7 @@
             </dl>
         </section>
 
-        <a href="{{ route('evertalemc.orders.index') }}" class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-gold-300 hover:text-gold-200">
+        <a href="{{ route('server.orders.index') }}" class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-gold-300 hover:text-gold-200">
             Lihat semua pesanan <x-icon name="arrow-right" />
         </a>
     </div>

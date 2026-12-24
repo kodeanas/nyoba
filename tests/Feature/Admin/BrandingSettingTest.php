@@ -140,7 +140,7 @@ class BrandingSettingTest extends TestCase
     {
         Setting::put(Setting::SOCIAL_YOUTUBE_URL, 'https://www.youtube.com/@evertale');
 
-        $this->get(route('evertalemc.news.index'))
+        $this->get(route('server.news.index'))
             ->assertSee('href="https://www.youtube.com/@evertale"', false)
             ->assertDontSee('TikTok');
     }
@@ -163,7 +163,7 @@ class BrandingSettingTest extends TestCase
         $this->evertale->refresh();
         Storage::disk('public')->assertExists($this->evertale->logo_path);
 
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('Petualangan baru menunggumu!')
             ->assertSee('Gabung sekarang, gratis.')
@@ -185,7 +185,7 @@ class BrandingSettingTest extends TestCase
     public function test_coming_soon_servers_are_not_clickable_on_the_landing_page(): void
     {
         $this->get(route('landing'))
-            ->assertSee('href="'.route('evertalemc.home').'"', false)
+            ->assertSee('href="'.route('server.home').'"', false)
             ->assertSee('Masuk ke EvertaleMC')
             ->assertSee('Segera Hadir');
     }

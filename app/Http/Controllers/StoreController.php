@@ -18,13 +18,10 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Halaman store publik EvertaleMC. Isi store baru tampil setelah pemain memasukkan nickname (lihat StoreAccessController).
+ * Halaman store publik tiap server. Isi store baru tampil setelah pemain memasukkan nickname (lihat StoreAccessController).
  */
 class StoreController extends Controller
 {
-    /** Server yang store-nya sudah buka. Server lain masih Coming Soon. */
-    public const SERVER_SLUG = 'evertalemc';
-
     /** Jumlah produk lain yang ditampilkan di bawah halaman detail. */
     private const RELATED_PRODUCT_LIMIT = 3;
 
@@ -57,7 +54,7 @@ class StoreController extends Controller
         $player = StoreAccessController::currentPlayer($request);
 
         if ($player === null) {
-            return redirect()->guest(route('evertalemc.store'));
+            return redirect()->guest(route('server.store'));
         }
 
         $categoryProducts = $this->productsOf($category);
@@ -82,7 +79,7 @@ class StoreController extends Controller
 
     private function server(): Server
     {
-        return Server::query()->where('slug', self::SERVER_SLUG)->firstOrFail();
+        return Server::currentOrFail();
     }
 
     private function render(Request $request, RankUpgrade $rankUpgrade, StoreBuyers $storeBuyers, ?string $categorySlug): View

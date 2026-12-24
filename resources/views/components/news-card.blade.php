@@ -4,7 +4,7 @@
     Kartu berita (beranda & halaman daftar berita). Butuh visible_comments_count & likes_count bila ingin angka akurat.
     @var \App\Models\NewsPost $post
 --}}
-@php $url = route('evertalemc.news.show', $post); @endphp
+@php $url = route('server.news.show', $post); @endphp
 
 <article {{ $attributes->class('card overflow-hidden') }}>
     @if ($post->coverUrl())

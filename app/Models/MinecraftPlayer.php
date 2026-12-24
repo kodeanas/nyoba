@@ -4,15 +4,18 @@ namespace App\Models;
 
 use Database\Factories\MinecraftPlayerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Pemain yang pernah join EvertaleMC menurut plugin. Dipakai untuk memastikan nickname di store benar-benar ada di server.
+ * Pemain yang pernah join satu server menurut plugin server itu. Dipakai untuk memastikan nickname di store benar-benar ada di server.
+ * Satu pemain bisa tercatat di beberapa server (UUID sama, grup LuckPerms berbeda per server).
  */
-#[Fillable(['uuid', 'name', 'name_lower', 'is_bedrock', 'permanent_groups', 'groups_reported_at', 'first_join_at', 'last_seen_at'])]
+#[Fillable(['server_id', 'uuid', 'name', 'name_lower', 'is_bedrock', 'permanent_groups', 'groups_reported_at', 'first_join_at', 'last_seen_at'])]
 class MinecraftPlayer extends Model
 {
     /** @use HasFactory<MinecraftPlayerFactory> */
@@ -41,9 +44,25 @@ class MinecraftPlayer extends Model
         });
     }
 
-    public static function findByName(string $name): ?self
+    /**
+     * @return BelongsTo<Server, $this>
+     */
+    public function server(): BelongsTo
     {
-        return static::query()->where('name_lower', mb_strtolower($name))->first();
+        return $this->belongsTo(Server::class);
+    }
+
+    public static function findByName(Server $server, string $name): ?self
+    {
+        return static::query()->where('server_id', $server->id)->where('name_lower', mb_strtolower($name))->first();
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    public function scopeOnServer(Builder $query, Server $server): void
+    {
+        $query->where('server_id', $server->id);
     }
 
     /**
@@ -56,7 +75,7 @@ class MinecraftPlayer extends Model
      * @param  bool  $isFullSync  true = sinkron penuh (first_join_at ikut diperbarui); false = dari status (pemain sedang online)
      * @return int jumlah pemain valid yang disimpan
      */
-    public static function upsertFromPlugin(iterable $entries, bool $isFullSync): int
+    public static function upsertFromPlugin(Server $server, iterable $entries, bool $isFullSync): int
     {
         $now = now();
         $rows = [];
@@ -68,6 +87,8 @@ class MinecraftPlayer extends Model
             if ($row === null) {
                 continue;
             }
+
+            $row = ['server_id' => $server->id, ...$row];
 
             // Satu UUID / satu nama hanya sekali per kiriman; entri terakhir yang dipakai.
             $previousUuid = $uuidByName[$row['name_lower']] ?? null;
@@ -96,15 +117,16 @@ class MinecraftPlayer extends Model
         $rowsWithGroups = array_values(array_filter($rows, fn (array $row): bool => array_key_exists('permanent_groups', $row)));
         $rowsWithoutGroups = array_values(array_filter($rows, fn (array $row): bool => ! array_key_exists('permanent_groups', $row)));
 
-        DB::transaction(function () use ($rowsWithGroups, $rowsWithoutGroups, $updateColumns): void {
+        DB::transaction(function () use ($server, $rowsWithGroups, $rowsWithoutGroups, $updateColumns): void {
             foreach ([[$rowsWithoutGroups, $updateColumns], [$rowsWithGroups, [...$updateColumns, 'permanent_groups', 'groups_reported_at']]] as [$groupRows, $columns]) {
                 foreach (array_chunk($groupRows, 500) as $chunk) {
                     static::query()
+                        ->where('server_id', $server->id)
                         ->whereIn('name_lower', array_column($chunk, 'name_lower'))
                         ->whereNotIn('uuid', array_column($chunk, 'uuid'))
                         ->update(['name_lower' => null]);
 
-                    static::query()->upsert($chunk, ['uuid'], $columns);
+                    static::query()->upsert($chunk, ['server_id', 'uuid'], $columns);
                 }
             }
         });

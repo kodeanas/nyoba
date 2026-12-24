@@ -62,7 +62,7 @@ class GalleryTest extends TestCase
     {
         return $this->asPlayer()
             ->withServerVariables(['REMOTE_ADDR' => $ip])
-            ->postJson(route('evertalemc.gallery.comments.store', $post), $this->commentPayload($body, $overrides));
+            ->postJson(route('server.gallery.comments.store', $post), $this->commentPayload($body, $overrides));
     }
 
     public function test_grid_lists_only_published_posts_of_the_server_newest_first_with_pinned_on_top(): void
@@ -74,7 +74,7 @@ class GalleryTest extends TestCase
         $scheduled = $this->galleryPost(['published_at' => now()->addDay()]);
         $otherServer = GalleryPost::factory()->has(GalleryMedia::factory(), 'media')->create();
 
-        $response = $this->get(route('evertalemc.gallery'))->assertOk();
+        $response = $this->get(route('server.gallery'))->assertOk();
 
         $response->assertSeeInOrder([
             'data-gallery-open="gallery-post-'.$pinned->id.'"',
@@ -93,7 +93,7 @@ class GalleryTest extends TestCase
         $inAlbum = $this->galleryPost(['gallery_album_id' => $album->id]);
         $outside = $this->galleryPost();
 
-        $this->get(route('evertalemc.gallery', ['album' => 'build-pemain']))
+        $this->get(route('server.gallery', ['album' => 'build-pemain']))
             ->assertOk()
             ->assertSee('Build Pemain')
             ->assertSee('data-gallery-open="gallery-post-'.$inAlbum->id.'"', false)
@@ -108,7 +108,7 @@ class GalleryTest extends TestCase
         GalleryComment::factory()->for($post, 'post')->create(['parent_id' => $comment->id, 'body' => 'Setuju banget']);
         GalleryComment::factory()->for($post, 'post')->hidden()->create(['body' => 'Komentar tersembunyi']);
 
-        $this->get(route('evertalemc.gallery.show', [$post, 'partial' => 1]))
+        $this->get(route('server.gallery.show', [$post, 'partial' => 1]))
             ->assertOk()
             ->assertDontSee('<html', false)
             ->assertSee('id="gallery-post-'.$post->id.'"', false)
@@ -124,7 +124,7 @@ class GalleryTest extends TestCase
     {
         $post = $this->galleryPost();
 
-        $this->get(route('evertalemc.gallery.show', $post))
+        $this->get(route('server.gallery.show', $post))
             ->assertOk()
             ->assertSee('Gallery EvertaleMC')
             ->assertSee('data-gallery-autoopen', false);
@@ -132,20 +132,20 @@ class GalleryTest extends TestCase
 
     public function test_unpublished_or_foreign_posts_are_not_found(): void
     {
-        $this->get(route('evertalemc.gallery.show', $this->galleryPost(['published_at' => null])))->assertNotFound();
-        $this->get(route('evertalemc.gallery.show', GalleryPost::factory()->create()))->assertNotFound();
+        $this->get(route('server.gallery.show', $this->galleryPost(['published_at' => null])))->assertNotFound();
+        $this->get(route('server.gallery.show', GalleryPost::factory()->create()))->assertNotFound();
     }
 
     public function test_like_toggles_per_player_and_guests_are_sent_to_the_nickname_gate(): void
     {
         $post = $this->galleryPost();
 
-        $this->postJson(route('evertalemc.gallery.like', $post))
+        $this->postJson(route('server.gallery.like', $post))
             ->assertUnauthorized()
-            ->assertJson(['redirect' => route('evertalemc.store')]);
+            ->assertJson(['redirect' => route('server.store')]);
 
-        $this->asPlayer()->postJson(route('evertalemc.gallery.like', $post))->assertOk()->assertJson(['liked' => true, 'count' => 1]);
-        $this->asPlayer()->postJson(route('evertalemc.gallery.like', $post))->assertOk()->assertJson(['liked' => false, 'count' => 0]);
+        $this->asPlayer()->postJson(route('server.gallery.like', $post))->assertOk()->assertJson(['liked' => true, 'count' => 1]);
+        $this->asPlayer()->postJson(route('server.gallery.like', $post))->assertOk()->assertJson(['liked' => false, 'count' => 0]);
     }
 
     public function test_player_can_comment_and_gets_the_rendered_comment_back(): void
@@ -207,7 +207,7 @@ class GalleryTest extends TestCase
             ->assertUnprocessable()
             ->assertJson(['message' => 'Komentar untuk postingan ini sudah ditutup.']);
 
-        $this->asPlayer()->get(route('evertalemc.gallery.show', [$post, 'partial' => 1]))
+        $this->asPlayer()->get(route('server.gallery.show', [$post, 'partial' => 1]))
             ->assertSee('Komentar untuk postingan ini sudah ditutup.')
             ->assertDontSee('data-gallery-comment-form', false);
     }
@@ -239,7 +239,7 @@ class GalleryTest extends TestCase
         $this->sendComment($post, 'Terlalu cepat', [StoreNewsCommentRequest::TIMESTAMP_FIELD => Crypt::encryptString((string) now()->timestamp)])->assertUnprocessable();
 
         $this->flushSession();
-        $this->postJson(route('evertalemc.gallery.comments.store', $post), $this->commentPayload('Tamu'))
+        $this->postJson(route('server.gallery.comments.store', $post), $this->commentPayload('Tamu'))
             ->assertUnauthorized();
 
         $this->assertDatabaseCount('gallery_comments', 0);

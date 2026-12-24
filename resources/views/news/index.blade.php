@@ -7,7 +7,7 @@
     use App\NewsTag;
 @endphp
 
-<x-layouts.app :title="($selectedTag ? $selectedTag->label().' — ' : '').'Berita — EvertaleMC'" active="berita">
+<x-layouts.app :title="($selectedTag ? $selectedTag->label().' — ' : '').'Berita — '.\App\Models\Server::current()?->name" active="berita">
     <div class="mx-auto max-w-3xl px-4 pt-6 pb-16">
         <p class="text-xs font-bold uppercase tracking-[0.25em] text-amethyst-400">Evertale Network</p>
         <h1 class="font-display text-4xl text-white">Berita & Pengumuman</h1>
@@ -16,7 +16,7 @@
         <nav aria-label="Filter label" class="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
             @foreach ([null, ...NewsTag::cases()] as $tag)
                 @php $isSelected = $tag === $selectedTag; @endphp
-                <a href="{{ route('evertalemc.news.index', $tag ? ['tag' => $tag->value] : []) }}" @if ($isSelected) aria-current="page" @endif
+                <a href="{{ route('server.news.index', $tag ? ['tag' => $tag->value] : []) }}" @if ($isSelected) aria-current="page" @endif
                     @class([
                         'shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
                         'border-gold-400 bg-gold-400/10 text-gold-200' => $isSelected,

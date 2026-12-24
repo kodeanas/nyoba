@@ -1,5 +1,5 @@
 {{--
-    Store EvertaleMC (StoreController). Isi store baru tampil setelah pemain memasukkan nickname.
+    Store server (StoreController). Isi store baru tampil setelah pemain memasukkan nickname.
     @var \App\Models\Server $server
     @var array{name: string, edition: string}|null $player
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\ProductCategory> $categories  kategori aktif + products_count
@@ -96,7 +96,7 @@
     @if (! $player)
         {{-- ============ FORM NICKNAME (wajib sebelum store tampil) ============ --}}
         <div class="mx-auto max-w-lg px-4 pb-20">
-            <form method="POST" action="{{ route('evertalemc.store.access') }}" class="card p-5 sm:p-7" novalidate>
+            <form method="POST" action="{{ route('server.store.access') }}" class="card p-5 sm:p-7" novalidate>
                 @csrf
 
                 <div class="flex items-center gap-4">
@@ -195,7 +195,7 @@
                 @endif
             </div>
 
-            <a href="{{ route('evertalemc.orders.index') }}" class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-xl border-2 border-gold-400 bg-linear-to-br from-gold-900 to-ink-900 p-4 shadow-[0_0_30px_rgb(242_193_78/0.15)] transition hover:shadow-[0_0_40px_rgb(242_193_78/0.3)] sm:p-5">
+            <a href="{{ route('server.orders.index') }}" class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-xl border-2 border-gold-400 bg-linear-to-br from-gold-900 to-ink-900 p-4 shadow-[0_0_30px_rgb(242_193_78/0.15)] transition hover:shadow-[0_0_40px_rgb(242_193_78/0.3)] sm:p-5">
                 <div class="pointer-events-none absolute -top-10 -right-6 size-32 rounded-full bg-gold-400/25 blur-2xl"></div>
                 <div class="relative">
                     <p class="font-display text-2xl text-gold-gradient">Pesanan Saya</p>
@@ -219,10 +219,10 @@
                         <p class="truncate font-semibold text-white">{{ $player['name'] }}</p>
                         <p class="text-xs text-iron-400">{{ $editions[$player['edition']]['label'] }}</p>
                     </div>
-                    <a href="{{ route('evertalemc.orders.index') }}" class="flex h-9 items-center gap-1.5 rounded-lg bg-white/5 px-3 text-xs font-semibold text-iron-200 transition hover:bg-white/10 hover:text-white" title="Pesanan saya">
+                    <a href="{{ route('server.orders.index') }}" class="flex h-9 items-center gap-1.5 rounded-lg bg-white/5 px-3 text-xs font-semibold text-iron-200 transition hover:bg-white/10 hover:text-white" title="Pesanan saya">
                         <x-icon name="package" /> <span class="max-sm:sr-only lg:sr-only">Pesanan</span>
                     </a>
-                    <form method="POST" action="{{ route('evertalemc.store.leave') }}">
+                    <form method="POST" action="{{ route('server.store.leave') }}">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="grid size-9 place-items-center rounded-lg bg-white/5 text-iron-300 transition hover:bg-white/10 hover:text-white" aria-label="Ganti akun" title="Ganti akun">
@@ -238,7 +238,7 @@
                         @forelse ($categories as $category)
                             @php $isSelected = $selectedCategory?->is($category); @endphp
                             <li class="shrink-0">
-                                <a href="{{ route('evertalemc.store.category', $category->slug) }}" @class([
+                                <a href="{{ route('server.store.category', $category->slug) }}" @class([
                                     'relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold transition',
                                     'bg-gold-400/10 text-gold-300 lg:before:absolute lg:before:inset-y-2 lg:before:-left-2 lg:before:w-1 lg:before:rounded-r lg:before:bg-gold-400' => $isSelected,
                                     'bg-white/5 text-iron-200 hover:bg-white/10 hover:text-white lg:bg-transparent' => ! $isSelected,

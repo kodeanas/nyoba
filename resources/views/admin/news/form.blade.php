@@ -47,7 +47,7 @@
                 @error('slug')
                     <p class="admin-error">{{ $message }}</p>
                 @else
-                    <p class="admin-hint">Alamat berita: /evertalemc/berita/<span class="text-iron-300">slug</span>. Kosongkan untuk dibuat otomatis.</p>
+                    <p class="admin-hint">Alamat berita (sama di semua server): /evertalemc/berita/<span class="text-iron-300">slug</span>. Kosongkan untuk dibuat otomatis.</p>
                 @enderror
             </div>
 

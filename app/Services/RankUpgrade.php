@@ -8,7 +8,6 @@ use App\Models\Player;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Server;
-use App\Models\Setting;
 use App\OrderStatus;
 use App\ProductDisplayType;
 use App\ProductOption;
@@ -22,13 +21,10 @@ use Illuminate\Support\Carbon;
 /**
  * Upgrade rank bayar selisih. Rank permanen pemain diambil dari grup LuckPerms yang dilaporkan plugin,
  * ditambah pesanan rank permanen di website yang belum tercermin di laporan plugin.
- * Aktif setelah sinkron penuh pertama yang membawa data grup diterima.
+ * Aktif per server setelah sinkron penuh pertama server itu yang membawa data grup diterima.
  */
 class RankUpgrade
 {
-    /** Key setting: epoch detik sinkron penuh terakhir yang membawa data grup. */
-    public const SYNCED_AT_SETTING = 'minecraft_ranks_synced_at';
-
     /** Harga upgrade paling murah (nominal QRIS terkecil). */
     public const MINIMUM_UPGRADE_PRICE = Order::MINIMUM_PAYMENT;
 
@@ -39,21 +35,35 @@ class RankUpgrade
      */
     private array $ownedRankCache = [];
 
-    public function isActive(): bool
+    /**
+     * Server per id, supaya kategori tidak memuat server-nya berulang kali.
+     *
+     * @var array<int, Server|null>
+     */
+    private array $serverCache = [];
+
+    public function isActive(Server $server): bool
     {
-        return $this->lastSyncAt() !== null;
+        return $this->lastSyncAt($server) !== null;
     }
 
-    public function lastSyncAt(): ?Carbon
+    public function lastSyncAt(Server $server): ?Carbon
     {
-        $timestamp = Setting::get(self::SYNCED_AT_SETTING);
-
-        return is_numeric($timestamp) ? Carbon::createFromTimestamp((int) $timestamp) : null;
+        return $server->ranks_synced_at;
     }
 
-    public function markSynced(): void
+    public function markSynced(Server $server): void
     {
-        Setting::put(self::SYNCED_AT_SETTING, (string) now()->getTimestamp());
+        $server->forceFill(['ranks_synced_at' => now()])->save();
+    }
+
+    private function isActiveFor(ProductCategory $category): bool
+    {
+        $server = $this->serverCache[$category->server_id] ??= $category->relationLoaded('server')
+            ? $category->server
+            : Server::query()->find($category->server_id);
+
+        return $server !== null && $this->isActive($server);
     }
 
     /**
@@ -90,7 +100,7 @@ class RankUpgrade
 
     private function ownedRankIn(ProductCategory $category, Player $player): RankStanding
     {
-        if (! $this->isActive()) {
+        if (! $this->isActiveFor($category)) {
             return RankStanding::none();
         }
 
@@ -102,9 +112,10 @@ class RankUpgrade
 
         $rankProducts = $this->rankProductsOf($category);
         /** Dompet dari sesi lama (sebelum sinkron pemain aktif) belum punya UUID: cari lewat nickname. */
+        $minecraftPlayers = MinecraftPlayer::query()->where('server_id', $category->server_id);
         $minecraftPlayer = $player->minecraft_uuid === null
-            ? MinecraftPlayer::query()->where('name_lower', mb_strtolower($player->name))->first()
-            : MinecraftPlayer::query()->where('uuid', $player->minecraft_uuid)->first();
+            ? $minecraftPlayers->where('name_lower', mb_strtolower($player->name))->first()
+            : $minecraftPlayers->where('uuid', $player->minecraft_uuid)->first();
         $groups = $minecraftPlayer?->permanentGroups() ?? [];
         $reportedAt = $minecraftPlayer?->groups_reported_at;
 
@@ -319,7 +330,7 @@ class RankUpgrade
      */
     public function exampleQuote(ProductCategory $category, Collection $products, RankStanding $standing, ?Product $target = null): ?PurchaseQuote
     {
-        if (! $category->usesRankUpgrade() || ! $this->isActive()) {
+        if (! $category->usesRankUpgrade() || ! $this->isActiveFor($category)) {
             return null;
         }
 

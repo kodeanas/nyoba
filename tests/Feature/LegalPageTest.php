@@ -40,7 +40,7 @@ class LegalPageTest extends TestCase
     {
         $this->seed(ServerSeeder::class);
 
-        foreach (['landing', 'evertalemc.home'] as $routeName) {
+        foreach (['landing', 'server.home'] as $routeName) {
             $response = $this->get(route($routeName))->assertOk();
 
             foreach (LegalPage::cases() as $page) {

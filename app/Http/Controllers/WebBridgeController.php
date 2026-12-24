@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\VerifyWebBridgeSignature;
 use App\Models\MinecraftPlayer;
+use App\Models\Server;
 use App\Models\WebBridgeSnapshot;
 use App\Services\MinecraftPlayerDirectory;
 use App\Services\RankUpgrade;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Penerima kiriman plugin EvertaleWebStatistic. Harus cepat (timeout plugin 5 detik): validasi ringan lalu simpan.
+ * Semua data disimpan untuk server pengirim (dikenali dari secret-nya di VerifyWebBridgeSignature).
  */
 class WebBridgeController extends Controller
 {
@@ -83,14 +85,15 @@ class WebBridgeController extends Controller
 
         // Mode update (rank pemain berubah) membawa firstJoin/lastSeen lengkap seperti sinkron penuh, tapi tidak menandai sinkron selesai.
         $isFullSync = $payload['mode'] === 'full';
-        $received = MinecraftPlayer::upsertFromPlugin($payload['players'], isFullSync: true);
+        $server = $this->server($request);
+        $received = MinecraftPlayer::upsertFromPlugin($server, $payload['players'], isFullSync: true);
         $isSyncComplete = $isFullSync && (int) $payload['batch']['index'] === (int) $payload['batch']['total'];
 
         if ($isSyncComplete) {
-            $directory->markFullSyncComplete();
+            $directory->markFullSyncComplete($server);
 
             if (($payload['groupsIncluded'] ?? false) === true) {
-                $rankUpgrade->markSynced();
+                $rankUpgrade->markSynced($server);
             }
         }
 
@@ -99,10 +102,13 @@ class WebBridgeController extends Controller
 
     /**
      * Dipanggil plugin lewat `/webbridge status` tanpa tanda tangan, jadi hanya waktu terima yang dibuka.
+     * Server dipilih lewat ?server=slug (bawaan server utama).
      */
-    public function health(ServerStatus $serverStatus): JsonResponse
+    public function health(Request $request): JsonResponse
     {
-        return response()->json($serverStatus->health());
+        $server = Server::query()->where('slug', (string) $request->query('server', Server::PRIMARY_SLUG))->firstOrFail();
+
+        return response()->json(ServerStatus::forServer($server)->health());
     }
 
     /**
@@ -122,13 +128,19 @@ class WebBridgeController extends Controller
             return $this->reject($type, $validator->errors()->first());
         }
 
-        $isStored = WebBridgeSnapshot::record($type, $payload, (int) $payload['timestamp']);
+        $server = $this->server($request);
+        $isStored = WebBridgeSnapshot::record($server, $type, $payload, (int) $payload['timestamp']);
 
         if ($isStored && $type === WebBridgeSnapshot::TYPE_STATUS) {
-            MinecraftPlayer::upsertFromPlugin($payload['players'], isFullSync: false);
+            MinecraftPlayer::upsertFromPlugin($server, $payload['players'], isFullSync: false);
         }
 
         return response()->json(['ok' => true, 'stored' => $isStored]);
+    }
+
+    private function server(Request $request): Server
+    {
+        return $request->attributes->get(VerifyWebBridgeSignature::SERVER_ATTRIBUTE);
     }
 
     /**
@@ -162,7 +174,7 @@ class WebBridgeController extends Controller
      */
     private function reject(string $type, string $message): JsonResponse
     {
-        Log::warning('Kiriman webbridge ditolak', ['type' => $type, 'reason' => $message]);
+        Log::warning('Kiriman webbridge ditolak', ['server' => Server::current()?->slug, 'type' => $type, 'reason' => $message]);
 
         return response()->json(['ok' => false, 'message' => $message], Response::HTTP_UNPROCESSABLE_ENTITY);
     }

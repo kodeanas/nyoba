@@ -6,8 +6,8 @@
 <x-layouts.admin title="Rules" active="rules"
     description="Halaman Rules {{ $adminServer->name }}. Tanggal &quot;Terakhir diubah&quot; ikut diperbarui setiap ada perubahan.">
     <x-slot:actions>
-        @if ($adminServer->slug === 'evertalemc')
-            <a href="{{ route('evertalemc.rules') }}" target="_blank" rel="noopener"
+        @if ($adminServer->isPublic())
+            <a href="{{ route('server.rules', ['server' => $adminServer]) }}" target="_blank" rel="noopener"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-sm font-semibold text-iron-100 transition hover:bg-white/10">
                 Lihat halaman
             </a>

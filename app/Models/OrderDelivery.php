@@ -96,12 +96,13 @@ class OrderDelivery extends Model
      * @param  list<string>  $onlinePlayerNames
      * @return Collection<int, self>
      */
-    public static function pullForPlugin(array $onlinePlayerNames): Collection
+    public static function pullForPlugin(Server $server, array $onlinePlayerNames): Collection
     {
-        return DB::transaction(function () use ($onlinePlayerNames): Collection {
+        return DB::transaction(function () use ($server, $onlinePlayerNames): Collection {
             $onlineNames = array_values(array_unique(array_map(fn (string $name): string => mb_strtolower($name), $onlinePlayerNames)));
 
             $deliveries = self::query()
+                ->forServer($server)
                 ->pullable()
                 ->when($onlineNames !== [], fn (Builder $query) => $query->orderByRaw(
                     'case when lower(player_name) in ('.implode(',', array_fill(0, count($onlineNames), '?')).') then 0 else 1 end',
@@ -199,6 +200,16 @@ class OrderDelivery extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * Pengiriman pesanan server ini.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeForServer(Builder $query, Server $server): void
+    {
+        $query->whereIn('order_id', Order::query()->select('id')->where('server_id', $server->id));
     }
 
     /**

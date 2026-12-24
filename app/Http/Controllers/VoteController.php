@@ -7,13 +7,13 @@ use App\Services\VoteParty;
 use Illuminate\View\View;
 
 /**
- * Halaman Vote EvertaleMC: Vote Party (dummy), daftar situs vote dari admin, dan cara vote.
+ * Halaman Vote tiap server: Vote Party (dummy), daftar situs vote dari admin, dan cara vote.
  */
 class VoteController extends Controller
 {
     public function __invoke(VoteParty $voteParty): View
     {
-        $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
+        $server = Server::currentOrFail();
 
         return view('vote', [
             'server' => $server,

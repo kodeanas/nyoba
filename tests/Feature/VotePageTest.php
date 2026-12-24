@@ -34,7 +34,7 @@ class VotePageTest extends TestCase
         VoteSite::factory()->for($this->evertale)->inactive()->create(['name' => 'Situs Tersembunyi']);
         VoteSite::factory()->for(Server::query()->where('slug', 'jackalsid')->sole())->create(['name' => 'Situs Jackals']);
 
-        $this->get(route('evertalemc.vote'))
+        $this->get(route('server.vote'))
             ->assertOk()
             ->assertSee('Target Vote Party')
             ->assertSeeInOrder(['Situs Pertama', 'Wajib vote di sini!', 'Situs Kedua'])
@@ -48,14 +48,14 @@ class VotePageTest extends TestCase
 
     public function test_empty_state_when_no_sites_yet(): void
     {
-        $this->get(route('evertalemc.vote'))->assertOk()->assertSee('Situs vote segera hadir');
+        $this->get(route('server.vote'))->assertOk()->assertSee('Situs vote segera hadir');
     }
 
     public function test_vote_button_opens_the_site_link_in_a_new_tab(): void
     {
         VoteSite::factory()->for($this->evertale)->create(['vote_url' => 'https://minecraft-mp.com/server/365093/vote/']);
 
-        $this->get(route('evertalemc.vote'))
+        $this->get(route('server.vote'))
             ->assertSee('<a href="https://minecraft-mp.com/server/365093/vote/" target="_blank" rel="noopener"', false)
             ->assertDontSee('Nickname Minecraft kamu');
     }
@@ -66,12 +66,12 @@ class VotePageTest extends TestCase
         VoteSite::factory()->for($this->evertale)->create(['name' => 'MC Server List', 'sort_order' => 2]);
         VoteSite::factory()->for($this->evertale)->create(['name' => 'TopG', 'sort_order' => 3]);
 
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('Vote di Minecraft-MP')
             ->assertSee('Vote di MC Server List')
             ->assertDontSee('Vote di TopG')
-            ->assertSee(route('evertalemc.vote'));
+            ->assertSee(route('server.vote'));
     }
 
     public function test_admin_can_add_a_vote_site_with_a_logo(): void

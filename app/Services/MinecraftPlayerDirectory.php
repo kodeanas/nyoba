@@ -3,41 +3,37 @@
 namespace App\Services;
 
 use App\Models\MinecraftPlayer;
-use App\Models\Setting;
+use App\Models\Server;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Pengecekan nickname store terhadap data pemain dari plugin.
- * Pemblokiran baru aktif setelah sinkron penuh pertama diterima (sebelumnya data masih kosong → semua pemain akan tertolak).
+ * Pengecekan nickname store terhadap data pemain dari plugin server itu.
+ * Pemblokiran per server baru aktif setelah sinkron penuh pertama server itu diterima
+ * (sebelumnya data masih kosong → semua pemain akan tertolak).
  */
 class MinecraftPlayerDirectory
 {
-    /** Key setting: epoch detik sinkron penuh terakhir yang selesai. */
-    public const SYNCED_AT_SETTING = 'minecraft_players_synced_at';
-
     public const BEDROCK_PREFIX = '.';
 
-    public function isEnforcing(): bool
+    public function isEnforcing(Server $server): bool
     {
-        return $this->lastFullSyncAt() !== null;
+        return $this->lastFullSyncAt($server) !== null;
     }
 
-    public function lastFullSyncAt(): ?Carbon
+    public function lastFullSyncAt(Server $server): ?Carbon
     {
-        $timestamp = Setting::get(self::SYNCED_AT_SETTING);
-
-        return is_numeric($timestamp) ? Carbon::createFromTimestamp((int) $timestamp) : null;
+        return $server->players_synced_at;
     }
 
-    public function markFullSyncComplete(): void
+    public function markFullSyncComplete(Server $server): void
     {
-        Setting::put(self::SYNCED_AT_SETTING, (string) now()->getTimestamp());
+        $server->forceFill(['players_synced_at' => now()])->save();
     }
 
-    public function knownPlayerCount(): int
+    public function knownPlayerCount(Server $server): int
     {
-        return MinecraftPlayer::query()->whereNotNull('name_lower')->count();
+        return MinecraftPlayer::query()->onServer($server)->whereNotNull('name_lower')->count();
     }
 
     /**
@@ -55,20 +51,20 @@ class MinecraftPlayerDirectory
     }
 
     /**
-     * Cari pemain di data server. Null = pemblokiran belum aktif (masa transisi), nickname dipakai apa adanya.
+     * Cari pemain di data server ini. Null = pemblokiran belum aktif (masa transisi), nickname dipakai apa adanya.
      *
      * @throws ValidationException nickname tidak ditemukan / terdaftar di edisi lain
      */
-    public function resolve(string $nickname, string $edition): ?MinecraftPlayer
+    public function resolve(Server $server, string $nickname, string $edition): ?MinecraftPlayer
     {
-        if (! $this->isEnforcing()) {
+        if (! $this->isEnforcing($server)) {
             return null;
         }
 
-        $player = MinecraftPlayer::findByName(self::normalizeNickname($nickname, $edition));
+        $player = MinecraftPlayer::findByName($server, self::normalizeNickname($nickname, $edition));
 
         if ($player === null && $edition === 'java') {
-            $bedrockPlayer = MinecraftPlayer::findByName(self::BEDROCK_PREFIX.$nickname);
+            $bedrockPlayer = MinecraftPlayer::findByName($server, self::BEDROCK_PREFIX.$nickname);
 
             if ($bedrockPlayer?->is_bedrock) {
                 throw ValidationException::withMessages(['nickname' => 'Nickname ini terdaftar sebagai pemain Bedrock. Pilih Bedrock lalu coba lagi.']);
@@ -76,7 +72,7 @@ class MinecraftPlayerDirectory
         }
 
         if ($player === null) {
-            throw ValidationException::withMessages(['nickname' => 'Nickname belum pernah join EvertaleMC. Kalau baru pertama kali join, tunggu 1 menit lalu coba lagi.']);
+            throw ValidationException::withMessages(['nickname' => "Nickname belum pernah join {$server->name}. Kalau baru pertama kali join, tunggu 1 menit lalu coba lagi."]);
         }
 
         if ($player->is_bedrock !== ($edition === 'bedrock')) {

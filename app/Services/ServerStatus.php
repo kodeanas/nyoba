@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Server;
 use App\Models\WebBridgeSnapshot;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -10,9 +11,9 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
- * Data server EvertaleMC dari snapshot terakhir plugin EvertaleWebStatistic.
+ * Data satu server dari snapshot terakhir plugin EvertaleWebStatistic di server itu (bawaan: Server::current()).
  * Website tidak pernah menghubungi server Minecraft — semua dari data yang dikirim plugin.
- * Didaftarkan scoped (satu query per request) di AppServiceProvider.
+ * Didaftarkan scoped (satu query per request) di AppServiceProvider. Untuk server lain pakai ServerStatus::forServer().
  */
 class ServerStatus
 {
@@ -31,11 +32,26 @@ class ServerStatus
 
     private const SKIN_URL_PATTERN = '#^https?://textures\.minecraft\.net/texture/([0-9a-f]{32,128})$#i';
 
-    /** @var Collection<string, WebBridgeSnapshot>|null */
-    private ?Collection $snapshots = null;
+    /** @var array<int, Collection<string, WebBridgeSnapshot>> snapshot per id server */
+    private array $snapshots = [];
+
+    private ?Server $server = null;
 
     /** @var array<string, string|null> */
     private array $rankImageUrls = [];
+
+    public static function forServer(Server $server): self
+    {
+        $status = new self;
+        $status->server = $server;
+
+        return $status;
+    }
+
+    public function server(): ?Server
+    {
+        return $this->server ?? Server::current();
+    }
 
     public function hasStatusData(): bool
     {
@@ -254,8 +270,14 @@ class ServerStatus
 
     private function snapshot(string $type): ?WebBridgeSnapshot
     {
-        $this->snapshots ??= WebBridgeSnapshot::query()->get()->keyBy('type');
+        $server = $this->server();
 
-        return $this->snapshots->get($type);
+        if ($server === null) {
+            return null;
+        }
+
+        $this->snapshots[$server->id] ??= WebBridgeSnapshot::query()->where('server_id', $server->id)->get()->keyBy('type');
+
+        return $this->snapshots[$server->id]->get($type);
     }
 }

@@ -100,16 +100,16 @@ class StoreBuyersTest extends TestCase
     {
         $this->buy($this->player('PandaSultan'), 10_000);
 
-        $this->get(route('evertalemc.home'))->assertOk()->assertSeeInOrder(['Top Customer', 'PandaSultan', 'Pembelian Terbaru', 'PandaSultan']);
+        $this->get(route('server.home'))->assertOk()->assertSeeInOrder(['Top Customer', 'PandaSultan', 'Pembelian Terbaru', 'PandaSultan']);
         $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'Steve', 'edition' => 'java']])
-            ->get(route('evertalemc.store'))
+            ->get(route('server.store'))
             ->assertOk()
             ->assertSeeInOrder(['Top Customer', 'PandaSultan', 'Pembelian Terbaru', 'PandaSultan']);
     }
 
     public function test_home_explains_when_there_are_no_purchases(): void
     {
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('Belum ada pembelian bulan ini.')
             ->assertSee('Belum ada pembelian.');

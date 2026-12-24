@@ -3,11 +3,11 @@
     @var \App\Models\Player $player
     @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\Order> $orders
 --}}
-<x-layouts.app title="Pesanan Saya — Store EvertaleMC" active="store">
+<x-layouts.app :title="'Pesanan Saya — Store '.\App\Models\Server::current()?->name" active="store">
     <div class="mx-auto max-w-3xl px-4 pt-6 pb-16">
         <nav aria-label="Breadcrumb" class="text-sm">
             <ol class="flex flex-wrap items-center gap-1.5 text-iron-400">
-                <li><a href="{{ route('evertalemc.store') }}" class="hover:text-white">Store</a></li>
+                <li><a href="{{ route('server.store') }}" class="hover:text-white">Store</a></li>
                 <li aria-hidden="true">/</li>
                 <li class="font-semibold text-white" aria-current="page">Pesanan saya</li>
             </ol>
@@ -27,7 +27,7 @@
                 </span>
                 <h2 class="mt-4 font-display text-xl text-white">Belum ada pesanan</h2>
                 <p class="mt-1 text-sm text-iron-400">Pembelian kamu di store akan muncul di sini.</p>
-                <a href="{{ route('evertalemc.store') }}" class="btn-block mt-5 bg-gold-400 text-sm text-ink-950">
+                <a href="{{ route('server.store') }}" class="btn-block mt-5 bg-gold-400 text-sm text-ink-950">
                     <x-icon name="basket" /> Ke store
                 </a>
             </div>
@@ -35,7 +35,7 @@
             <ul class="mt-6 space-y-3">
                 @foreach ($orders as $order)
                     <li>
-                        <a href="{{ route('evertalemc.orders.show', $order) }}" class="card flex items-center gap-4 p-4 transition hover:border-white/20">
+                        <a href="{{ route('server.orders.show', $order) }}" class="card flex items-center gap-4 p-4 transition hover:border-white/20">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="font-mono text-sm font-bold text-gold-300">{{ $order->code }}</span>

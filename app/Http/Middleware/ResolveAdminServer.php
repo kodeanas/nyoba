@@ -27,6 +27,10 @@ class ResolveAdminServer
 
         $request->attributes->set(self::REQUEST_ATTRIBUTE, $currentServer);
 
+        if ($currentServer !== null) {
+            Server::setCurrent($currentServer);
+        }
+
         View::share([
             'adminServers' => $servers,
             'adminServer' => $currentServer,

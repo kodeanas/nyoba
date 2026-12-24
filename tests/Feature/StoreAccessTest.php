@@ -22,7 +22,7 @@ class StoreAccessTest extends TestCase
 
     public function test_store_shows_only_the_nickname_form_before_a_player_enters(): void
     {
-        $response = $this->get(route('evertalemc.store'));
+        $response = $this->get(route('server.store'));
 
         $response->assertOk();
         $response->assertSee('Masuk ke Store');
@@ -35,19 +35,19 @@ class StoreAccessTest extends TestCase
 
     public function test_player_with_a_valid_java_nickname_can_open_the_store(): void
     {
-        $response = $this->post(route('evertalemc.store.access'), [
+        $response = $this->post(route('server.store.access'), [
             'edition' => 'java',
             'nickname' => '  NalaBlu_01  ',
         ]);
 
-        $response->assertRedirect(route('evertalemc.store'));
+        $response->assertRedirect(route('server.store'));
         $response->assertSessionHas(StoreAccessController::SESSION_KEY, [
             'name' => 'NalaBlu_01',
             'edition' => 'java',
             'uuid' => null,
         ]);
 
-        $this->get(route('evertalemc.store'))
+        $this->get(route('server.store'))
             ->assertOk()
             ->assertSee('Halo, NalaBlu_01!')
             ->assertSee('Java Edition')
@@ -57,12 +57,12 @@ class StoreAccessTest extends TestCase
 
     public function test_bedrock_gamertag_may_contain_spaces(): void
     {
-        $response = $this->post(route('evertalemc.store.access'), [
+        $response = $this->post(route('server.store.access'), [
             'edition' => 'bedrock',
             'nickname' => 'Ayu Chan 07',
         ]);
 
-        $response->assertRedirect(route('evertalemc.store'));
+        $response->assertRedirect(route('server.store'));
         $response->assertSessionHasNoErrors();
         $response->assertSessionHas(StoreAccessController::SESSION_KEY.'.edition', 'bedrock');
     }
@@ -102,9 +102,9 @@ class StoreAccessTest extends TestCase
     #[DataProvider('invalidAccessProvider')]
     public function test_invalid_access_is_rejected_and_store_stays_hidden(array $payload, string $invalidField): void
     {
-        $response = $this->from(route('evertalemc.store'))->post(route('evertalemc.store.access'), $payload);
+        $response = $this->from(route('server.store'))->post(route('server.store.access'), $payload);
 
-        $response->assertRedirect(route('evertalemc.store'));
+        $response->assertRedirect(route('server.store'));
         $response->assertSessionHasErrors($invalidField);
         $response->assertSessionMissing(StoreAccessController::SESSION_KEY);
     }
@@ -112,9 +112,9 @@ class StoreAccessTest extends TestCase
     public function test_player_can_switch_account_to_hide_the_store_again(): void
     {
         $response = $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'Steve', 'edition' => 'java']])
-            ->delete(route('evertalemc.store.leave'));
+            ->delete(route('server.store.leave'));
 
-        $response->assertRedirect(route('evertalemc.store'));
+        $response->assertRedirect(route('server.store'));
         $response->assertSessionMissing(StoreAccessController::SESSION_KEY);
     }
 }

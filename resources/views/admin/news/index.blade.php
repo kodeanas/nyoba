@@ -92,7 +92,7 @@
 
                     <div class="flex shrink-0 flex-wrap justify-end gap-2">
                         @if ($post->isPublished())
-                            <a href="{{ route('evertalemc.news.show', $post) }}" target="_blank" rel="noopener"
+                            <a href="{{ route('server.news.show', $post) }}" target="_blank" rel="noopener"
                                 class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-iron-100 transition hover:bg-white/10">
                                 <x-icon name="external" /> Lihat
                             </a>

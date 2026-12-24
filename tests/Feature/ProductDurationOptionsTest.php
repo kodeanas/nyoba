@@ -147,14 +147,14 @@ class ProductDurationOptionsTest extends TestCase
         $this->vipProduct();
 
         $this->actingAsPlayer($this->player())
-            ->get(route('evertalemc.store.product', ['rank', 'vip']))
+            ->get(route('server.store.product', ['rank', 'vip']))
             ->assertOk()
             ->assertSee('Pilih durasi')
             ->assertSeeInOrder(['30 hari', 'Rp60.000', 'Permanen', 'Rp200.000'])
             ->assertSee('name="option" value="30"', false)
             ->assertSee('name="option" value="permanen" class="sr-only" checked', false);
 
-        $this->get(route('evertalemc.store.category', 'rank'))
+        $this->get(route('server.store.category', 'rank'))
             ->assertOk()
             ->assertSee('mulai')
             ->assertSee('30 hari · Permanen');
@@ -166,7 +166,7 @@ class ProductDurationOptionsTest extends TestCase
         $player = $this->player();
 
         $this->actingAsPlayer($player)
-            ->post(route('evertalemc.store.purchase', ['rank', 'vip']), ['option' => '30'])
+            ->post(route('server.store.purchase', ['rank', 'vip']), ['option' => '30'])
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
@@ -179,9 +179,9 @@ class ProductDurationOptionsTest extends TestCase
         $this->vipProduct();
         $player = $this->player();
 
-        $this->actingAsPlayer($player)->post(route('evertalemc.store.purchase', ['rank', 'vip']))
+        $this->actingAsPlayer($player)->post(route('server.store.purchase', ['rank', 'vip']))
             ->assertSessionHasErrors(['option' => 'Pilih durasi dulu.']);
-        $this->actingAsPlayer($player)->post(route('evertalemc.store.purchase', ['rank', 'vip']), ['option' => '60'])
+        $this->actingAsPlayer($player)->post(route('server.store.purchase', ['rank', 'vip']), ['option' => '60'])
             ->assertSessionHasErrors('option');
 
         $this->assertDatabaseCount('orders', 0);
@@ -196,7 +196,7 @@ class ProductDurationOptionsTest extends TestCase
         $this->assertFalse($product->hasDurationOptions());
 
         $this->actingAsPlayer($this->player())
-            ->post(route('evertalemc.store.purchase', ['rank', 'lama']))
+            ->post(route('server.store.purchase', ['rank', 'lama']))
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();

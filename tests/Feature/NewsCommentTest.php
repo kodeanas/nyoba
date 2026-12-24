@@ -10,6 +10,7 @@ use App\Models\CommentBlock;
 use App\Models\NewsComment;
 use App\Models\NewsPost;
 use App\Models\Player;
+use App\Models\Server;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
@@ -28,6 +29,7 @@ class NewsCommentTest extends TestCase
     {
         parent::setUp();
 
+        Server::factory()->create(['slug' => Server::PRIMARY_SLUG, 'name' => 'EvertaleMC']);
         $this->post = NewsPost::factory()->create(['title' => 'Season 3 Resmi Dimulai', 'slug' => 'season-3']);
         $this->player = Player::factory()->create(['name' => 'NalaBlu']);
     }
@@ -44,7 +46,7 @@ class NewsCommentTest extends TestCase
      */
     private function comment(string $body, array $overrides = [], string $ip = '10.0.0.1'): TestResponse
     {
-        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->post(route('evertalemc.news.comments.store', $this->post), [
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->post(route('server.news.comments.store', $this->post), [
             'body' => $body,
             StoreNewsCommentRequest::TIMESTAMP_FIELD => Crypt::encryptString((string) now()->subSeconds(10)->timestamp),
             ...$overrides,
@@ -61,15 +63,15 @@ class NewsCommentTest extends TestCase
         $this->assertSame(NewsComment::hashIp('10.0.0.1'), $comment->ip_hash);
         $this->assertNotSame('10.0.0.1', $comment->ip_hash);
 
-        $this->get(route('evertalemc.news.show', $this->post))->assertSee('Mantap, gas main!');
+        $this->get(route('server.news.show', $this->post))->assertSee('Mantap, gas main!');
     }
 
     public function test_guest_is_sent_to_the_nickname_gate_and_back(): void
     {
-        $this->comment('Halo')->assertRedirect(route('evertalemc.store'));
+        $this->comment('Halo')->assertRedirect(route('server.store'));
 
         $this->assertDatabaseCount('news_comments', 0);
-        $this->assertSame(route('evertalemc.news.show', $this->post).'#komentar', session('url.intended'));
+        $this->assertSame(route('server.news.show', $this->post).'#komentar', session('url.intended'));
     }
 
     public function test_comments_with_links_or_banned_words_are_held_for_review(): void
@@ -81,7 +83,7 @@ class NewsCommentTest extends TestCase
         $this->actingAsPlayer()->comment('Dasar KASAR kamu')->assertRedirect();
 
         $this->assertSame([CommentStatus::Pending, CommentStatus::Pending], NewsComment::query()->pluck('status')->all());
-        $this->get(route('evertalemc.news.show', $this->post))->assertDontSee('server-lain.com')->assertDontSee('Dasar KASAR');
+        $this->get(route('server.news.show', $this->post))->assertDontSee('server-lain.com')->assertDontSee('Dasar KASAR');
     }
 
     public function test_one_comment_per_minute_per_nickname(): void
@@ -165,7 +167,7 @@ class NewsCommentTest extends TestCase
         $this->post->update(['comments_enabled' => false]);
 
         $this->actingAsPlayer()->comment('Halo')->assertSessionHasErrors('body');
-        $this->get(route('evertalemc.news.show', $this->post))->assertSee('Komentar untuk berita ini ditutup.');
+        $this->get(route('server.news.show', $this->post))->assertSee('Komentar untuk berita ini ditutup.');
     }
 
     public function test_comment_is_held_after_three_different_players_report_it(): void
@@ -173,8 +175,8 @@ class NewsCommentTest extends TestCase
         $comment = NewsComment::factory()->for($this->post, 'post')->create();
 
         foreach (Player::factory()->count(3)->create() as $reporter) {
-            $this->actingAsPlayer($reporter)->post(route('evertalemc.comments.report', $comment))->assertRedirect();
-            $this->actingAsPlayer($reporter)->post(route('evertalemc.comments.report', $comment));
+            $this->actingAsPlayer($reporter)->post(route('server.comments.report', $comment))->assertRedirect();
+            $this->actingAsPlayer($reporter)->post(route('server.comments.report', $comment));
         }
 
         $comment->refresh();
@@ -184,19 +186,19 @@ class NewsCommentTest extends TestCase
 
     public function test_like_is_one_per_account_and_can_be_undone(): void
     {
-        $this->actingAsPlayer()->postJson(route('evertalemc.news.like', $this->post))->assertExactJson(['liked' => true, 'count' => 1]);
-        $this->actingAsPlayer()->postJson(route('evertalemc.news.like', $this->post))->assertExactJson(['liked' => false, 'count' => 0]);
-        $this->actingAsPlayer()->postJson(route('evertalemc.news.like', $this->post))->assertExactJson(['liked' => true, 'count' => 1]);
+        $this->actingAsPlayer()->postJson(route('server.news.like', $this->post))->assertExactJson(['liked' => true, 'count' => 1]);
+        $this->actingAsPlayer()->postJson(route('server.news.like', $this->post))->assertExactJson(['liked' => false, 'count' => 0]);
+        $this->actingAsPlayer()->postJson(route('server.news.like', $this->post))->assertExactJson(['liked' => true, 'count' => 1]);
 
         $comment = NewsComment::factory()->for($this->post, 'post')->create();
-        $this->actingAsPlayer()->postJson(route('evertalemc.comments.like', $comment))->assertExactJson(['liked' => true, 'count' => 1]);
+        $this->actingAsPlayer()->postJson(route('server.comments.like', $comment))->assertExactJson(['liked' => true, 'count' => 1]);
 
         $this->assertDatabaseCount('likes', 2);
     }
 
     public function test_guest_cannot_like(): void
     {
-        $this->postJson(route('evertalemc.news.like', $this->post))->assertUnauthorized()->assertJson(['redirect' => route('evertalemc.store')]);
+        $this->postJson(route('server.news.like', $this->post))->assertUnauthorized()->assertJson(['redirect' => route('server.store')]);
 
         $this->assertDatabaseCount('likes', 0);
     }
@@ -211,7 +213,7 @@ class NewsCommentTest extends TestCase
             'body' => 'Terima kasih sudah main!', 'status' => CommentStatus::Visible,
         ]);
 
-        $this->get(route('evertalemc.news.show', $this->post))
+        $this->get(route('server.news.show', $this->post))
             ->assertOk()
             ->assertSeeInOrder(['Komentar tampil', 'EverAdmin', 'Staff', 'Terima kasih sudah main!'])
             ->assertDontSee('Komentar ditahan')

@@ -42,7 +42,7 @@ class RateLimitingTest extends TestCase
             $this->get(route('player-heads.show', str_repeat('a', 64)));
         }
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'Panda'])
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'Panda'])
             ->assertStatus(302);
     }
 
@@ -52,10 +52,10 @@ class RateLimitingTest extends TestCase
         $visitor = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.124', 'HTTP_X_FORWARDED_FOR' => $ip]);
 
         foreach (range(1, 20) as $attempt) {
-            $visitor('36.68.10.20')->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'Panda']);
+            $visitor('36.68.10.20')->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'Panda']);
         }
 
-        $visitor('36.68.10.20')->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'Panda'])->assertTooManyRequests();
-        $visitor('36.68.99.99')->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'Panda'])->assertStatus(302);
+        $visitor('36.68.10.20')->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'Panda'])->assertTooManyRequests();
+        $visitor('36.68.99.99')->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'Panda'])->assertStatus(302);
     }
 }

@@ -1,5 +1,5 @@
 {{--
-    Beranda EvertaleMC (HomeController). Banner, berita, Rank Populer, Produk Unggulan & pembeli dari database; sisanya masih contoh.
+    Beranda server (HomeController). Banner, berita, Rank Populer, Produk Unggulan & pembeli dari database; sisanya masih contoh.
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $featuredProducts  produk yang dicentang "Produk unggulan" di admin
     @var \App\Models\ProductCategory|null $rankCategory
     @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Product> $featuredRanks
@@ -28,7 +28,7 @@
     $formatMoney = fn (?float $amount): string => $amount === null ? '—' : '$'.number_format($amount, 0, ',', '.');
 @endphp
 
-<x-layouts.app title="Beranda — EvertaleMC">
+<x-layouts.app :title="'Beranda — '.\App\Models\Server::current()?->name">
 
     {{-- ============ HERO ============ --}}
     {{-- Tinggi = 1 layar dikurangi navbar (4.5rem). Video ikut menutupi area di belakang navbar. --}}
@@ -178,7 +178,7 @@
                 <p class="text-xs font-bold uppercase tracking-[0.25em] text-amethyst-400">Store » Rank</p>
                 <h2 class="font-display text-3xl text-white">Rank Populer</h2>
             </div>
-            <a href="{{ route('evertalemc.store.category', $rankCategory->slug) }}" class="flex items-center gap-1 text-sm font-semibold text-gold-300 hover:text-gold-200">
+            <a href="{{ route('server.store.category', $rankCategory->slug) }}" class="flex items-center gap-1 text-sm font-semibold text-gold-300 hover:text-gold-200">
                 <x-icon name="crown" /> Lihat semua rank <x-icon name="arrow-right" />
             </a>
         </div>
@@ -208,7 +208,7 @@
                 <p class="text-xs font-bold uppercase tracking-[0.25em] text-gold-400">Store</p>
                 <h2 class="font-display text-3xl text-white">Produk Unggulan</h2>
             </div>
-            <a href="{{ route('evertalemc.store') }}" class="flex items-center gap-1 text-sm font-semibold text-gold-300 hover:text-gold-200">
+            <a href="{{ route('server.store') }}" class="flex items-center gap-1 text-sm font-semibold text-gold-300 hover:text-gold-200">
                 <x-icon name="basket" /> Lihat semua produk <x-icon name="arrow-right" />
             </a>
         </div>
@@ -248,7 +248,7 @@
 
             @if ($latestNews->isNotEmpty())
                 <div class="text-center">
-                    <a href="{{ route('evertalemc.news.index') }}" class="btn-block bg-slate-600 text-sm text-white">Lihat berita lainnya</a>
+                    <a href="{{ route('server.news.index') }}" class="btn-block bg-slate-600 text-sm text-white">Lihat berita lainnya</a>
                 </div>
             @endif
         </div>
@@ -377,7 +377,7 @@
                             <x-icon name="vote" /> Vote di {{ $voteSite->name }}
                         </a>
                     @endforeach
-                    <a href="{{ route('evertalemc.vote') }}" @class([
+                    <a href="{{ route('server.vote') }}" @class([
                         'btn-block bg-white/5 text-sm text-white hover:bg-white/10',
                         'sm:col-span-2' => $voteSites->count() % 2 === 0,
                     ])>

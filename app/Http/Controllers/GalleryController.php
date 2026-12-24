@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Gallery EvertaleMC gaya profil Instagram: grid postingan (filter album) dan postingan terbuka di pop up.
+ * Gallery tiap server gaya profil Instagram: grid postingan (filter album) dan postingan terbuka di pop up.
  * Detail postingan dimuat saat kotaknya diklik (?partial=1), dan setiap postingan punya link sendiri untuk dibagikan.
  */
 class GalleryController extends Controller
@@ -87,6 +87,6 @@ class GalleryController extends Controller
 
     private function server(): Server
     {
-        return Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
+        return Server::currentOrFail();
     }
 }

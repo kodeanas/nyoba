@@ -60,13 +60,13 @@ class RankUpgradeTest extends TestCase
 
     public function test_full_sync_with_groups_stores_permanent_groups_and_activates_upgrade(): void
     {
-        $this->assertFalse(app(RankUpgrade::class)->isActive());
+        $this->assertFalse(app(RankUpgrade::class)->isActive(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole()));
 
         $this->sendToWebBridge('players', $this->playersPayload([
             ['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'bedrock' => false, 'groups' => ['Noctis', 'default', 'noctis']],
         ]))->assertOk()->assertJson(['syncComplete' => true]);
 
-        $this->assertTrue(app(RankUpgrade::class)->isActive());
+        $this->assertTrue(app(RankUpgrade::class)->isActive(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole()));
         $this->assertSame(['noctis', 'default'], $this->minecraftPlayer()->permanentGroups());
         $this->assertNotNull($this->minecraftPlayer()->groups_reported_at);
     }
@@ -77,7 +77,7 @@ class RankUpgradeTest extends TestCase
             ['uuid' => self::PLAYER_UUID, 'name' => 'NalaBlu', 'bedrock' => false],
         ], groupsIncluded: false))->assertOk();
 
-        $this->assertFalse(app(RankUpgrade::class)->isActive());
+        $this->assertFalse(app(RankUpgrade::class)->isActive(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole()));
     }
 
     public function test_reports_without_groups_keep_the_last_reported_groups(): void
@@ -128,7 +128,7 @@ class RankUpgradeTest extends TestCase
             ->assertSee('data-expected-price="20000"', false);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33_000])
+            ->post(route('server.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33_000])
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
@@ -142,7 +142,7 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups(['noctis']);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => '30', 'expected_price' => 20_000])
+            ->post(route('server.store.purchase', ['rank', 'crescent']), ['option' => '30', 'expected_price' => 20_000])
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
@@ -206,7 +206,7 @@ class RankUpgradeTest extends TestCase
         foreach (['default' => 'Contoh: Crescent ke Eclipse', 'noctis' => 'Harga untukmu: Noctis ke Eclipse'] as $group => $heading) {
             $this->reportGroups([$group]);
 
-            $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))
+            $this->actingAsPlayer()->get(route('server.store.category', 'rank'))
                 ->assertOk()
                 ->assertSeeInOrder([$heading, 'Eclipse lagi diskon']);
         }
@@ -228,7 +228,7 @@ class RankUpgradeTest extends TestCase
     {
         $this->reportGroups(['noctis']);
 
-        foreach ([route('evertalemc.store.category', 'rank'), $this->crescent->storeUrl()] as $url) {
+        foreach ([route('server.store.category', 'rank'), $this->crescent->storeUrl()] as $url) {
             $this->actingAsPlayer()->get($url)
                 ->assertOk()
                 ->assertSee('href="#cara-upgrade"', false)
@@ -249,7 +249,7 @@ class RankUpgradeTest extends TestCase
 
     public function test_upgrade_explanation_is_hidden_while_upgrades_are_not_in_effect(): void
     {
-        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))->assertOk()->assertDontSee('cara-upgrade');
+        $this->actingAsPlayer()->get(route('server.store.category', 'rank'))->assertOk()->assertDontSee('cara-upgrade');
 
         $this->reportGroups(['noctis']);
         $this->rankCategory->update(['upgrade_enabled' => false]);
@@ -268,7 +268,7 @@ class RankUpgradeTest extends TestCase
             ->assertSee('Harga untukmu: Noctis ke Crescent');
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33_000])
+            ->post(route('server.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 33_000])
             ->assertSessionHasNoErrors();
 
         $order = Order::query()->sole();
@@ -283,12 +283,12 @@ class RankUpgradeTest extends TestCase
             ->assertOk()
             ->assertSee('Kamu sudah punya Crescent permanen, yang lebih tinggi dari Noctis.')
             ->assertDontSee('data-purchase-form', false);
-        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))
+        $this->actingAsPlayer()->get(route('server.store.category', 'rank'))
             ->assertOk()
             ->assertSee('Sudah dimiliki');
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => '30'])
+            ->post(route('server.store.purchase', ['rank', 'crescent']), ['option' => '30'])
             ->assertSessionHasErrors(['option' => 'Kamu sudah punya rank ini atau yang lebih tinggi.']);
 
         $this->assertDatabaseCount('orders', 0);
@@ -303,14 +303,14 @@ class RankUpgradeTest extends TestCase
 
     public function test_store_greeting_shows_the_players_highest_permanent_rank(): void
     {
-        $this->actingAsPlayer()->get(route('evertalemc.store'))
+        $this->actingAsPlayer()->get(route('server.store'))
             ->assertOk()
             ->assertDontSee('Rank kamu');
 
         $this->rankCategory->update(['upgrade_enabled' => false]);
         $this->reportGroups(['noctis', 'crescent']);
 
-        $this->actingAsPlayer()->get(route('evertalemc.store'))
+        $this->actingAsPlayer()->get(route('server.store'))
             ->assertOk()
             ->assertSeeInOrder(['Halo, NalaBlu!', 'Rank kamu', 'Crescent']);
     }
@@ -320,7 +320,7 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups(['noctis']);
         $this->player->update(['minecraft_uuid' => null]);
 
-        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'rank'))
+        $this->actingAsPlayer()->get(route('server.store.category', 'rank'))
             ->assertOk()
             ->assertSee('Upgrade permanen Rp33.000');
     }
@@ -330,7 +330,7 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups([]);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000])
+            ->post(route('server.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000])
             ->assertSessionHasNoErrors();
         $this->payOrder();
         $this->assertSame(33_000, $this->permanentQuoteFor($this->crescent)->price, 'pesanan yang sudah dibayar dihitung milik pemain');
@@ -350,7 +350,7 @@ class RankUpgradeTest extends TestCase
         $this->reportGroups(['noctis']);
 
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 56_000])
+            ->post(route('server.store.purchase', ['rank', 'crescent']), ['option' => 'permanen', 'expected_price' => 56_000])
             ->assertSessionHasErrors('price');
 
         $this->assertDatabaseCount('orders', 0);
@@ -360,7 +360,7 @@ class RankUpgradeTest extends TestCase
     {
         $this->reportGroups([]);
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000]);
+            ->post(route('server.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000]);
         $order = $this->payOrder();
         $this->assertSame(33_000, $this->permanentQuoteFor($this->crescent)->price);
 
@@ -373,7 +373,7 @@ class RankUpgradeTest extends TestCase
     {
         $this->reportGroups([]);
         $this->actingAsPlayer()
-            ->post(route('evertalemc.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000]);
+            ->post(route('server.store.purchase', ['rank', 'noctis']), ['option' => 'permanen', 'expected_price' => 23_000]);
 
         $this->assertSame(OrderStatus::AwaitingPayment, Order::query()->sole()->status);
         $this->assertSame(56_000, $this->permanentQuoteFor($this->crescent)->price);

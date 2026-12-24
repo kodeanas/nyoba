@@ -41,7 +41,7 @@ class MidtransOrderPaymentTest extends TestCase
         $order = $this->unpaidOrder(['snap_token' => 'snap-token-abc']);
         $this->fakeStatusApiNotFound();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee('data-snap-token="snap-token-abc"', false)
             ->assertSee('https://app.sandbox.midtrans.com/snap/snap.js', false)
@@ -54,7 +54,7 @@ class MidtransOrderPaymentTest extends TestCase
         $order = $this->unpaidOrder(['snap_redirect_url' => 'https://app.midtrans.com/snap/v4/redirection/old-token']);
         $this->fakeStatusApiNotFound();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertDontSee('data-snap-token', false)
             ->assertSee('Pembayaran ini sudah tidak bisa dilanjutkan');
@@ -134,7 +134,7 @@ class MidtransOrderPaymentTest extends TestCase
 
         $this->assertSame(OrderStatus::Cancelled, $order->refresh()->status);
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee('Pesanan dibatalkan karena tidak dibayar');
     }
@@ -180,7 +180,7 @@ class MidtransOrderPaymentTest extends TestCase
         $order = $this->unpaidOrder();
         $this->fakeStatusApi($order, 'settlement');
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee('Dibayar · sedang diproses')
             ->assertSee($order->code)
@@ -194,9 +194,9 @@ class MidtransOrderPaymentTest extends TestCase
         $order = $this->unpaidOrder();
         $this->fakeStatusApi($order, 'settlement');
 
-        $this->actingAsPlayer(Player::factory()->create())->getJson(route('evertalemc.orders.status', $order))->assertNotFound();
+        $this->actingAsPlayer(Player::factory()->create())->getJson(route('server.orders.status', ['server' => $order->server, 'order' => $order]))->assertNotFound();
 
-        $this->actingAsPlayer($this->player)->getJson(route('evertalemc.orders.status', $order))
+        $this->actingAsPlayer($this->player)->getJson(route('server.orders.status', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertExactJson(['status' => OrderStatus::Pending->value]);
     }

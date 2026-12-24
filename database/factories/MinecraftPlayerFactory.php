@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\MinecraftPlayer;
+use App\Models\Server;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -17,6 +18,8 @@ class MinecraftPlayerFactory extends Factory
     public function definition(): array
     {
         return [
+            /** Bawaan: server utama bila sudah ada (kebanyakan tes memakai EvertaleMC). */
+            'server_id' => fn (): int => Server::query()->where('slug', Server::PRIMARY_SLUG)->value('id') ?? Server::factory()->create()->id,
             'uuid' => (string) Str::uuid(),
             'name' => fake()->unique()->regexify('[A-Za-z][A-Za-z0-9_]{5,12}'),
             'is_bedrock' => false,

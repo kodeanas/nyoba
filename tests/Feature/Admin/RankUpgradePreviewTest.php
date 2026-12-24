@@ -35,7 +35,7 @@ class RankUpgradePreviewTest extends TestCase
         $this->rank('Noctis', 1, 23_000);
         $this->crescent = $this->rank('Crescent', 2, 56_000);
         $this->rank('Eclipse', 3, 100_000);
-        app(RankUpgrade::class)->markSynced();
+        app(RankUpgrade::class)->markSynced($this->server);
     }
 
     public function test_unsaved_prices_are_projected_to_and_from_the_rank(): void

@@ -55,8 +55,8 @@ class CustomBalanceTest extends TestCase
     private function buy(array $payload): TestResponse
     {
         return $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'Panda', 'edition' => 'java']])
-            ->from(route('evertalemc.store.product', ['balance', 'custom-balance']))
-            ->post(route('evertalemc.store.purchase', ['balance', 'custom-balance']), $payload);
+            ->from(route('server.store.product', ['balance', 'custom-balance']))
+            ->post(route('server.store.purchase', ['balance', 'custom-balance']), $payload);
     }
 
     public function test_player_pays_the_typed_amount_and_gets_balance_from_the_rate(): void
@@ -111,12 +111,12 @@ class CustomBalanceTest extends TestCase
         $this->customBalance();
         $session = [StoreAccessController::SESSION_KEY => ['name' => 'Panda', 'edition' => 'java']];
 
-        $this->withSession($session)->get(route('evertalemc.store.category', 'balance'))
+        $this->withSession($session)->get(route('server.store.category', 'balance'))
             ->assertOk()
             ->assertSee('Nominal bebas')
             ->assertSee('Rp1.000 = $2.500', false);
 
-        $this->withSession($session)->get(route('evertalemc.store.product', ['balance', 'custom-balance']))
+        $this->withSession($session)->get(route('server.store.product', ['balance', 'custom-balance']))
             ->assertOk()
             ->assertSee('name="custom_price"', false)
             ->assertSee('Rp5.000 – Rp500.000', false)

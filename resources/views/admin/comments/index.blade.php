@@ -128,10 +128,10 @@
                                 @if ($source === 'gallery')
                                     @if ($comment->parent) membalas <span class="text-iron-300">{{ $comment->parent->author_name }}</span> @endif
                                     di
-                                    <a href="{{ route('evertalemc.gallery.show', $comment->post) }}" target="_blank" rel="noopener" class="text-iron-300 hover:text-white">postingan #{{ $comment->post->id }}: {{ Str::limit($comment->post->caption, 60) }}</a>
+                                    <a href="{{ route('server.gallery.show', ['server' => $adminServer, 'galleryPost' => $comment->post]) }}" target="_blank" rel="noopener" class="text-iron-300 hover:text-white">postingan #{{ $comment->post->id }}: {{ Str::limit($comment->post->caption, 60) }}</a>
                                 @else
                                     di
-                                    <a href="{{ route('evertalemc.news.show', $comment->post) }}#komentar" target="_blank" rel="noopener" class="text-iron-300 hover:text-white">{{ $comment->post->title }}</a>
+                                    <a href="{{ route('server.news.show', $comment->post) }}#komentar" target="_blank" rel="noopener" class="text-iron-300 hover:text-white">{{ $comment->post->title }}</a>
                                 @endif
                             </p>
                             <p class="mt-2 text-sm/relaxed whitespace-pre-line break-words text-iron-100">{{ $comment->body }}</p>

@@ -28,7 +28,7 @@ class StoreProductPageTest extends TestCase
     private function visitAsPlayer(string $categorySlug, string $productSlug): TestResponse
     {
         return $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'NalaBlu', 'edition' => 'bedrock']])
-            ->get(route('evertalemc.store.product', [$categorySlug, $productSlug]));
+            ->get(route('server.store.product', [$categorySlug, $productSlug]));
     }
 
     public function test_rank_detail_shows_benefits_price_breakdown_and_recipient(): void
@@ -83,7 +83,7 @@ class StoreProductPageTest extends TestCase
         Product::query()->where('slug', 'joran-leviathan')->sole()->update(['images' => ['products/utama.png', 'products/kedua.png']]);
 
         $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'NalaBlu', 'edition' => 'java']])
-            ->get(route('evertalemc.store.category', 'fishing-rod'))
+            ->get(route('server.store.category', 'fishing-rod'))
             ->assertSee('storage/products/utama.png', false)
             ->assertDontSee('storage/products/kedua.png', false);
 
@@ -115,25 +115,25 @@ class StoreProductPageTest extends TestCase
         $response = $this->visitAsPlayer('rank', 'noctis');
 
         $response->assertSee('Rank lainnya');
-        $response->assertSee(route('evertalemc.store.product', ['rank', 'crescent']), false);
-        $response->assertDontSee(route('evertalemc.store.product', ['rank', 'eclipsion']), false);
-        $response->assertDontSee(route('evertalemc.store.product', ['tags', 'legend']), false);
+        $response->assertSee(route('server.store.product', ['rank', 'crescent']), false);
+        $response->assertDontSee(route('server.store.product', ['rank', 'eclipsion']), false);
+        $response->assertDontSee(route('server.store.product', ['tags', 'legend']), false);
     }
 
     public function test_store_cards_link_to_the_detail_page(): void
     {
         $this->withSession([StoreAccessController::SESSION_KEY => ['name' => 'NalaBlu', 'edition' => 'java']])
-            ->get(route('evertalemc.store.category', 'rank'))
-            ->assertSee('href="'.route('evertalemc.store.product', ['rank', 'lunaris']).'"', false);
+            ->get(route('server.store.category', 'rank'))
+            ->assertSee('href="'.route('server.store.product', ['rank', 'lunaris']).'"', false);
     }
 
     public function test_visitor_without_a_nickname_is_sent_to_the_form_and_returned_afterwards(): void
     {
-        $productUrl = route('evertalemc.store.product', ['rank', 'lunaris']);
+        $productUrl = route('server.store.product', ['rank', 'lunaris']);
 
-        $this->get($productUrl)->assertRedirect(route('evertalemc.store'));
+        $this->get($productUrl)->assertRedirect(route('server.store'));
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'NalaBlu'])
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'NalaBlu'])
             ->assertRedirect($productUrl);
     }
 

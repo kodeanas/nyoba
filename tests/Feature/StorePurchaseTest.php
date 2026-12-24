@@ -57,12 +57,12 @@ class StorePurchaseTest extends TestCase
     {
         $this->customTag();
 
-        $response = $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'custom-tag']), [
+        $response = $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'custom-tag']), [
             'custom' => ['teks-tag' => ' [Naga] ', 'warna' => '#ff0000', 'catatan' => ''],
         ]);
 
         $order = Order::query()->sole();
-        $response->assertRedirect(route('evertalemc.orders.show', $order));
+        $response->assertRedirect(route('server.orders.show', ['server' => $order->server, 'order' => $order]));
         $this->assertSame(OrderStatus::AwaitingPayment, $order->status);
         $this->assertSame(FulfillmentMode::Manual, $order->fulfillment_mode);
         $this->assertSame(['Custom Tag', 'Tags', 50_000], [$order->product_name, $order->category_name, $order->price]);
@@ -87,7 +87,7 @@ class StorePurchaseTest extends TestCase
         config(['services.midtrans.server_key' => null]);
         $this->customTag();
 
-        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'custom-tag']), [
+        $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'custom-tag']), [
             'custom' => ['teks-tag' => '[Naga]', 'warna' => '#ff0000'],
         ])->assertSessionHas('error');
 
@@ -99,7 +99,7 @@ class StorePurchaseTest extends TestCase
         config(['services.midtrans.server_key' => null]);
         Product::factory()->for($this->tagCategory, 'category')->create(['slug' => 'gratis', 'price' => 0]);
 
-        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'gratis']));
+        $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'gratis']));
 
         $order = Order::query()->sole();
         $this->assertSame([OrderStatus::Pending, 0, null], [$order->status, $order->price, $order->gateway]);
@@ -113,8 +113,8 @@ class StorePurchaseTest extends TestCase
             'product_id' => $product->id, 'price' => 150_000, 'snap_redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/abc',
         ]);
 
-        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'sultan']))
-            ->assertRedirect(route('evertalemc.orders.show', $existing));
+        $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'sultan']))
+            ->assertRedirect(route('server.orders.show', ['server' => $existing->server, 'order' => $existing]));
 
         $this->assertDatabaseCount('orders', 1);
         Http::assertNothingSent();
@@ -125,7 +125,7 @@ class StorePurchaseTest extends TestCase
         $this->replaceSnapResponse(Http::response(['error_messages' => ['Access denied']], 401));
         Product::factory()->for($this->tagCategory, 'category')->create(['slug' => 'sultan', 'price' => 150_000]);
 
-        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'sultan']))
+        $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'sultan']))
             ->assertSessionHas('error');
 
         $this->assertSame(OrderStatus::Cancelled, Order::query()->sole()->status);
@@ -135,7 +135,7 @@ class StorePurchaseTest extends TestCase
     {
         $this->customTag();
 
-        $this->actingAsPlayer($this->player)->post(route('evertalemc.store.purchase', ['tags', 'custom-tag']), [
+        $this->actingAsPlayer($this->player)->post(route('server.store.purchase', ['tags', 'custom-tag']), [
             'custom' => ['teks-tag' => '', 'warna' => 'merah'],
         ])->assertSessionHasErrors(['custom.teks-tag', 'custom.warna']);
 
@@ -146,8 +146,8 @@ class StorePurchaseTest extends TestCase
     {
         $this->customTag();
 
-        $this->post(route('evertalemc.store.purchase', ['tags', 'custom-tag']), ['custom' => ['teks-tag' => 'x', 'warna' => '#ffffff']])
-            ->assertRedirect(route('evertalemc.store'));
+        $this->post(route('server.store.purchase', ['tags', 'custom-tag']), ['custom' => ['teks-tag' => 'x', 'warna' => '#ffffff']])
+            ->assertRedirect(route('server.store'));
 
         $this->assertDatabaseCount('orders', 0);
     }
@@ -156,12 +156,12 @@ class StorePurchaseTest extends TestCase
     {
         $this->customTag();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.store.product', ['tags', 'custom-tag']))
+        $this->actingAsPlayer($this->player)->get(route('server.store.product', ['tags', 'custom-tag']))
             ->assertOk()
             ->assertSee('Custom · diproses admin')
             ->assertSee('name="custom[teks-tag]"', false)
             ->assertSee('name="custom[warna]"', false)
-            ->assertSee('action="'.route('evertalemc.store.purchase', ['tags', 'custom-tag']).'"', false);
+            ->assertSee('action="'.route('server.store.purchase', ['tags', 'custom-tag']).'"', false);
     }
 
     public function test_order_page_shows_the_code_and_a_prefilled_whatsapp_link(): void
@@ -169,7 +169,7 @@ class StorePurchaseTest extends TestCase
         Setting::put(Setting::WHATSAPP_ADMIN_NUMBER, '6281234567890');
         $order = Order::factory()->for($this->player)->create();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee($order->code)
             ->assertSee('Kirim ke WhatsApp Admin')
@@ -182,7 +182,7 @@ class StorePurchaseTest extends TestCase
         Setting::put(Setting::WHATSAPP_ADMIN_NUMBER, '');
         $order = Order::factory()->for($this->player)->create();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertDontSee('Kirim ke WhatsApp Admin')
             ->assertSee('Nomor WhatsApp admin belum tersedia');
@@ -207,7 +207,7 @@ class StorePurchaseTest extends TestCase
         $factory = Order::factory()->for($this->player);
         $order = ($state === null ? $factory : $factory->{$state}())->create();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee('Bingung atau ada kendala?')
             ->assertSee('085855249767')
@@ -220,7 +220,7 @@ class StorePurchaseTest extends TestCase
         Setting::put(Setting::WHATSAPP_ADMIN_NUMBER, '');
         $order = Order::factory()->for($this->player)->awaitingPayment()->create();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertDontSee('Bingung atau ada kendala?');
     }
@@ -230,7 +230,7 @@ class StorePurchaseTest extends TestCase
         $ownOrder = Order::factory()->for($this->player)->create();
         $otherOrder = Order::factory()->create();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.index'))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.index'))
             ->assertOk()
             ->assertSee($ownOrder->code)
             ->assertDontSee($otherOrder->code);
@@ -240,14 +240,14 @@ class StorePurchaseTest extends TestCase
     {
         $otherOrder = Order::factory()->create();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $otherOrder))->assertNotFound();
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $otherOrder->server, 'order' => $otherOrder]))->assertNotFound();
     }
 
     public function test_rejected_order_shows_the_reason_and_the_manual_refund(): void
     {
         $order = Order::factory()->for($this->player)->rejected()->create();
 
-        $this->actingAsPlayer($this->player)->get(route('evertalemc.orders.show', $order))
+        $this->actingAsPlayer($this->player)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))
             ->assertOk()
             ->assertSee('Admin akan mengembalikan Rp50.000 ke kamu secara manual')
             ->assertSee('Nama mengandung kata kasar.');

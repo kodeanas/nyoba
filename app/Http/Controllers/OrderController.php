@@ -40,19 +40,19 @@ class OrderController extends Controller
      */
     public function store(Request $request, MinecraftPlayerDirectory $directory, RankUpgrade $rankUpgrade, MidtransSnap $midtrans, Tripay $tripay, string $categorySlug, string $productSlug): RedirectResponse
     {
-        $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
+        $server = Server::currentOrFail();
         $product = $server->findActiveProduct($categorySlug, $productSlug);
         $player = StoreAccessController::currentPlayer($request);
 
         if ($player === null) {
-            return redirect()->guest(route('evertalemc.store'));
+            return redirect()->guest(route('server.store'));
         }
 
-        if (! StoreAccessController::canPurchase($player, $directory)) {
+        if (! StoreAccessController::canPurchase($server, $player, $directory)) {
             $request->session()->forget(StoreAccessController::SESSION_KEY);
 
-            return redirect()->guest(route('evertalemc.store'))
-                ->withErrors(['nickname' => 'Masukkan nickname-mu lagi supaya kami bisa memastikan akunnya ada di server.']);
+            return redirect()->guest(route('server.store'))
+                ->withErrors(['nickname' => "Masukkan nickname-mu lagi supaya kami bisa memastikan akunnya ada di {$server->name}."]);
         }
 
         $optionKeys = array_map(fn (ProductOption $option): string => $option->key, $product->purchaseOptions());
@@ -104,7 +104,7 @@ class OrderController extends Controller
             ->first();
 
         if ($unfinished?->canBePaid()) {
-            return redirect()->route('evertalemc.orders.show', $unfinished)
+            return redirect()->route('server.orders.show', ['server' => $unfinished->server, 'order' => $unfinished])
                 ->with('status', 'Kamu masih punya pembayaran untuk produk ini yang belum selesai. Lanjutkan di sini.');
         }
 
@@ -125,10 +125,10 @@ class OrderController extends Controller
         $order = Order::place($player, $product, $product->customInputsFrom($validated['custom'] ?? []), $quote, $gateway);
 
         if (! $order->isAwaitingPayment()) {
-            return redirect()->route('evertalemc.orders.show', $order)->with('status', $this->paidMessage($order));
+            return redirect()->route('server.orders.show', $order)->with('status', $this->paidMessage($order));
         }
 
-        $returnUrl = route('evertalemc.orders.show', $order);
+        $returnUrl = route('server.orders.show', $order);
 
         try {
             if ($gateway === PaymentGateway::Tripay) {
@@ -154,7 +154,7 @@ class OrderController extends Controller
             return back()->with('error', 'Pembayaran gagal dibuat. Coba beberapa saat lagi.');
         }
 
-        return redirect()->route('evertalemc.orders.show', $order)->with('open_payment', true);
+        return redirect()->route('server.orders.show', $order)->with('open_payment', true);
     }
 
     public function index(Request $request): View|RedirectResponse
@@ -162,7 +162,7 @@ class OrderController extends Controller
         $player = StoreAccessController::currentPlayer($request);
 
         if ($player === null) {
-            return redirect()->guest(route('evertalemc.store'));
+            return redirect()->guest(route('server.store'));
         }
 
         return view('orders.index', [
@@ -173,17 +173,22 @@ class OrderController extends Controller
 
     /**
      * Detail pesanan: QR pembayaran selama belum dibayar (status dicek ke penyedia, dibatasi jedanya), lalu kode &
-     * tombol WhatsApp untuk produk custom. Hanya pemilik pesanan yang bisa membuka.
+     * tombol WhatsApp untuk produk custom. Hanya pemilik pesanan yang bisa membuka. Akun pemain berlaku di semua server, jadi
+     * "Pesanan Saya" memuat pesanan semua server; pesanan server lain dibuka di halaman server-nya sendiri.
      */
     public function show(Request $request, Order $order, MidtransSnap $midtrans): View|RedirectResponse
     {
         $player = StoreAccessController::currentPlayer($request);
 
         if ($player === null) {
-            return redirect()->guest(route('evertalemc.store'));
+            return redirect()->guest(route('server.store'));
         }
 
         abort_unless($order->player_id === $player->id, 404);
+
+        if ($order->server_id !== Server::currentOrFail()->id && $order->server !== null) {
+            return redirect()->route('server.orders.show', ['server' => $order->server, 'order' => $order]);
+        }
 
         $order->setRelation('player', $player);
         $this->refreshPaymentStatus($order);

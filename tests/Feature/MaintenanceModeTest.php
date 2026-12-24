@@ -33,7 +33,7 @@ class MaintenanceModeTest extends TestCase
     {
         $this->enableNetworkMaintenance('Kami sedang update Season 4.', '20:00 WIB');
 
-        foreach ([route('landing'), route('evertalemc.home'), route('evertalemc.store'), route('evertalemc.news.index')] as $url) {
+        foreach ([route('landing'), route('server.home'), route('server.store'), route('server.news.index')] as $url) {
             $this->get($url)
                 ->assertServiceUnavailable()
                 ->assertSee('Sedang dalam perbaikan')
@@ -56,7 +56,7 @@ class MaintenanceModeTest extends TestCase
     {
         $this->evertale->update(['is_maintenance' => true, 'maintenance_message' => 'Pindah mesin baru.', 'maintenance_until' => 'Besok pagi']);
 
-        $this->get(route('evertalemc.store'))
+        $this->get(route('server.store'))
             ->assertServiceUnavailable()
             ->assertSee('Pindah mesin baru.')
             ->assertSee('Besok pagi')
@@ -74,9 +74,9 @@ class MaintenanceModeTest extends TestCase
         $order = Order::factory()->for($player)->create();
         $session = [StoreAccessController::SESSION_KEY => ['name' => 'Panda', 'edition' => $player->edition]];
 
-        $this->withSession($session)->post(route('evertalemc.store.purchase', ['tags', 'apa-saja']))->assertServiceUnavailable();
-        $this->withSession($session)->get(route('evertalemc.orders.index'))->assertOk()->assertSee($order->code);
-        $this->withSession($session)->get(route('evertalemc.orders.show', $order))->assertOk();
+        $this->withSession($session)->post(route('server.store.purchase', ['tags', 'apa-saja']))->assertServiceUnavailable();
+        $this->withSession($session)->get(route('server.orders.index'))->assertOk()->assertSee($order->code);
+        $this->withSession($session)->get(route('server.orders.show', ['server' => $order->server, 'order' => $order]))->assertOk();
         $this->postJson(route('midtrans.notification'), ['order_id' => 'EVT-X'])->assertForbidden();
     }
 
@@ -86,7 +86,7 @@ class MaintenanceModeTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         $this->get(route('landing'))->assertOk()->assertSee('Mode maintenance keseluruhan aktif');
-        $this->get(route('evertalemc.home'))->assertOk()->assertSee('Mode maintenance keseluruhan aktif');
+        $this->get(route('server.home'))->assertOk()->assertSee('Mode maintenance keseluruhan aktif');
         $this->get(route('admin.settings', ['tab' => 'maintenance']))->assertOk()->assertSee('Aktifkan maintenance keseluruhan');
     }
 

@@ -41,20 +41,20 @@ class PagesTest extends TestCase
     {
         $this->seed(RuleSectionSeeder::class);
 
-        $this->get(route('evertalemc.rules'))
+        $this->get(route('server.rules'))
             ->assertOk()
             ->assertSeeInOrder(['Umum', 'Chat', 'Gameplay & PvP', 'Sanksi berulang', 'Mod yang boleh &amp; tidak', 'Lapor &amp; banding'], false)
-            ->assertSee('href="'.route('evertalemc.rules').'"', false)
+            ->assertSee('href="'.route('server.rules').'"', false)
             ->assertSee('aria-current="page"', false);
     }
 
     public function test_evertalemc_home_page_shows_featured_ranks_from_the_catalog(): void
     {
-        $response = $this->get(route('evertalemc.home'));
+        $response = $this->get(route('server.home'));
 
         $response->assertOk();
         $response->assertSee('Rank Populer');
-        $response->assertSee('href="'.route('evertalemc.store.category', 'rank').'"', false);
+        $response->assertSee('href="'.route('server.store.category', 'rank').'"', false);
         $response->assertDontSee('Produk Unggulan');
     }
 
@@ -64,7 +64,7 @@ class PagesTest extends TestCase
         Product::query()->where('name', 'Brankas')->update(['is_featured' => true, 'is_active' => false]);
         Product::query()->where('name', 'Kantong')->update(['is_featured' => true, 'available_until' => now()->subDay()]);
 
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSeeInOrder(['Rank Populer', 'Produk Unggulan', 'Lunaris', 'Peti', 'Berita Terbaru'])
             ->assertDontSee('Brankas')
@@ -80,7 +80,7 @@ class PagesTest extends TestCase
         PromoBanner::factory()->for($server)->scheduled()->create(['title' => 'Banner belum mulai']);
         PromoBanner::factory()->for($server)->ended()->create(['title' => 'Banner sudah lewat']);
 
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSeeInOrder(['Banner pertama', 'Banner kedua'])
             ->assertSee(asset('images/banner-evertalemc.png'), false)
@@ -96,14 +96,14 @@ class PagesTest extends TestCase
         PromoBanner::factory()->for($server)->create(['cta_label' => 'Gabung Discord', 'cta_url' => 'https://discord.gg/evertale']);
         PromoBanner::factory()->for($server)->create(['cta_label' => 'Ke store', 'cta_url' => '/evertalemc/store']);
 
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertSeeInOrder(['href="https://discord.gg/evertale"', 'target="_blank" rel="noopener"', 'Gabung Discord'], false)
             ->assertSee('href="/evertalemc/store"', false);
     }
 
     public function test_home_page_hides_the_carousel_without_banners(): void
     {
-        $this->get(route('evertalemc.home'))->assertOk()->assertDontSee('aria-label="Banner promo"', false);
+        $this->get(route('server.home'))->assertOk()->assertDontSee('aria-label="Banner promo"', false);
     }
 
     public function test_promo_banner_seeder_recreates_the_initial_banners_once(): void
@@ -112,22 +112,22 @@ class PagesTest extends TestCase
         $this->seed(PromoBannerSeeder::class);
 
         $this->assertSame(3, PromoBanner::query()->count());
-        $this->get(route('evertalemc.home'))->assertSeeInOrder(['Season 3 Sale', 'Rank Eclipsion', 'mulai Rp10.000']);
+        $this->get(route('server.home'))->assertSeeInOrder(['Season 3 Sale', 'Rank Eclipsion', 'mulai Rp10.000']);
     }
 
     public function test_store_opens_the_first_category_and_marks_store_as_active(): void
     {
-        $response = $this->visitStoreAsPlayer(route('evertalemc.store'));
+        $response = $this->visitStoreAsPlayer(route('server.store'));
 
         $response->assertOk();
         $response->assertSeeInOrder(['Balance', 'Rank', 'Tags', 'Fishing Rod']);
         $response->assertSee('Harta Karun');
-        $response->assertSeeInOrder(['href="'.route('evertalemc.store.category', 'balance').'"', 'aria-current="page"'], false);
+        $response->assertSeeInOrder(['href="'.route('server.store.category', 'balance').'"', 'aria-current="page"'], false);
     }
 
     public function test_rank_category_lists_paid_ranks_in_order_with_their_discounted_price(): void
     {
-        $response = $this->visitStoreAsPlayer(route('evertalemc.store.category', 'rank'));
+        $response = $this->visitStoreAsPlayer(route('server.store.category', 'rank'));
 
         $response->assertOk();
         $response->assertSeeInOrder(['Noctis', 'Crescent', 'Lunaris', 'Selene', 'Moonveil', 'Eclipsion']);
@@ -139,12 +139,12 @@ class PagesTest extends TestCase
 
     public function test_tag_and_item_categories_render_their_own_card_details(): void
     {
-        $this->visitStoreAsPlayer(route('evertalemc.store.category', 'tags'))
+        $this->visitStoreAsPlayer(route('server.store.category', 'tags'))
             ->assertOk()
             ->assertSee('[Legend]')
             ->assertSee('color: #c77be6', false);
 
-        $this->visitStoreAsPlayer(route('evertalemc.store.category', 'fishing-rod'))
+        $this->visitStoreAsPlayer(route('server.store.category', 'fishing-rod'))
             ->assertOk()
             ->assertSee('Legendary')
             ->assertSee('Luck of the Sea III');
@@ -155,16 +155,16 @@ class PagesTest extends TestCase
         Product::query()->where('slug', 'noctis')->update(['is_active' => false]);
         $this->category('tags')->update(['is_active' => false]);
 
-        $response = $this->visitStoreAsPlayer(route('evertalemc.store.category', 'rank'));
+        $response = $this->visitStoreAsPlayer(route('server.store.category', 'rank'));
         $response->assertDontSee('Noctis');
-        $response->assertDontSee(route('evertalemc.store.category', 'tags'));
+        $response->assertDontSee(route('server.store.category', 'tags'));
 
-        $this->visitStoreAsPlayer(route('evertalemc.store.category', 'tags'))->assertNotFound();
+        $this->visitStoreAsPlayer(route('server.store.category', 'tags'))->assertNotFound();
     }
 
     public function test_unknown_category_returns_not_found(): void
     {
-        $this->visitStoreAsPlayer(route('evertalemc.store.category', 'tidak-ada'))->assertNotFound();
+        $this->visitStoreAsPlayer(route('server.store.category', 'tidak-ada'))->assertNotFound();
     }
 
     public function test_price_changes_from_the_admin_panel_show_up_in_the_store(): void
@@ -175,7 +175,7 @@ class PagesTest extends TestCase
             'discount_value' => 30_000,
         ]);
 
-        $this->visitStoreAsPlayer(route('evertalemc.store.category', 'balance'))
+        $this->visitStoreAsPlayer(route('server.store.category', 'balance'))
             ->assertSeeInOrder(['Brankas', '-Rp30.000', 'Rp80.000', 'Rp50.000']);
     }
 
@@ -183,7 +183,7 @@ class PagesTest extends TestCase
     {
         ProductCategory::factory()->for($this->category('rank')->server)->create(['name' => 'Kits', 'slug' => 'kits', 'sort_order' => 99]);
 
-        $this->visitStoreAsPlayer(route('evertalemc.store.category', 'kits'))
+        $this->visitStoreAsPlayer(route('server.store.category', 'kits'))
             ->assertOk()
             ->assertSee('Belum ada produk di Kits');
     }
@@ -193,16 +193,16 @@ class PagesTest extends TestCase
         $this->get('/halaman-yang-tidak-ada')
             ->assertNotFound()
             ->assertSee('Halaman tidak ditemukan')
-            ->assertSee(route('evertalemc.home'));
+            ->assertSee(route('server.home'));
     }
 
     public function test_empty_gallery_page_renders_and_is_linked_from_the_menu(): void
     {
-        $this->get(route('evertalemc.gallery'))
+        $this->get(route('server.gallery'))
             ->assertOk()
             ->assertSee('Gallery EvertaleMC')
             ->assertSee('Belum ada postingan');
 
-        $this->get(route('evertalemc.home'))->assertSee('href="'.route('evertalemc.gallery').'"', false);
+        $this->get(route('server.home'))->assertSee('href="'.route('server.gallery').'"', false);
     }
 }

@@ -34,14 +34,14 @@ class MinecraftPlayerSyncTest extends TestCase
             ['uuid' => 'AAAA-1', 'name' => 'NalaBlu', 'bedrock' => false, 'firstJoin' => 1730000000, 'lastSeen' => 1764590000],
         ]))->assertOk()->assertJson(['received' => 1, 'syncComplete' => false]);
 
-        $this->assertFalse(app(MinecraftPlayerDirectory::class)->isEnforcing());
+        $this->assertFalse(app(MinecraftPlayerDirectory::class)->isEnforcing(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole()));
 
         $this->sendToWebBridge('players', $this->playersPayload(2, 2, [
             ['uuid' => 'bbbb-2', 'name' => '.chesiremate', 'bedrock' => true, 'firstJoin' => null, 'lastSeen' => null],
             ['uuid' => '', 'name' => 'TanpaUuid'],
         ]))->assertOk()->assertJson(['received' => 1, 'syncComplete' => true]);
 
-        $this->assertTrue(app(MinecraftPlayerDirectory::class)->isEnforcing());
+        $this->assertTrue(app(MinecraftPlayerDirectory::class)->isEnforcing(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole()));
         $this->assertSame(2, MinecraftPlayer::query()->count());
         $this->assertDatabaseHas('minecraft_players', ['uuid' => 'aaaa-1', 'name_lower' => 'nalablu', 'is_bedrock' => false]);
         $this->assertDatabaseHas('minecraft_players', ['uuid' => 'bbbb-2', 'is_bedrock' => true]);
@@ -62,10 +62,10 @@ class MinecraftPlayerSyncTest extends TestCase
     {
         MinecraftPlayer::factory()->create(['uuid' => 'old-uuid', 'name' => 'Steve']);
 
-        MinecraftPlayer::upsertFromPlugin([['uuid' => 'new-uuid', 'name' => 'steve', 'bedrock' => false]], isFullSync: true);
+        MinecraftPlayer::upsertFromPlugin(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole(), [['uuid' => 'new-uuid', 'name' => 'steve', 'bedrock' => false]], isFullSync: true);
 
         $this->assertNull(MinecraftPlayer::query()->where('uuid', 'old-uuid')->value('name_lower'));
-        $this->assertSame('new-uuid', MinecraftPlayer::findByName('STEVE')->uuid);
+        $this->assertSame('new-uuid', MinecraftPlayer::findByName(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole(), 'STEVE')->uuid);
     }
 
     public function test_status_push_records_online_players_as_known(): void
@@ -75,7 +75,7 @@ class MinecraftPlayerSyncTest extends TestCase
             'players' => [['uuid' => 'cccc-3', 'name' => 'BaruJoin', 'bedrock' => false, 'rank' => null]],
         ])->assertOk();
 
-        $player = MinecraftPlayer::findByName('barujoin');
+        $player = MinecraftPlayer::findByName(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole(), 'barujoin');
         $this->assertNotNull($player);
         $this->assertTrue($player->last_seen_at->isToday());
     }
@@ -87,8 +87,8 @@ class MinecraftPlayerSyncTest extends TestCase
 
     public function test_any_valid_nickname_is_accepted_before_the_first_full_sync(): void
     {
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'SiapaSaja'])
-            ->assertRedirect(route('evertalemc.store'))
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'SiapaSaja'])
+            ->assertRedirect(route('server.store'))
             ->assertSessionHasNoErrors();
     }
 
@@ -97,8 +97,8 @@ class MinecraftPlayerSyncTest extends TestCase
         $this->enableEnforcement();
         MinecraftPlayer::factory()->create(['uuid' => 'aaaa-1', 'name' => 'NalaBlu']);
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'nalablu'])
-            ->assertRedirect(route('evertalemc.store'))
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'nalablu'])
+            ->assertRedirect(route('server.store'))
             ->assertSessionHas(StoreAccessController::SESSION_KEY, ['name' => 'NalaBlu', 'edition' => 'java', 'uuid' => 'aaaa-1']);
 
         $this->assertDatabaseHas('players', ['name' => 'NalaBlu', 'minecraft_uuid' => 'aaaa-1']);
@@ -108,7 +108,7 @@ class MinecraftPlayerSyncTest extends TestCase
     {
         $this->enableEnforcement();
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'BelumPernah'])
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'BelumPernah'])
             ->assertSessionHasErrors(['nickname' => 'Nickname belum pernah join EvertaleMC. Kalau baru pertama kali join, tunggu 1 menit lalu coba lagi.'])
             ->assertSessionMissing(StoreAccessController::SESSION_KEY);
 
@@ -120,10 +120,10 @@ class MinecraftPlayerSyncTest extends TestCase
         $this->enableEnforcement();
         MinecraftPlayer::factory()->bedrock()->create(['uuid' => 'bbbb-2', 'name' => '.chesiremate']);
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'chesiremate'])
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'chesiremate'])
             ->assertSessionHasErrors(['nickname' => 'Nickname ini terdaftar sebagai pemain Bedrock. Pilih Bedrock lalu coba lagi.']);
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'bedrock', 'nickname' => 'ChesireMate'])
+        $this->post(route('server.store.access'), ['edition' => 'bedrock', 'nickname' => 'ChesireMate'])
             ->assertSessionHasNoErrors()
             ->assertSessionHas(StoreAccessController::SESSION_KEY.'.name', '.chesiremate');
     }
@@ -133,7 +133,7 @@ class MinecraftPlayerSyncTest extends TestCase
         $this->enableEnforcement();
         MinecraftPlayer::factory()->create(['name' => '.Odd']);
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'bedrock', 'nickname' => 'Odd'])
+        $this->post(route('server.store.access'), ['edition' => 'bedrock', 'nickname' => 'Odd'])
             ->assertSessionHasErrors(['nickname' => 'Nickname ini terdaftar sebagai pemain Java. Pilih Java lalu coba lagi.']);
     }
 
@@ -144,7 +144,7 @@ class MinecraftPlayerSyncTest extends TestCase
         $order = Order::factory()->for($wallet)->create();
         MinecraftPlayer::factory()->create(['uuid' => 'aaaa-1', 'name' => 'NalaBlu']);
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'NALABLU'])->assertSessionHasNoErrors();
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'NALABLU'])->assertSessionHasNoErrors();
 
         $wallet->refresh();
         $this->assertSame('NalaBlu', $wallet->name);
@@ -160,9 +160,9 @@ class MinecraftPlayerSyncTest extends TestCase
         MinecraftPlayer::factory()->create(['uuid' => 'uuid-lama', 'name' => 'chesterday', 'name_lower' => null]);
         MinecraftPlayer::factory()->create(['uuid' => 'uuid-baru', 'name' => 'chesterday']);
 
-        $this->post(route('evertalemc.store.access'), ['edition' => 'java', 'nickname' => 'chesterday'])
+        $this->post(route('server.store.access'), ['edition' => 'java', 'nickname' => 'chesterday'])
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('evertalemc.store'));
+            ->assertRedirect(route('server.store'));
 
         $wallet->refresh();
         $this->assertSame('uuid-baru', $wallet->minecraft_uuid);
@@ -177,8 +177,8 @@ class MinecraftPlayerSyncTest extends TestCase
         $player = Player::factory()->create(['name' => 'LamaSekali', 'edition' => 'java']);
 
         $this->withSession([StoreAccessController::SESSION_KEY => ['name' => $player->name, 'edition' => 'java']])
-            ->post(route('evertalemc.store.purchase', ['tags', 'santuy']))
-            ->assertRedirect(route('evertalemc.store'))
+            ->post(route('server.store.purchase', ['tags', 'santuy']))
+            ->assertRedirect(route('server.store'))
             ->assertSessionHasErrors('nickname')
             ->assertSessionMissing(StoreAccessController::SESSION_KEY);
 
@@ -188,7 +188,7 @@ class MinecraftPlayerSyncTest extends TestCase
 
     private function enableEnforcement(): void
     {
-        app(MinecraftPlayerDirectory::class)->markFullSyncComplete();
+        app(MinecraftPlayerDirectory::class)->markFullSyncComplete(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole());
     }
 
     /**

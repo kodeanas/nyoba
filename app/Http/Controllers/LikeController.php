@@ -6,6 +6,7 @@ use App\CommentStatus;
 use App\Models\GalleryPost;
 use App\Models\NewsComment;
 use App\Models\NewsPost;
+use App\Models\Server;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class LikeController extends Controller
     {
         abort_unless($newsPost->isPublished(), 404);
 
-        return $this->toggle($request, $newsPost, route('evertalemc.news.show', $newsPost).'#suka');
+        return $this->toggle($request, $newsPost, route('server.news.show', $newsPost).'#suka');
     }
 
     public function comment(Request $request, NewsComment $newsComment): JsonResponse|RedirectResponse
@@ -28,14 +29,14 @@ class LikeController extends Controller
         $newsPost = $newsComment->post;
         abort_unless($newsPost->isPublished() && $newsComment->status === CommentStatus::Visible, 404);
 
-        return $this->toggle($request, $newsComment, route('evertalemc.news.show', $newsPost).'#komentar-'.$newsComment->id);
+        return $this->toggle($request, $newsComment, route('server.news.show', $newsPost).'#komentar-'.$newsComment->id);
     }
 
     public function galleryPost(Request $request, GalleryPost $galleryPost): JsonResponse|RedirectResponse
     {
-        abort_unless($galleryPost->isPublished(), 404);
+        abort_unless($galleryPost->isPublished() && $galleryPost->server_id === Server::currentOrFail()->id, 404);
 
-        return $this->toggle($request, $galleryPost, route('evertalemc.gallery.show', $galleryPost));
+        return $this->toggle($request, $galleryPost, route('server.gallery.show', $galleryPost));
     }
 
     private function toggle(Request $request, NewsPost|NewsComment|GalleryPost $likeable, string $backUrl): JsonResponse|RedirectResponse
@@ -46,8 +47,8 @@ class LikeController extends Controller
             $request->session()->put('url.intended', $backUrl);
 
             return $request->expectsJson()
-                ? response()->json(['redirect' => route('evertalemc.store')], 401)
-                : redirect()->route('evertalemc.store');
+                ? response()->json(['redirect' => route('server.store')], 401)
+                : redirect()->route('server.store');
         }
 
         $liked = $likeable->toggleLikeBy($player);

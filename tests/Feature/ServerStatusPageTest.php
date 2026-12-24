@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Server;
 use App\Models\User;
 use App\Models\WebBridgeSnapshot;
 use App\Services\ServerStatus;
@@ -29,7 +30,7 @@ class ServerStatusPageTest extends TestCase
         $this->storeStatus();
 
         $this->get('/evertalemc/status')->assertNotFound();
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('Online')
             ->assertDontSee('/evertalemc/status');
@@ -40,12 +41,12 @@ class ServerStatusPageTest extends TestCase
         $this->storeStatus();
         $this->travel(ServerStatus::OFFLINE_AFTER_SECONDS + 1)->seconds();
 
-        $this->get(route('evertalemc.home'))->assertSee('Server Offline');
+        $this->get(route('server.home'))->assertSee('Server Offline');
     }
 
     public function test_empty_state_before_the_plugin_sends_anything(): void
     {
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('Server Offline')
             ->assertSee('Data Top Balance belum tersedia')
@@ -57,7 +58,7 @@ class ServerStatusPageTest extends TestCase
         $this->storeStatus();
         $this->storeEconomy();
 
-        $response = $this->get(route('evertalemc.home'))
+        $response = $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('Online')
             ->assertSee('37')
@@ -72,7 +73,7 @@ class ServerStatusPageTest extends TestCase
         $this->storeStatus(online: 42);
 
         $this->get(route('landing'))->assertOk()->assertSee('42 pemain online');
-        $store = $this->get(route('evertalemc.store'))->assertOk()->assertSee('pemain online');
+        $store = $this->get(route('server.store'))->assertOk()->assertSee('pemain online');
         $this->assertDoesNotShowDummyOnlineCount($store->getContent());
     }
 
@@ -140,7 +141,7 @@ class ServerStatusPageTest extends TestCase
 
     private function storeStatus(int $online = 2): void
     {
-        WebBridgeSnapshot::record(WebBridgeSnapshot::TYPE_STATUS, [
+        WebBridgeSnapshot::record(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole(), WebBridgeSnapshot::TYPE_STATUS, [
             'version' => 1,
             'type' => 'status',
             'timestamp' => time(),
@@ -170,7 +171,7 @@ class ServerStatusPageTest extends TestCase
 
     private function storeEconomy(): void
     {
-        WebBridgeSnapshot::record(WebBridgeSnapshot::TYPE_ECONOMY, [
+        WebBridgeSnapshot::record(Server::query()->where('slug', Server::PRIMARY_SLUG)->sole(), WebBridgeSnapshot::TYPE_ECONOMY, [
             'version' => 1,
             'type' => 'economy',
             'timestamp' => time(),

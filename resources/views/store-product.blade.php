@@ -93,9 +93,9 @@
         {{-- Breadcrumb --}}
         <nav aria-label="Breadcrumb" class="text-sm">
             <ol class="flex flex-wrap items-center gap-1.5 text-iron-400">
-                <li><a href="{{ route('evertalemc.store') }}" class="hover:text-white">Store</a></li>
+                <li><a href="{{ route('server.store') }}" class="hover:text-white">Store</a></li>
                 <li aria-hidden="true">/</li>
-                <li><a href="{{ route('evertalemc.store.category', $category->slug) }}" class="hover:text-white">{{ $category->name }}</a></li>
+                <li><a href="{{ route('server.store.category', $category->slug) }}" class="hover:text-white">{{ $category->name }}</a></li>
                 <li aria-hidden="true">/</li>
                 <li class="font-semibold text-white" aria-current="page">{{ $product->name }}</li>
             </ol>
@@ -328,7 +328,7 @@
                                 </p>
                             </div>
                         @else
-                        <form method="POST" action="{{ route('evertalemc.store.purchase', [$category->slug, $product->slug]) }}" novalidate data-purchase-form
+                        <form method="POST" action="{{ route('server.store.purchase', [$category->slug, $product->slug]) }}" novalidate data-purchase-form
                             data-confirm-title="Konfirmasi pembelian"
                             data-confirm="Periksa lagi rincian di bawah sebelum lanjut ke pembayaran."
                             data-confirm-details="{{ json_encode($purchaseDetailsFor($selectedQuote)) }}" data-confirm-fields-after="4"
@@ -537,10 +537,10 @@
                             <p class="text-xs text-iron-400">Dikirim ke</p>
                             <p class="truncate font-semibold text-white">{{ $player['name'] }} <span class="font-normal text-iron-400">· {{ $editionLabels[$player['edition']] ?? $player['edition'] }}</span></p>
                         </div>
-                        <a href="{{ route('evertalemc.orders.index') }}" class="flex h-9 items-center gap-1.5 rounded-lg bg-white/5 px-3 text-xs font-semibold text-iron-200 transition hover:bg-white/10 hover:text-white" title="Pesanan saya">
+                        <a href="{{ route('server.orders.index') }}" class="flex h-9 items-center gap-1.5 rounded-lg bg-white/5 px-3 text-xs font-semibold text-iron-200 transition hover:bg-white/10 hover:text-white" title="Pesanan saya">
                             <x-icon name="package" /> <span class="max-sm:sr-only">Pesanan</span>
                         </a>
-                        <form method="POST" action="{{ route('evertalemc.store.leave') }}">
+                        <form method="POST" action="{{ route('server.store.leave') }}">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="grid size-9 place-items-center rounded-lg bg-white/5 text-iron-300 transition hover:bg-white/10 hover:text-white" aria-label="Ganti akun" title="Ganti akun">
@@ -620,7 +620,7 @@
             <section class="mt-12" aria-labelledby="related-heading">
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <h2 id="related-heading" class="font-display text-2xl text-white">{{ $category->name }} lainnya</h2>
-                    <a href="{{ route('evertalemc.store.category', $category->slug) }}" class="flex items-center gap-1 text-sm font-semibold text-gold-300 hover:text-gold-200">
+                    <a href="{{ route('server.store.category', $category->slug) }}" class="flex items-center gap-1 text-sm font-semibold text-gold-300 hover:text-gold-200">
                         Lihat semua <x-icon name="arrow-right" />
                     </a>
                 </div>

@@ -61,7 +61,7 @@ class RankUpgradePreviewController extends Controller
             'category' => $category,
             'draft' => $draft,
             'preview' => $category->usesRankUpgrade() ? $rankUpgrade->previewFor($draft, $saved) : null,
-            'isUpgradeActive' => $rankUpgrade->isActive(),
+            'isUpgradeActive' => $rankUpgrade->isActive($category->server),
         ]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\VerifyWebBridgeSignature;
 use App\Models\OrderDelivery;
+use App\Models\Server;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -15,11 +16,12 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Pengiriman pesanan otomatis: plugin menarik antrean (pull) tiap ±20 detik lalu melapor hasil eksekusi (ack).
  * Website tidak pernah menghubungi server MC — server mati berarti pesanan menunggu di sini.
+ * Plugin hanya menerima dan melapor pesanan server-nya sendiri (server dikenali dari secret-nya).
  */
 class WebBridgeDeliveryController extends Controller
 {
-    /** Key cache waktu tarikan terakhir plugin (untuk admin). */
-    public const LAST_PULL_CACHE_KEY = 'webbridge:last-delivery-pull';
+    /** Key cache waktu tarikan terakhir plugin per server (untuk admin), diikuti id server. */
+    public const LAST_PULL_CACHE_KEY = 'webbridge:last-delivery-pull:';
 
     public function pull(Request $request): JsonResponse
     {
@@ -34,9 +36,10 @@ class WebBridgeDeliveryController extends Controller
             fn (mixed $name): bool => is_string($name) && $name !== '' && mb_strlen($name) <= 64,
         ));
 
-        Cache::forever(self::LAST_PULL_CACHE_KEY, now()->getTimestamp());
+        $server = $this->server($request);
+        Cache::forever(self::LAST_PULL_CACHE_KEY.$server->id, now()->getTimestamp());
 
-        $deliveries = OrderDelivery::pullForPlugin(array_slice($onlinePlayerNames, 0, 2000))->load('order');
+        $deliveries = OrderDelivery::pullForPlugin($server, array_slice($onlinePlayerNames, 0, 2000))->load('order');
 
         return response()->json([
             'ok' => true,
@@ -64,12 +67,13 @@ class WebBridgeDeliveryController extends Controller
         }
 
         $accepted = 0;
+        $server = $this->server($request);
 
         foreach ($payload['results'] as $result) {
-            $delivery = OrderDelivery::query()->where('public_id', $result['id'])->first();
+            $delivery = OrderDelivery::query()->forServer($server)->where('public_id', $result['id'])->first();
 
             if ($delivery === null) {
-                Log::warning('Laporan pengiriman untuk id yang tidak dikenal', ['id' => $result['id']]);
+                Log::warning('Laporan pengiriman untuk id yang tidak dikenal', ['server' => $server->slug, 'id' => $result['id']]);
 
                 continue;
             }
@@ -83,13 +87,18 @@ class WebBridgeDeliveryController extends Controller
     }
 
     /**
-     * Waktu plugin terakhir menarik antrean, atau null bila belum pernah.
+     * Waktu plugin server ini terakhir menarik antrean, atau null bila belum pernah.
      */
-    public static function lastPullAt(): ?Carbon
+    public static function lastPullAt(Server $server): ?Carbon
     {
-        $timestamp = Cache::get(self::LAST_PULL_CACHE_KEY);
+        $timestamp = Cache::get(self::LAST_PULL_CACHE_KEY.$server->id);
 
         return is_int($timestamp) ? Carbon::createFromTimestamp($timestamp) : null;
+    }
+
+    private function server(Request $request): Server
+    {
+        return $request->attributes->get(VerifyWebBridgeSignature::SERVER_ATTRIBUTE);
     }
 
     /**

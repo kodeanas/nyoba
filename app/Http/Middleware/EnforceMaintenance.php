@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Mode maintenance: keseluruhan (Global Setting) atau per server (route "{slug-server}.*").
+ * Mode maintenance: keseluruhan (Global Setting) atau per server (halaman /{slug-server}/..., route "server.*").
  * Admin yang login tetap melihat website (dengan strip penanda). Panel admin, callback pembayaran,
  * dan halaman pesanan pemain tetap jalan supaya pembayaran yang sedang berlangsung bisa selesai.
  */
@@ -40,7 +40,7 @@ class EnforceMaintenance
             return $next($request);
         }
 
-        $maintenance = $this->activeMaintenance($routeName);
+        $maintenance = $this->activeMaintenance($request, $routeName);
 
         if ($maintenance === null) {
             return $next($request);
@@ -64,7 +64,7 @@ class EnforceMaintenance
     /**
      * @return array{server: Server|null, message: string, until: string|null}|null
      */
-    private function activeMaintenance(string $routeName): ?array
+    private function activeMaintenance(Request $request, string $routeName): ?array
     {
         if (Setting::get(Setting::MAINTENANCE_ENABLED) === '1') {
             return [
@@ -74,7 +74,9 @@ class EnforceMaintenance
             ];
         }
 
-        $server = Server::query()->where('slug', Str::before($routeName, '.'))->first();
+        $server = str_starts_with($routeName, 'server.')
+            ? Server::query()->where('slug', (string) $request->route('server'))->first()
+            : null;
 
         if ($server === null || ! $server->is_maintenance) {
             return null;

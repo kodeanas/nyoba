@@ -6,6 +6,7 @@ use App\Models\GalleryPost;
 use App\Models\NewsComment;
 use App\Models\NewsPost;
 use App\Models\Order;
+use App\Models\Server;
 use App\Services\ServerStatus;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -41,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
 
         /** Pagination bertema gelap Evertale untuk semua ->links() (publik & admin). */
         Paginator::defaultView('pagination.evertale');
+
+        /** route('server.*') di luar halaman /{server} (landing, legal, 404, admin) mengarah ke server utama. */
+        URL::defaults(['server' => Server::PRIMARY_SLUG]);
 
         /** Waktu relatif berbahasa Indonesia, mis. "2 jam yang lalu". */
         Date::setLocale('id');

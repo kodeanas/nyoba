@@ -1,5 +1,5 @@
 {{--
-    Halaman Rules EvertaleMC. Isi diatur admin di menu "Rules" (bagian daftar aturan atau teks bebas Markdown).
+    Halaman Rules server. Isi diatur admin di menu "Rules" (bagian daftar aturan atau teks bebas Markdown).
     @var \App\Models\Server|null $server
     @var \Illuminate\Support\Collection<int, \App\Models\RuleSection> $sections
 --}}
@@ -15,7 +15,7 @@
     }
 @endphp
 
-<x-layouts.app title="Rules — EvertaleMC" active="rules">
+<x-layouts.app :title="'Rules — '.\App\Models\Server::current()?->name" active="rules">
     <div class="mx-auto max-w-5xl px-4 pt-8 pb-20">
         <header class="max-w-2xl">
             <h1 class="font-display text-4xl text-white sm:text-5xl">Rules</h1>

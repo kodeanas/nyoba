@@ -62,7 +62,7 @@ class NewsCommentController extends Controller
             RateLimiter::hit($key, $seconds);
         }
 
-        return redirect()->to(route('evertalemc.news.show', $newsPost).($holdReason ? '#komentar' : '#komentar-'.$comment->id))
+        return redirect()->to(route('server.news.show', $newsPost).($holdReason ? '#komentar' : '#komentar-'.$comment->id))
             ->with('comment_status', $holdReason
                 ? 'Komentarmu sedang ditinjau admin dan akan tampil setelah disetujui.'
                 : 'Komentarmu sudah terkirim.');
@@ -164,13 +164,13 @@ class NewsCommentController extends Controller
 
     private function redirectToNicknameGate(Request $request, NewsPost $newsPost): RedirectResponse
     {
-        $request->session()->put('url.intended', route('evertalemc.news.show', $newsPost).'#komentar');
+        $request->session()->put('url.intended', route('server.news.show', $newsPost).'#komentar');
 
-        return redirect()->route('evertalemc.store');
+        return redirect()->route('server.store');
     }
 
     private function backToComments(NewsPost $newsPost): RedirectResponse
     {
-        return redirect()->to(route('evertalemc.news.show', $newsPost).'#komentar');
+        return redirect()->to(route('server.news.show', $newsPost).'#komentar');
     }
 }

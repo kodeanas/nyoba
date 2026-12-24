@@ -33,12 +33,12 @@ class DiscordMemberCountTest extends TestCase
     {
         Http::fake([self::INVITE_API => Http::response(['code' => 'ab5dd7pcd', 'approximate_member_count' => 2481, 'approximate_presence_count' => 312])]);
 
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('2.481')
             ->assertSee('Member Discord')
             ->assertSee('312 online · discord.gg/ab5dd7pcd');
-        $this->get(route('evertalemc.home'))->assertOk()->assertSee('2.481');
+        $this->get(route('server.home'))->assertOk()->assertSee('2.481');
 
         Http::assertSentCount(1);
     }
@@ -56,7 +56,7 @@ class DiscordMemberCountTest extends TestCase
     {
         Http::fake([self::INVITE_API => Http::response(['approximate_member_count' => 2481, 'approximate_presence_count' => 312])]);
 
-        $this->get(route('evertalemc.store'))
+        $this->get(route('server.store'))
             ->assertOk()
             ->assertSee('member Discord');
     }
@@ -67,10 +67,10 @@ class DiscordMemberCountTest extends TestCase
             ->push(['approximate_member_count' => 2481, 'approximate_presence_count' => 312])
             ->push(['message' => 'You are being rate limited.'], 429)]);
 
-        $this->get(route('evertalemc.home'))->assertSee('2.481');
+        $this->get(route('server.home'))->assertSee('2.481');
         $this->travel(DiscordInvite::CACHE_SECONDS + 1)->seconds();
 
-        $this->get(route('evertalemc.home'))->assertOk()->assertSee('2.481');
+        $this->get(route('server.home'))->assertOk()->assertSee('2.481');
         Http::assertSentCount(2);
     }
 
@@ -78,7 +78,7 @@ class DiscordMemberCountTest extends TestCase
     {
         Http::fake([self::INVITE_API => Http::response(['message' => 'Unknown Invite', 'code' => 10006], 404)]);
 
-        $this->get(route('evertalemc.home'))
+        $this->get(route('server.home'))
             ->assertOk()
             ->assertSee('Gabung Discord')
             ->assertDontSee('Member Discord');

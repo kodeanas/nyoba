@@ -379,6 +379,7 @@ class DebugSeeder extends Seeder
     private function seedPluginSnapshots(): void
     {
         $now = time();
+        $server = $this->evertale();
 
         $onlinePlayers = array_map(fn (array $player, int $index): array => [
             'uuid' => sprintf('00000000-0000-0000-0000-%012d', $index + 1),
@@ -390,7 +391,7 @@ class DebugSeeder extends Seeder
             'balance' => 1_000_000 - $index * 90_000,
         ], self::PLAYERS, array_keys(self::PLAYERS));
 
-        WebBridgeSnapshot::record(WebBridgeSnapshot::TYPE_STATUS, [
+        WebBridgeSnapshot::record($server, WebBridgeSnapshot::TYPE_STATUS, [
             'version' => 1,
             'type' => 'status',
             'timestamp' => $now,
@@ -403,7 +404,7 @@ class DebugSeeder extends Seeder
 
         /** Sama seperti kiriman status asli: pemain online tercatat "pernah join". Sinkron penuh sengaja tidak ditandai,
          *  jadi pengecekan nickname store tetap belum aktif di data debug. */
-        MinecraftPlayer::upsertFromPlugin($onlinePlayers, isFullSync: false);
+        MinecraftPlayer::upsertFromPlugin($server, $onlinePlayers, isFullSync: false);
 
         $topBalances = [
             ['NalaBlu', 12_480_000, 'noctis'], ['RizkyPvP', 9_215_500, 'crescent'], ['DewiBuilds', 7_902_000, 'selene'],
@@ -411,7 +412,7 @@ class DebugSeeder extends Seeder
             ['.AyuChan', 2_994_000, 'everie'], ['RafiGG', 2_501_300, null],
         ];
 
-        WebBridgeSnapshot::record(WebBridgeSnapshot::TYPE_ECONOMY, [
+        WebBridgeSnapshot::record($server, WebBridgeSnapshot::TYPE_ECONOMY, [
             'version' => 1,
             'type' => 'economy',
             'timestamp' => $now,

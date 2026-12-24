@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\View\View;
 
 /**
- * Beranda EvertaleMC. Banner promo dari admin; section Rank Populer & Produk Unggulan diambil dari katalog store.
+ * Beranda tiap server. Banner promo dari admin; section Rank Populer & Produk Unggulan diambil dari katalog store.
  */
 class HomeController extends Controller
 {
@@ -33,7 +33,7 @@ class HomeController extends Controller
     public function __invoke(VoteParty $voteParty, ServerStatus $serverStatus, StoreBuyers $storeBuyers): View
     {
         $economy = $serverStatus->economy();
-        $server = Server::query()->where('slug', StoreController::SERVER_SLUG)->firstOrFail();
+        $server = Server::currentOrFail();
 
         $rankCategory = $this->firstActiveCategoryOfType($server, ProductDisplayType::Rank);
 

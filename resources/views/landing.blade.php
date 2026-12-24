@@ -16,8 +16,8 @@
         'frost' => ['card' => 'from-frost-900/90 hover:border-frost-400 hover:shadow-[0_0_50px_rgb(76_188_245/0.25)]', 'bar' => 'bg-frost-400', 'glow' => 'bg-frost-400/20', 'address' => 'text-frost-300', 'button' => 'bg-frost-400 text-ink-950'],
     ];
 
-    /** Jumlah pemain online asli hanya untuk EvertaleMC (dikirim plugin EvertaleWebStatistic). */
-    $serverStatus = app(\App\Services\ServerStatus::class);
+    /** Jumlah pemain online asli per server (dikirim plugin EvertaleWebStatistic di server itu). */
+    $serverStatuses = $servers->filter->isPublic()->mapWithKeys(fn (Server $server): array => [$server->id => \App\Services\ServerStatus::forServer($server)]);
 
     $discordUrl = Setting::get(Setting::SOCIAL_DISCORD_URL);
     $discordCounts = $discordUrl ? app(\App\Services\DiscordInvite::class)->counts() : null;
@@ -102,7 +102,7 @@
                                         <span class="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 font-black uppercase tracking-wide text-white">
                                             <x-icon name="clock" class="size-3.5" /> Coming Soon
                                         </span>
-                                    @elseif ($server->slug === \App\Http\Controllers\StoreController::SERVER_SLUG)
+                                    @elseif ($serverStatus = $serverStatuses->get($server->id))
                                         @if ($serverStatus->isOnline())
                                             <span class="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-400">
                                                 <span class="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_var(--color-emerald-400)]"></span>

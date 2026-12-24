@@ -143,7 +143,7 @@ class BundleTest extends TestCase
         $bundle = $this->bundle();
         $this->reportGroups([]);
 
-        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'paket'))
+        $this->actingAsPlayer()->get(route('server.store.category', 'paket'))
             ->assertOk()
             ->assertSee('Hemat 18%')
             ->assertSee('Crescent (Permanen)');
@@ -176,7 +176,7 @@ class BundleTest extends TestCase
         $bundle = $this->bundle();
         $this->reportGroups(['crescent']);
 
-        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'paket'))->assertOk()->assertSee('Rank-nya sudah dimiliki');
+        $this->actingAsPlayer()->get(route('server.store.category', 'paket'))->assertOk()->assertSee('Rank-nya sudah dimiliki');
 
         $this->purchase($bundle, 70_000)->assertSessionHasErrors('option');
         $this->assertDatabaseCount('orders', 0);
@@ -234,7 +234,7 @@ class BundleTest extends TestCase
         $bundle = $this->bundle(['available_until' => now()->subMinute()]);
         $upcoming = $this->bundle(['name' => 'Paket Nanti', 'slug' => 'paket-nanti', 'available_from' => now()->addDay()]);
 
-        $this->actingAsPlayer()->get(route('evertalemc.store.category', 'paket'))
+        $this->actingAsPlayer()->get(route('server.store.category', 'paket'))
             ->assertOk()
             ->assertDontSee('Paket Starter')
             ->assertDontSee('Paket Nanti');
@@ -339,7 +339,7 @@ class BundleTest extends TestCase
 
     private function purchase(Product $bundle, int $expectedPrice): TestResponse
     {
-        return $this->actingAsPlayer()->post(route('evertalemc.store.purchase', ['paket', $bundle->slug]), ['option' => 'default', 'expected_price' => $expectedPrice]);
+        return $this->actingAsPlayer()->post(route('server.store.purchase', ['paket', $bundle->slug]), ['option' => 'default', 'expected_price' => $expectedPrice]);
     }
 
     private function actingAsPlayer(): static

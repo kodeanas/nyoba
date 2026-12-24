@@ -11,13 +11,13 @@
     use App\Http\Requests\StoreNewsCommentRequest;
 @endphp
 
-<x-layouts.app :title="$post->title.' — Berita EvertaleMC'" active="berita">
+<x-layouts.app :title="$post->title.' — Berita '.\App\Models\Server::current()?->name" active="berita">
     <article class="mx-auto max-w-3xl px-4 pt-6">
         <nav aria-label="Breadcrumb" class="text-sm">
             <ol class="flex flex-wrap items-center gap-1.5 text-iron-400">
-                <li><a href="{{ route('evertalemc.news.index') }}" class="hover:text-white">Berita</a></li>
+                <li><a href="{{ route('server.news.index') }}" class="hover:text-white">Berita</a></li>
                 <li aria-hidden="true">/</li>
-                <li><a href="{{ route('evertalemc.news.index', ['tag' => $post->tag->value]) }}" class="hover:text-white">{{ $post->tag->label() }}</a></li>
+                <li><a href="{{ route('server.news.index', ['tag' => $post->tag->value]) }}" class="hover:text-white">{{ $post->tag->label() }}</a></li>
             </ol>
         </nav>
 
@@ -44,8 +44,8 @@
         <div class="news-content mt-6">{{ $post->bodyHtml() }}</div>
 
         <div id="suka" class="mt-8 flex flex-wrap items-center gap-3 border-y border-white/8 py-4 scroll-mt-6">
-            <x-like-button :action="route('evertalemc.news.like', $post)" :liked="$post->liked_by_player" :count="$post->likes_count" size="lg" />
-            <button type="button" data-copy="{{ route('evertalemc.news.show', $post) }}"
+            <x-like-button :action="route('server.news.like', $post)" :liked="$post->liked_by_player" :count="$post->likes_count" size="lg" />
+            <button type="button" data-copy="{{ route('server.news.show', $post) }}"
                 class="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-iron-200 hover:text-white">
                 <x-icon name="share" class="size-5" /> <span data-copy-label>Salin link</span>
             </button>
@@ -74,10 +74,10 @@
                     <p class="font-semibold text-white">Ikut ngobrol, yuk!</p>
                     <p class="text-sm text-iron-400">Masuk pakai nickname Minecraft-mu untuk berkomentar dan menyukai.</p>
                 </div>
-                <a href="{{ route('evertalemc.news.sign-in', $post) }}" class="btn-block bg-gold-400 text-sm text-ink-950">Masukkan nickname <x-icon name="arrow-right" /></a>
+                <a href="{{ route('server.news.sign-in', $post) }}" class="btn-block bg-gold-400 text-sm text-ink-950">Masukkan nickname <x-icon name="arrow-right" /></a>
             </div>
         @else
-            <form method="POST" action="{{ route('evertalemc.news.comments.store', $post) }}" class="card mt-5 p-4 sm:p-5" novalidate data-comment-form>
+            <form method="POST" action="{{ route('server.news.comments.store', $post) }}" class="card mt-5 p-4 sm:p-5" novalidate data-comment-form>
                 @csrf
                 <input type="hidden" name="{{ StoreNewsCommentRequest::TIMESTAMP_FIELD }}" value="{{ $formToken }}">
                 {{-- Jebakan bot: manusia tidak melihat kolom ini. --}}
@@ -124,9 +124,9 @@
                                 <p class="mt-1 text-sm/relaxed whitespace-pre-line break-words text-iron-200">{{ $comment->body }}</p>
 
                                 <div class="mt-2 -ml-2 flex items-center gap-1">
-                                    <x-like-button :action="route('evertalemc.comments.like', $comment)" :liked="$comment->liked_by_player" :count="$comment->likes_count" />
+                                    <x-like-button :action="route('server.comments.like', $comment)" :liked="$comment->liked_by_player" :count="$comment->likes_count" />
                                     @if ($comment->player_id !== $player?->id)
-                                        <form method="POST" action="{{ route('evertalemc.comments.report', $comment) }}" data-confirm-label="Laporkan" data-confirm-tone="danger" data-confirm="Laporkan komentar {{ $comment->author_name }} ke admin?">
+                                        <form method="POST" action="{{ route('server.comments.report', $comment) }}" data-confirm-label="Laporkan" data-confirm-tone="danger" data-confirm="Laporkan komentar {{ $comment->author_name }} ke admin?">
                                             @csrf
                                             <button type="submit" class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-iron-500 hover:bg-white/5 hover:text-red-300" title="Laporkan">
                                                 <x-icon name="flag" class="size-3.5" /> <span class="max-sm:sr-only">Laporkan</span>
@@ -147,7 +147,7 @@
                                             </div>
                                             <p class="mt-1 text-sm/relaxed whitespace-pre-line break-words text-iron-200">{{ $reply->body }}</p>
                                             <div class="mt-1 -ml-2">
-                                                <x-like-button :action="route('evertalemc.comments.like', $reply)" :liked="$reply->liked_by_player" :count="$reply->likes_count" />
+                                                <x-like-button :action="route('server.comments.like', $reply)" :liked="$reply->liked_by_player" :count="$reply->likes_count" />
                                             </div>
                                         </div>
                                     </div>
@@ -166,7 +166,7 @@
                 <ul class="mt-4 grid gap-3 sm:grid-cols-3">
                     @foreach ($morePosts as $morePost)
                         <li>
-                            <a href="{{ route('evertalemc.news.show', $morePost) }}" class="card block h-full p-4 transition hover:border-white/20">
+                            <a href="{{ route('server.news.show', $morePost) }}" class="card block h-full p-4 transition hover:border-white/20">
                                 <span class="rounded px-1.5 py-0.5 text-[10px] font-bold {{ $morePost->tag->badgeClass() }}">{{ $morePost->tag->label() }}</span>
                                 <p class="mt-2 line-clamp-2 font-semibold text-gold-300">{{ $morePost->title }}</p>
                                 <p class="mt-1 text-xs text-iron-500">{{ $morePost->published_at->diffForHumans() }}</p>

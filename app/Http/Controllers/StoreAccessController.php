@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreAccessRequest;
 use App\Models\MinecraftPlayer;
 use App\Models\Player;
+use App\Models\Server;
 use App\Services\MinecraftPlayerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,13 +20,13 @@ class StoreAccessController extends Controller
 
     /**
      * Simpan nickname + edisi pemain lalu buka store (atau halaman yang tadi mau dibuka).
-     * Nickname harus pernah join EvertaleMC (data dari plugin); akun pemain dihubungkan ke UUID-nya.
-     * Sebelum sinkron pemain pertama diterima, semua nickname yang formatnya valid diterima.
+     * Nickname harus pernah join server ini (data dari plugin server itu); akun pemain (satu untuk semua server) dihubungkan ke UUID-nya.
+     * Sebelum sinkron pemain pertama server ini diterima, semua nickname yang formatnya valid diterima.
      */
     public function store(StoreAccessRequest $request, MinecraftPlayerDirectory $directory): RedirectResponse
     {
         $edition = $request->validated('edition');
-        $minecraftPlayer = $directory->resolve($request->validated('nickname'), $edition);
+        $minecraftPlayer = $directory->resolve(Server::currentOrFail(), $request->validated('nickname'), $edition);
 
         $request->session()->regenerate();
 
@@ -35,7 +36,7 @@ class StoreAccessController extends Controller
 
         self::remember($request, $player);
 
-        return redirect()->intended(route('evertalemc.store'));
+        return redirect()->intended(route('server.store'));
     }
 
     /**
@@ -45,7 +46,7 @@ class StoreAccessController extends Controller
     {
         $request->session()->forget(self::SESSION_KEY);
 
-        return redirect()->route('evertalemc.store');
+        return redirect()->route('server.store');
     }
 
     /**
@@ -71,17 +72,17 @@ class StoreAccessController extends Controller
     }
 
     /**
-     * Dicek lagi saat membeli: bila pemblokiran aktif, dompet harus terhubung ke pemain yang masih tercatat di server.
+     * Dicek lagi saat membeli: bila pemblokiran server ini aktif, dompet harus terhubung ke pemain yang masih tercatat di server ini.
      * Session lama (sebelum pemblokiran aktif) diminta memasukkan nickname ulang.
      */
-    public static function canPurchase(Player $player, MinecraftPlayerDirectory $directory): bool
+    public static function canPurchase(Server $server, Player $player, MinecraftPlayerDirectory $directory): bool
     {
-        if (! $directory->isEnforcing()) {
+        if (! $directory->isEnforcing($server)) {
             return true;
         }
 
         return $player->minecraft_uuid !== null
-            && MinecraftPlayer::query()->where('uuid', $player->minecraft_uuid)->whereNotNull('name_lower')->exists();
+            && MinecraftPlayer::query()->onServer($server)->where('uuid', $player->minecraft_uuid)->whereNotNull('name_lower')->exists();
     }
 
     /**

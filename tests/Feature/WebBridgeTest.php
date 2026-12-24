@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Server;
 use App\Models\WebBridgeSnapshot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
@@ -19,6 +20,7 @@ class WebBridgeTest extends TestCase
         parent::setUp();
 
         config(['services.webbridge.secret' => self::SECRET]);
+        Server::factory()->create(['slug' => Server::PRIMARY_SLUG, 'name' => 'EvertaleMC']);
     }
 
     public function test_signature_matches_the_example_in_the_plugin_brief(): void
@@ -35,7 +37,7 @@ class WebBridgeTest extends TestCase
             ->assertOk()
             ->assertJson(['ok' => true, 'stored' => true]);
 
-        $snapshot = WebBridgeSnapshot::query()->findOrFail(WebBridgeSnapshot::TYPE_STATUS);
+        $snapshot = WebBridgeSnapshot::query()->where('type', WebBridgeSnapshot::TYPE_STATUS)->firstOrFail();
         $this->assertSame(2, $snapshot->payload['online']);
         $this->assertSame('Steve', $snapshot->payload['players'][0]['name']);
     }
@@ -44,7 +46,7 @@ class WebBridgeTest extends TestCase
     {
         $this->sendSigned('economy', $this->economyPayload())->assertOk();
 
-        $this->assertSame(1250000.0, (float) WebBridgeSnapshot::query()->findOrFail('economy')->payload['economy']['total']);
+        $this->assertSame(1250000.0, (float) WebBridgeSnapshot::query()->where('type', 'economy')->firstOrFail()->payload['economy']['total']);
     }
 
     public function test_wrong_signature_is_rejected(): void
@@ -82,7 +84,7 @@ class WebBridgeTest extends TestCase
             ->assertUnprocessable()
             ->assertJson(['message' => 'unsupported version']);
 
-        Log::shouldHaveReceived('warning')->once()->with('Kiriman webbridge ditolak', ['type' => 'status', 'reason' => 'unsupported version']);
+        Log::shouldHaveReceived('warning')->once()->with('Kiriman webbridge ditolak', ['server' => Server::PRIMARY_SLUG, 'type' => 'status', 'reason' => 'unsupported version']);
     }
 
     public function test_status_with_loosely_formatted_optional_fields_is_still_accepted(): void
@@ -117,7 +119,7 @@ class WebBridgeTest extends TestCase
             ->assertOk()
             ->assertJson(['stored' => false]);
 
-        $this->assertSame(5, WebBridgeSnapshot::query()->findOrFail('status')->payload['online']);
+        $this->assertSame(5, WebBridgeSnapshot::query()->where('type', 'status')->firstOrFail()->payload['online']);
     }
 
     public function test_gzip_body_is_verified_before_it_is_decompressed(): void

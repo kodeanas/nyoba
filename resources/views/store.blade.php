@@ -38,7 +38,7 @@
     @endphp
     <section class="relative">
         <div class="absolute inset-x-0 -top-18 bottom-0 -z-10 overflow-hidden">
-            <x-background-video effects="scale-105 blur-[3px]" />
+            <x-background-video effects="scale-105 blur-[3px]" :server="$server" />
             <div class="absolute inset-0 bg-ink-950/65"></div>
             <div class="absolute inset-0 bg-linear-to-r from-ink-950/90 via-ink-950/40 to-transparent max-md:hidden"></div>
             <div class="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-ink-950/80 to-transparent"></div>
@@ -195,7 +195,7 @@
                 @endif
             </div>
 
-            <a href="{{ route('server.orders.index') }}" class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-xl border-2 border-gold-400 bg-linear-to-br from-gold-900 to-ink-900 p-4 shadow-[0_0_30px_rgb(242_193_78/0.15)] transition hover:shadow-[0_0_40px_rgb(242_193_78/0.3)] sm:p-5">
+            <a href="{{ route('server.orders.index') }}" class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-xl border-2 border-gold-400 bg-linear-to-br from-gold-900 to-ink-900 p-4 shadow-[0_0_30px_rgb(var(--theme-rgb)/0.15)] transition hover:shadow-[0_0_40px_rgb(var(--theme-rgb)/0.3)] sm:p-5">
                 <div class="pointer-events-none absolute -top-10 -right-6 size-32 rounded-full bg-gold-400/25 blur-2xl"></div>
                 <div class="relative">
                     <p class="font-display text-2xl text-gold-gradient">Pesanan Saya</p>

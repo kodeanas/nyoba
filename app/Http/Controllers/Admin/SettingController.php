@@ -11,8 +11,10 @@ use App\Models\Server;
 use App\Models\Setting;
 use App\PaymentGateway;
 use App\Services\WebpImageStore;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -118,7 +120,9 @@ class SettingController extends Controller
 
     public function updateServer(ServerProfileRequest $request, Server $server, WebpImageStore $images): RedirectResponse
     {
-        $attributes = $request->safe()->except('logo');
+        $attributes = $request->safe()->except([
+            'logo', 'icon', 'hero_image', 'hero_video', 'theme_color_reset', 'icon_reset', 'hero_image_reset', 'hero_video_reset',
+        ]);
         $uploadedLogo = $request->file('logo');
 
         if ($uploadedLogo !== null) {
@@ -126,10 +130,41 @@ class SettingController extends Controller
             $attributes['logo_path'] = $images->storeFitted($uploadedLogo, Server::IMAGE_DIRECTORY, WebpImageStore::LOGO_MAX_WIDTH, WebpImageStore::LOGO_MAX_HEIGHT);
         }
 
+        if ($request->validated('theme_color_reset')) {
+            $attributes['theme_color'] = null;
+        } elseif (filled($attributes['theme_color'] ?? null)) {
+            $attributes['theme_color'] = strtolower($attributes['theme_color']);
+        }
+
+        $attributes['icon_path'] = $this->replaceUpload($request, 'icon', $server->icon_path,
+            fn (UploadedFile $file): string => $images->storeFitted($file, Server::IMAGE_DIRECTORY, WebpImageStore::ICON_MAX_WIDTH, WebpImageStore::ICON_MAX_HEIGHT));
+        $attributes['hero_image_path'] = $this->replaceUpload($request, 'hero_image', $server->hero_image_path,
+            fn (UploadedFile $file): string => $images->storeFitted($file, Server::IMAGE_DIRECTORY.'/hero', WebpImageStore::HERO_MAX_WIDTH, WebpImageStore::HERO_MAX_HEIGHT));
+        $attributes['hero_video_path'] = $this->replaceUpload($request, 'hero_video', $server->hero_video_path,
+            fn (UploadedFile $file): string => $file->store(Server::IMAGE_DIRECTORY.'/hero', 'public'));
+
         $server->update($attributes);
 
         return redirect()->to(route('admin.settings', ['tab' => 'server']).'#server-'.$server->slug)
             ->with('status', "Profil {$server->name} berhasil disimpan.");
+    }
+
+    /**
+     * File upload tampilan server: file baru menggantikan yang lama, centang "hapus" mengosongkan.
+     *
+     * @param  Closure(UploadedFile): string  $store
+     */
+    private function replaceUpload(ServerProfileRequest $request, string $field, ?string $currentPath, Closure $store): ?string
+    {
+        $uploadedFile = $request->file($field);
+
+        if ($uploadedFile === null && ! $request->validated($field.'_reset')) {
+            return $currentPath;
+        }
+
+        $this->deleteUploadedImage($currentPath);
+
+        return $uploadedFile === null ? null : $store($uploadedFile);
     }
 
     private function returnTab(Request $request): string

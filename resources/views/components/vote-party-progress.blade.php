@@ -35,7 +35,7 @@
         'border-gold-400/60 bg-gold-400/10' => $voteParty['isReached'],
         'border-gold-500/40 bg-gold-900/30' => ! $voteParty['isReached'],
     ])>
-        <div class="relative grid size-12 shrink-0 place-items-center rounded-lg bg-linear-to-b from-gold-400 to-gold-600 shadow-[inset_0_-4px_0_rgb(0_0_0/0.25),0_0_20px_rgb(242_193_78/0.3)]">
+        <div class="relative grid size-12 shrink-0 place-items-center rounded-lg bg-linear-to-b from-gold-400 to-gold-600 shadow-[inset_0_-4px_0_rgb(0_0_0/0.25),0_0_20px_rgb(var(--theme-rgb)/0.3)]">
             <x-icon name="gift" class="size-6 text-ink-950" />
             @unless ($voteParty['isReached'])
                 <span class="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-ink-950 font-display text-xs text-gold-300 ring-2 ring-gold-500">?</span>

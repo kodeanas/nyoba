@@ -165,6 +165,81 @@
                             </div>
                         @endforeach
 
+                        {{-- Tampilan website server (App\ServerTheme + background hero). Kosong = tampilan bawaan Evertale. --}}
+                        <fieldset class="space-y-5 rounded-lg border border-white/8 p-4 sm:p-5">
+                            <legend class="px-1 font-display text-lg text-white">Tampilan website {{ $server->name }}</legend>
+
+                            <div>
+                                <label for="{{ $server->slug }}_theme_color" class="admin-label">Warna utama</label>
+                                <div class="mt-1 flex flex-wrap items-center gap-3">
+                                    <input id="{{ $server->slug }}_theme_color" name="theme_color" type="color" list="{{ $server->slug }}_theme_presets"
+                                        value="{{ $isOldInput ? old('theme_color') : ($server->theme_color ?? \App\ServerTheme::DEFAULT_COLOR) }}"
+                                        class="h-10 w-16 cursor-pointer rounded-lg border border-white/10 bg-ink-950 p-1">
+                                    <datalist id="{{ $server->slug }}_theme_presets">
+                                        @foreach (\App\ServerTheme::PRESETS as $presetLabel => $presetColor)
+                                            <option value="{{ $presetColor }}">{{ $presetLabel }}</option>
+                                        @endforeach
+                                    </datalist>
+                                    <label class="flex cursor-pointer items-center gap-2 text-xs text-iron-300">
+                                        <input type="checkbox" name="theme_color_reset" value="1" class="size-4 rounded border-white/20 bg-ink-950 accent-gold-400">
+                                        Pakai warna bawaan (emas)
+                                    </label>
+                                </div>
+                                <p class="admin-hint">Dipakai tombol, menu aktif, harga, dan link di website server ini; latar gelapnya ikut sedikit berwarna. Warna yang terlalu gelap/pucat disesuaikan otomatis supaya teks tetap terbaca.</p>
+                                @if ($isOldInput) @error('theme_color') <p class="admin-error">{{ $message }}</p> @enderror @endif
+                            </div>
+
+                            @include('admin.settings.image-field', [
+                                'name' => 'icon',
+                                'label' => 'Ikon kecil (navbar & favicon)',
+                                'currentUrl' => $server->iconUrl(),
+                                'hint' => 'PNG latar transparan, ±256×128 px, maks 1 MB. Kosong = ikon network.',
+                                'resetName' => 'icon_reset',
+                                'resetLabel' => 'Pakai ikon network',
+                                'previewClass' => 'h-16 w-32',
+                            ])
+
+                            @include('admin.settings.image-field', [
+                                'name' => 'hero_image',
+                                'label' => 'Background hero (gambar)',
+                                'currentUrl' => $server->heroImageUrl(),
+                                'hint' => 'Screenshot server, landscape 1920×1080, maks 4 MB. Juga dipakai sebagai gambar awal sebelum video diputar.',
+                                'resetName' => 'hero_image_reset',
+                                'resetLabel' => 'Hapus gambar',
+                                'previewClass' => 'h-24 w-44',
+                            ])
+
+                            <div>
+                                <span class="admin-label">Background hero (video, opsional)</span>
+                                <div class="mt-2 flex flex-wrap items-center gap-3">
+                                    <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm font-semibold text-iron-100 transition hover:bg-white/10 has-focus-visible:ring-2 has-focus-visible:ring-gold-300">
+                                        <x-icon name="play" /> Pilih video
+                                        <input name="hero_video" type="file" accept="video/mp4,video/webm" class="sr-only">
+                                    </label>
+                                    @if ($server->heroVideoUrl())
+                                        <a href="{{ $server->heroVideoUrl() }}" target="_blank" rel="noopener" class="text-sm text-gold-300 hover:text-gold-200">Lihat video sekarang</a>
+                                        <label class="flex cursor-pointer items-center gap-2 text-xs text-iron-300">
+                                            <input type="checkbox" name="hero_video_reset" value="1" class="size-4 rounded border-white/20 bg-ink-950 accent-gold-400">
+                                            Hapus video
+                                        </label>
+                                    @endif
+                                </div>
+                                <p class="admin-hint">MP4/WebM tanpa suara, 10–20 detik berulang, maks 10 MB. Kalau gambar & video sama-sama kosong, dipakai video bawaan Evertale.</p>
+                                @if ($isOldInput) @error('hero_video') <p class="admin-error">{{ $message }}</p> @enderror @endif
+                            </div>
+
+                            <div class="max-w-xs">
+                                <label for="{{ $server->slug }}_hero_overlay" class="admin-label">Kegelapan overlay hero</label>
+                                <div class="relative">
+                                    <input id="{{ $server->slug }}_hero_overlay" name="hero_overlay" type="number" min="0" max="90" step="5" class="admin-input pr-10"
+                                        value="{{ $isOldInput ? old('hero_overlay') : $server->hero_overlay }}" @if ($isOldInput && $errors->has('hero_overlay')) aria-invalid="true" @endif>
+                                    <span class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-sm text-iron-400">%</span>
+                                </div>
+                                <p class="admin-hint">0 = background terlihat jelas, 90 = hampir hitam. Naikkan kalau tulisan di hero susah dibaca. Bawaan 55.</p>
+                                @if ($isOldInput) @error('hero_overlay') <p class="admin-error">{{ $message }}</p> @enderror @endif
+                            </div>
+                        </fieldset>
+
                         <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white/5 px-4 py-3">
                             <span>
                                 <span class="block text-sm font-semibold text-white">Coming Soon</span>

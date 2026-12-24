@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\ServerTheme;
 use Database\Factories\ServerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,12 +18,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'slug', 'name', 'logo_path', 'accent_color', 'address', 'bedrock_port', 'versions', 'modes',
     'tagline', 'subtitle', 'description', 'is_coming_soon', 'is_hidden', 'is_maintenance', 'maintenance_message', 'maintenance_until', 'sort_order', 'rules_intro', 'rules_updated_at',
     'webbridge_secret', 'webbridge_store_secret', 'players_synced_at', 'ranks_synced_at',
+    'theme_color', 'icon_path', 'hero_image_path', 'hero_video_path', 'hero_overlay',
 ])]
 #[Hidden(['webbridge_secret', 'webbridge_store_secret'])]
 class Server extends Model
 {
     /** @use HasFactory<ServerFactory> */
     use HasFactory;
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'hero_overlay' => self::DEFAULT_HERO_OVERLAY,
+    ];
 
     /**
      * @return array<string, string>
@@ -34,6 +41,7 @@ class Server extends Model
             'is_hidden' => 'boolean',
             'is_maintenance' => 'boolean',
             'bedrock_port' => 'integer',
+            'hero_overlay' => 'integer',
             'sort_order' => 'integer',
             'rules_updated_at' => 'datetime',
             'webbridge_secret' => 'encrypted',
@@ -43,8 +51,11 @@ class Server extends Model
         ];
     }
 
-    /** Folder upload logo server. */
+    /** Folder upload logo, ikon, dan background hero server. */
     public const IMAGE_DIRECTORY = 'servers';
+
+    /** Kegelapan overlay hero bawaan (persen). */
+    public const DEFAULT_HERO_OVERLAY = 55;
 
     /**
      * Server utama: dipakai bila halaman tidak berada di bawah /{server} (landing, halaman legal, 404),
@@ -128,6 +139,45 @@ class Server extends Model
         }
 
         return Product::isBundledImage($this->logo_path) ? asset($this->logo_path) : asset('storage/'.$this->logo_path);
+    }
+
+    /**
+     * Ikon kecil (navbar & favicon website server). Null = pakai ikon network.
+     */
+    public function iconUrl(): ?string
+    {
+        return self::uploadedUrl($this->icon_path);
+    }
+
+    public function heroImageUrl(): ?string
+    {
+        return self::uploadedUrl($this->hero_image_path);
+    }
+
+    public function heroVideoUrl(): ?string
+    {
+        return self::uploadedUrl($this->hero_video_path);
+    }
+
+    /**
+     * Background hero sendiri (gambar dan/atau video). False = video bawaan Evertale.
+     */
+    public function hasCustomHero(): bool
+    {
+        return filled($this->hero_image_path) || filled($this->hero_video_path);
+    }
+
+    /**
+     * Warna utama website server ini. Null = warna bawaan (emas).
+     */
+    public function theme(): ?ServerTheme
+    {
+        return ServerTheme::fromHex($this->theme_color);
+    }
+
+    private static function uploadedUrl(?string $path): ?string
+    {
+        return blank($path) ? null : asset('storage/'.$path);
     }
 
     /**

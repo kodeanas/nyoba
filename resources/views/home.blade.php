@@ -35,9 +35,9 @@
     <section class="relative flex min-h-[calc(100dvh-4.5rem)] flex-col">
         <div class="absolute inset-x-0 -top-18 bottom-0 -z-10 overflow-hidden">
             {{-- Blur tipis supaya video tidak "bertabrakan" dengan logo --}}
-            <x-background-video effects="scale-105 blur-[3px]" />
-            {{-- Overlay: gelap merata + sorotan gelap di tengah di belakang konten --}}
-            <div class="absolute inset-0 bg-ink-950/55"></div>
+            <x-background-video effects="scale-105 blur-[3px]" :server="$server" />
+            {{-- Overlay: gelap merata (kegelapannya diatur per server) + sorotan gelap di tengah di belakang konten --}}
+            <div class="absolute inset-0 bg-ink-950" style="opacity: {{ $server->hero_overlay / 100 }}"></div>
             <div class="absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_50%,rgb(11_11_16/0.8),transparent)]"></div>
             <div class="absolute inset-x-0 top-0 h-40 bg-linear-to-b from-ink-950/80 to-transparent"></div>
             <div class="absolute inset-x-0 bottom-0 h-48 bg-linear-to-t from-ink-950 to-transparent"></div>

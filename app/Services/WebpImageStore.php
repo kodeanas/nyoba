@@ -34,6 +34,11 @@ class WebpImageStore
 
     public const LOGO_QUALITY = 88;
 
+    /** Background hero server (layar penuh). */
+    public const HERO_MAX_WIDTH = 1920;
+
+    public const HERO_MAX_HEIGHT = 1200;
+
     /**
      * @return array{path: string, thumbnail_path: string}
      */

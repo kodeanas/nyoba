@@ -6,7 +6,9 @@
 
     /** Logo, profil server, dan sosial media diatur di Global Setting. */
     $siteServer = Server::current();
-    $networkIconUrl = Setting::imageUrl(Setting::NETWORK_ICON);
+    /** Ikon & warna utama bisa diatur per server (Global Setting → Server → Tampilan); kosong = bawaan network. */
+    $networkIconUrl = $siteServer?->iconUrl() ?? Setting::imageUrl(Setting::NETWORK_ICON);
+    $siteTheme = $siteServer?->theme();
     $socialLinks = Setting::socialLinks();
     $footerVoteSites = $siteServer?->voteSites()->active()->ordered()->limit(3)->get() ?? collect();
 @endphp
@@ -22,6 +24,9 @@
 
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @if ($siteTheme)
+            <style>{!! $siteTheme->toCss() !!}</style>
+        @endif
 
         {{-- Transisi pindah halaman (hanya situs publik). Gaya animasinya di app.css → "Transisi pindah halaman". --}}
         <style>@view-transition { navigation: auto; }</style>
@@ -60,7 +65,7 @@
                     {{-- Kiri & kanan sama-sama flex-1 supaya menu desktop tepat di tengah layar. --}}
                     <div class="lg:flex-1">
                         <a href="{{ route('landing') }}" class="inline-block" title="Pilih server">
-                            <img src="{{ $networkIconUrl }}" alt="Evertale Network" class="h-9 w-auto">
+                            <img src="{{ $networkIconUrl }}" alt="{{ $siteServer?->name ?? 'Evertale Network' }}" class="h-9 w-auto">
                         </a>
                     </div>
 

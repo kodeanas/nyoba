@@ -225,6 +225,7 @@
                 @else
                     <p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">Belum dibuat, jadi {{ $secretRow['missing'] }}</p>
                 @endif
+                @continue($server->usesEnvWebbridgeSecret($secretRow['plugin']))
                 <form method="POST" action="{{ route('admin.server-status.secret') }}" class="mt-2"
                     @if ($secret !== '') data-confirm-label="Buat baru" data-confirm-tone="danger" data-confirm="Secret lama {{ $server->name }} langsung tidak berlaku. Plugin harus diisi secret baru dulu supaya bisa terhubung lagi. Lanjutkan?" @endif>
                     @csrf

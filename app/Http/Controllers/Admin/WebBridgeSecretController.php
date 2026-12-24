@@ -34,6 +34,11 @@ class WebBridgeSecretController extends Controller
         $server = $request->attributes->get(ResolveAdminServer::REQUEST_ATTRIBUTE);
         [$column] = Server::WEBBRIDGE_SECRETS[$validated['plugin']];
 
+        if ($server->usesEnvWebbridgeSecret($validated['plugin'])) {
+            return redirect()->to(route('admin.server-status').'#pengaturan-plugin')
+                ->withErrors(['plugin' => "Secret {$server->name} diatur dari environment dan tidak bisa diganti dari panel."]);
+        }
+
         $server->forceFill([$column => Str::random(self::SECRET_LENGTH)])->save();
 
         return redirect()->to(route('admin.server-status').'#pengaturan-plugin')

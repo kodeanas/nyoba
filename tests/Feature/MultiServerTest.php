@@ -156,6 +156,26 @@ class MultiServerTest extends TestCase
         $this->sendToWebBridge('status', $this->statusPayload(online: 2, playerName: 'Alpha'), $secret)->assertOk();
     }
 
+    public function test_environment_secret_of_the_primary_server_cannot_be_replaced_from_the_panel(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->put(route('admin.server.update'), ['server_id' => $this->evertale->id]);
+
+        $this->get(route('admin.server-status'))
+            ->assertOk()
+            ->assertSee('Memakai <code class="font-mono">WEBBRIDGE_SECRET</code>', false)
+            ->assertDontSee('Buat secret');
+
+        $this->post(route('admin.server-status.secret'), ['plugin' => 'statistic'])
+            ->assertSessionHasErrors('plugin');
+        $this->post(route('admin.server-status.secret'), ['plugin' => 'store'])
+            ->assertSessionHasErrors('plugin');
+
+        $this->assertNull($this->evertale->fresh()->webbridge_secret);
+        $this->assertNull($this->evertale->fresh()->webbridge_store_secret);
+        $this->sendToWebBridge('status', $this->statusPayload(online: 4, playerName: 'Tetap'))->assertOk();
+    }
+
     public function test_health_endpoint_is_not_taken_over_by_the_server_routes(): void
     {
         $this->get('/up')->assertOk();
